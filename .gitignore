@@ -9,6 +9,7 @@ data/objects/*
 !data/objects/.gitkeep
 data/logs/
 data/reports/
+data/exports/
 data/backend.pid
 data/raw/
 references/
