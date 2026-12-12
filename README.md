@@ -258,6 +258,9 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 脚本用 WMI 拉起独立进程，日志固定在 `data/logs/{服务名}.out.log`，关掉终端也不会退出；
 已在运行的端口会自动跳过。注意：MCP 平台（8190）需要本机有 Maven + JDK17，缺 Maven 时该服务会启动失败，其余服务不受影响。
 
+`status` 的健康列口径：后端 / 前端 / 管理台要求 2xx；MCP 平台根路径返回 404 属正常，
+拿到任意 HTTP 响应即视为可达（显示为 `404（可达）`），与 `/api/mcp-platform/status` 一致。
+
 ### 方式二：Docker（一条命令）
 
 ```powershell

@@ -44,6 +44,8 @@ $Services = @(
     WorkDir     = Join-Path $Root 'mcp-platform'
     Command     = 'mvn -q spring-boot:run'
     Health      = 'http://127.0.0.1:8190/'
+    # Spring 根路径返回 404 属正常：拿到任意 HTTP 响应就说明进程在服务
+    HealthMode  = 'any'
     WaitSeconds = 150
     # Maven / JDK 不依赖系统 PATH，直接用 D:\develop 下的本机安装；
     # MySQL 口令默认取本机演示值 root，可用环境变量 BEAR_MYSQL_PASSWORD 覆盖
@@ -76,6 +78,26 @@ function Get-PortOwner([int]$Port) {
   return $null
 }
 
+function Get-Health($svc) {
+  # 判定口径与后端 /api/mcp-platform/status 一致：
+  #   ok  ：探活地址要 2xx/3xx 才算健康
+  #   any ：拿到任意 HTTP 响应就算活着（Spring 根路径 404 属正常）
+  $mode = if ($svc.HealthMode) { $svc.HealthMode } else { 'ok' }
+  $code = $null
+  try {
+    $code = [int](Invoke-WebRequest -Uri $svc.Health -TimeoutSec 4 -UseBasicParsing).StatusCode
+  } catch {
+    # Invoke-WebRequest 遇到 4xx/5xx 会抛异常，状态码在 Exception.Response 里
+    if ($_.Exception.Response) {
+      try { $code = [int]$_.Exception.Response.StatusCode } catch { $code = $null }
+    }
+  }
+  if ($null -eq $code) { return @{ Ok = $false; Text = 'unreachable' } }
+  if ($code -lt 400) { return @{ Ok = $true; Text = "$code" } }
+  if ($mode -eq 'any') { return @{ Ok = $true; Text = "$code（可达）" } }
+  return @{ Ok = $false; Text = "HTTP $code" }
+}
+
 function Show-Status {
   foreach ($svc in (Get-Selected)) {
     $owner = Get-PortOwner $svc.Port
@@ -83,13 +105,8 @@ function Show-Status {
       Write-Output ("{0,-13} 端口 {1,-5} 未运行" -f $svc.Name, $svc.Port)
       continue
     }
-    $health = 'n/a'
-    try {
-      $health = (Invoke-WebRequest -Uri $svc.Health -TimeoutSec 4).StatusCode
-    } catch {
-      $health = 'unreachable'
-    }
-    Write-Output ("{0,-13} 端口 {1,-5} pid {2,-6} 健康 {3}" -f $svc.Name, $svc.Port, $owner, $health)
+    $probe = Get-Health $svc
+    Write-Output ("{0,-13} 端口 {1,-5} pid {2,-6} 健康 {3}" -f $svc.Name, $svc.Port, $owner, $probe.Text)
   }
 }
 
