@@ -56,13 +56,13 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 | FastAPI + LangGraph | Gate、断点恢复、失败重试、可单测 | 状态机与契约维护成本更高 |
 | SQLite 本地库 | clone 即跑，演示记录可整套入库 | 多实例写并发有限，生产换 MySQL/PG |
 | MCP 中台统一治理 | 鉴权、审计、限流、截断只做一次 | 多一跳网络与运维成本 |
-| 混合检索 + 可替换向量层 | BM25 之外默认 hashing 离线向量，零 Key 可跑；配 Key 切 OpenAI 兼容 embedding | 语义召回质量依赖外部 embedding 服务 |
+| 检索三段可替换：BM25 + 向量层 + 精排 | 素材 RAG 与工具检索同一套思路；默认零 Key 可跑，配 Key 切 DashScope embedding / gte-rerank | 语义与精排质量依赖外部服务，需关注延迟与费用 |
 | 本地存储 + 可切 TOS | 离线可演示，素材随仓库提供 | 多实例需共享存储 |
 | 内存锁默认、Redis 可选 | 单机零依赖，多实例一个开关 | 需要运维保障 Redis |
 
 ### 已完成 / 未完成
 
-**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、可替换工具检索层（hashing / OpenAI 兼容 embedding）。
+**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
 
 **未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、治理 Job 定时任务、配置发布审批、配额与成本统计。
 
@@ -262,6 +262,26 @@ START → analyze_material_needs → match_materials → finalize_materials → 
 任务详情「素材」tab 直接展示子图节点和状态；这不是 Microsoft GraphRAG，没有实体关系图/社区摘要。
 
 ![RAG 子图](<D:/workspace/yf-listing-agent/docs/screenshots/rag_graph.png>)
+
+### 检索三段可替换（素材 RAG）
+
+内部检索拆成可独立替换的三层，任意一层不可用都会自动回退，不阻塞出素材：
+
+| 层 | 实现 | 配置 |
+|---|---|---|
+| 稀疏 | BM25（语料统计，始终可用） | `fusion_mode` / `fusion_dense_weight` |
+| 稠密 | `none` 词频余弦 / `hashing` 离线确定性 / `openai` OpenAI 兼容 embedding | `YF_EMBEDDING_PROVIDER`、`YF_EMBEDDING_BASE_URL/MODEL/API_KEY` |
+| 精排 | `none` 融合分 / `dashscope` 百炼 gte-rerank | `YF_RERANK_PROVIDER`、`YF_RERANK_MODEL/API_KEY` |
+
+精排只改排序与 `rerank_score`，不改融合分，避免 0.75 合格阈值漂移；`/health` 会返回当前 `embedding_provider` 与 `rerank_provider`。
+
+```powershell
+cd backend
+py -3.11 -m app.eval.retrieval_eval            # 词法基线 + 离线 hashing
+py -3.11 -m app.eval.retrieval_eval --upgrade  # 额外跑配置中的 embedding / reranker
+```
+
+当前 20 条评测集：weighted 词法基线 Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95；hashing 稠密层 NDCG@5 0.9662。
 
 ## 候选驱动任务（不再固定 fixture）
 
@@ -481,6 +501,14 @@ YF_MCP_PLATFORM_TOKEN=yf_mcp_dev_token
 YF_MCP_PLATFORM_TIMEOUT=20
 YF_LOCK_BACKEND=memory          # memory | redis（多实例）
 YF_REDIS_URL=redis://127.0.0.1:6379/0
+# 检索升级（默认关闭，保持词法基线）
+YF_EMBEDDING_PROVIDER=none      # none | hashing | openai
+YF_EMBEDDING_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+YF_EMBEDDING_MODEL=text-embedding-v3
+YF_EMBEDDING_API_KEY=
+YF_RERANK_PROVIDER=none         # none | dashscope
+YF_RERANK_MODEL=gte-rerank-v2
+YF_RERANK_API_KEY=
 ```
 
 MCP 中台（`mcp-platform/src/main/resources/application.yml`，完整示例见 `mcp-platform/deploy/.env.example`）：
@@ -498,6 +526,10 @@ BEAR_TOOL_EMBEDDING_PROVIDER=hashing
 BEAR_TOOL_EMBEDDING_BASE_URL=https://api.openai.com/v1
 BEAR_TOOL_EMBEDDING_MODEL=text-embedding-3-small
 BEAR_TOOL_EMBEDDING_API_KEY=
+# 工具检索精排：none | dashscope（百炼原生 /rerank；Key 留空回退 embedding Key）
+BEAR_TOOL_RERANK_PROVIDER=none
+BEAR_TOOL_RERANK_MODEL=gte-rerank-v2
+BEAR_TOOL_RERANK_API_KEY=
 ```
 
 `search_tools` 的返回里带 `retrieval.dense_backend`（本次实际使用的稠密层）与 `embedding_fallback`；

@@ -102,6 +102,21 @@ $McpEnv = @{
   BEAR_REDIS_PORT      = $(if ($env:BEAR_REDIS_PORT) { $env:BEAR_REDIS_PORT } else { '6379' })
   BEAR_TOOL_EMBEDDING_PROVIDER = $(if ($env:BEAR_TOOL_EMBEDDING_PROVIDER) { $env:BEAR_TOOL_EMBEDDING_PROVIDER } else { 'hashing' })
 }
+# WMI 拉起的新进程不保证继承当前 shell 的用户环境变量，检索相关配置显式透传
+foreach ($key in @('BEAR_TOOL_EMBEDDING_BASE_URL', 'BEAR_TOOL_EMBEDDING_MODEL', 'BEAR_TOOL_EMBEDDING_API_KEY',
+    'BEAR_TOOL_RERANK_PROVIDER', 'BEAR_TOOL_RERANK_URL', 'BEAR_TOOL_RERANK_MODEL', 'BEAR_TOOL_RERANK_API_KEY')) {
+  $value = [Environment]::GetEnvironmentVariable($key)
+  if ($value) { $McpEnv[$key] = $value }
+}
+$BackendEnv = @{
+  YF_LOCK_BACKEND = $(if ($env:YF_LOCK_BACKEND) { $env:YF_LOCK_BACKEND } else { 'memory' })
+  YF_REDIS_URL    = $(if ($env:YF_REDIS_URL) { $env:YF_REDIS_URL } else { 'redis://127.0.0.1:6379/0' })
+}
+foreach ($key in @('YF_EMBEDDING_PROVIDER', 'YF_EMBEDDING_BASE_URL', 'YF_EMBEDDING_MODEL', 'YF_EMBEDDING_API_KEY',
+    'YF_RERANK_PROVIDER', 'YF_RERANK_URL', 'YF_RERANK_MODEL', 'YF_RERANK_API_KEY')) {
+  $value = [Environment]::GetEnvironmentVariable($key)
+  if ($value) { $BackendEnv[$key] = $value }
+}
 $ToolchainPath = @()
 if ($MavenBin) { $ToolchainPath += $MavenBin }
 if ($JavaHome) {
@@ -118,10 +133,7 @@ $Services = @(
     Command = "$PythonCommand -m uvicorn app.main:app --host 127.0.0.1 --port 8010"
     Health  = 'http://127.0.0.1:8010/health'
     # 多实例：YF_LOCK_BACKEND=redis 时任务锁走 Redis；默认 memory 不依赖 Redis
-    Env     = @{
-      YF_LOCK_BACKEND = $(if ($env:YF_LOCK_BACKEND) { $env:YF_LOCK_BACKEND } else { 'memory' })
-      YF_REDIS_URL    = $(if ($env:YF_REDIS_URL) { $env:YF_REDIS_URL } else { 'redis://127.0.0.1:6379/0' })
-    }
+    Env     = $BackendEnv
   },
   @{
     Name    = 'frontend'

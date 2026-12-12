@@ -64,6 +64,13 @@ bear:
       embedding-timeout-ms: ${BEAR_TOOL_EMBEDDING_TIMEOUT_MS:3000}
       # 词面完全没命中时，语义分要过这个门槛才返回，过滤向量噪声
       embedding-min-score: ${BEAR_TOOL_EMBEDDING_MIN_SCORE:0.2}
+      # 精排层：none（默认）/ dashscope（百炼原生 /rerank）
+      rerank-provider: ${BEAR_TOOL_RERANK_PROVIDER:none}
+      rerank-url: ${BEAR_TOOL_RERANK_URL:https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank}
+      rerank-model: ${BEAR_TOOL_RERANK_MODEL:gte-rerank-v2}
+      rerank-api-key: ${BEAR_TOOL_RERANK_API_KEY:}
+      rerank-timeout-ms: ${BEAR_TOOL_RERANK_TIMEOUT_MS:3000}
+      rerank-candidate-k: ${BEAR_TOOL_RERANK_CANDIDATE_K:10}
   storage:
     tos:
       endpoint: ${BEAR_TOS_ENDPOINT:tos-cn-shanghai.volces.com}

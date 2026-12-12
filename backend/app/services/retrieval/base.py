@@ -18,6 +18,11 @@ class RetrievalHit:
     sparse_score: float = 0.0
     dense_rank: int = 0
     sparse_rank: int = 0
+    # 本次稠密分来自哪一层：tf-cosine / hashing / openai
+    dense_backend: str = "tf-cosine"
+    # 精排分与精排实现：不改 score，只用于重排与可观测性
+    rerank_score: float = 0.0
+    rerank_backend: str = ""
 
 
 class RetrievalBackend(Protocol):

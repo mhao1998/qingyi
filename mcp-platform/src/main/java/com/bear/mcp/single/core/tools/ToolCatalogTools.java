@@ -4,7 +4,9 @@ import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
 import com.bear.mcp.single.core.tools.retrieval.EmbeddingProvider;
 import com.bear.mcp.single.core.tools.retrieval.NoopEmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.NoopToolRerankProvider;
 import com.bear.mcp.single.core.tools.retrieval.TextTokenizer;
+import com.bear.mcp.single.core.tools.retrieval.ToolRerankProvider;
 import com.bear.mcp.single.core.tools.retrieval.VectorMath;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -28,10 +30,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>工具数量增长后，Agent 不应一次性拉取全部 Schema。
  * 先通过 search_tools 找到 TopN，再按需获取 Schema 并调用。</p>
  *
- * <p>排序是混合检索：BM25 稀疏分 + 稠密分，支持 weighted / rrf / wrrf 三种融合。
- * 稠密分由 {@link EmbeddingProvider} 提供，是独立的可替换层：默认 hashing
- * （离线确定性向量），可切 OpenAI 兼容 embedding；未配置或调用失败时回退到
- * 词频余弦，保证没有 Key、没有网络时检索仍然可用。</p>
+ * <p>排序是混合检索：BM25 稀疏分 + 稠密分 + 可选精排，支持 weighted / rrf / wrrf 三种融合。
+ * 稠密分由 {@link EmbeddingProvider} 提供（hashing / OpenAI 兼容 embedding），
+ * 精排由 {@link ToolRerankProvider} 提供（DashScope /rerank）；两层都可替换，
+ * 未配置或调用失败时逐级回退，保证没有 Key、没有网络时检索仍然可用。</p>
  */
 @Component
 public class ToolCatalogTools {
@@ -100,22 +102,31 @@ public class ToolCatalogTools {
     private static final int NAME_REPEAT = 3;
     private static final int TAG_REPEAT = 2;
     private static final double DEFAULT_EMBEDDING_MIN_SCORE = 0.2;
+    private static final int DEFAULT_RERANK_CANDIDATES = 10;
 
     private final String fusionMode;
     private final double denseWeight;
     private final int rrfK;
     private final double embeddingMinScore;
+    private final int rerankCandidateK;
     private final EmbeddingProvider embeddingProvider;
+    private final ToolRerankProvider toolRerankProvider;
     /** 工具目录是静态的，文档向量算一次即可；OpenAI 模式下避免每次检索都发 13 次请求。 */
     private final Map<String, float[]> documentEmbeddings = new ConcurrentHashMap<>();
 
-    /** 单测与纯词法场景：等价于 embedding-provider=none。 */
+    /** 单测与纯词法场景：等价于 embedding-provider=none、rerank-provider=none。 */
     public ToolCatalogTools(String fusionMode, double denseWeight, int rrfK) {
-        this(fusionMode, denseWeight, rrfK, DEFAULT_EMBEDDING_MIN_SCORE, NoopEmbeddingProvider.INSTANCE);
+        this(fusionMode, denseWeight, rrfK, NoopEmbeddingProvider.INSTANCE, NoopToolRerankProvider.INSTANCE);
     }
 
     public ToolCatalogTools(String fusionMode, double denseWeight, int rrfK, EmbeddingProvider embeddingProvider) {
-        this(fusionMode, denseWeight, rrfK, DEFAULT_EMBEDDING_MIN_SCORE, embeddingProvider);
+        this(fusionMode, denseWeight, rrfK, embeddingProvider, NoopToolRerankProvider.INSTANCE);
+    }
+
+    public ToolCatalogTools(String fusionMode, double denseWeight, int rrfK,
+                            EmbeddingProvider embeddingProvider, ToolRerankProvider toolRerankProvider) {
+        this(fusionMode, denseWeight, rrfK, DEFAULT_EMBEDDING_MIN_SCORE, DEFAULT_RERANK_CANDIDATES,
+                embeddingProvider, toolRerankProvider);
     }
 
     @Autowired
@@ -123,12 +134,17 @@ public class ToolCatalogTools {
                             @Value("${bear.tool.search.dense-weight:0.7}") double denseWeight,
                             @Value("${bear.tool.search.rrf-k:60}") int rrfK,
                             @Value("${bear.tool.search.embedding-min-score:0.2}") double embeddingMinScore,
-                            EmbeddingProvider embeddingProvider) {
+                            @Value("${bear.tool.search.rerank-candidate-k:10}") int rerankCandidateK,
+                            EmbeddingProvider embeddingProvider,
+                            ToolRerankProvider toolRerankProvider) {
         this.fusionMode = normalizeMode(fusionMode);
         this.denseWeight = Math.max(0, Math.min(1, denseWeight));
         this.rrfK = Math.max(1, rrfK);
         this.embeddingMinScore = Math.max(0, Math.min(1, embeddingMinScore));
+        this.rerankCandidateK = Math.max(1, rerankCandidateK);
         this.embeddingProvider = embeddingProvider == null ? NoopEmbeddingProvider.INSTANCE : embeddingProvider;
+        this.toolRerankProvider = toolRerankProvider == null
+                ? NoopToolRerankProvider.INSTANCE : toolRerankProvider;
     }
 
     @Tool(name = "search_tools",
@@ -242,6 +258,7 @@ public class ToolCatalogTools {
 
         scored.sort(Comparator.comparingDouble((Map<String, Object> row) ->
                 ((Number) row.get("score")).doubleValue()).reversed());
+        boolean rerankApplied = applyRerank(query, queryTokens, scored);
         List<Map<String, Object>> top = scored.stream().limit(size).toList();
 
         Map<String, Object> retrieval = new LinkedHashMap<>();
@@ -256,6 +273,10 @@ public class ToolCatalogTools {
         boolean embeddingRequested = !"none".equals(embeddingProvider.id());
         retrieval.put("embedding_fallback", embeddingRequested && !queryTokens.isEmpty() && !denseFromEmbedding);
         retrieval.put("embedding_min_score", embeddingMinScore);
+        retrieval.put("rerank_backend", rerankApplied ? toolRerankProvider.id() : "none");
+        if (rerankApplied && !toolRerankProvider.model().isBlank()) {
+            retrieval.put("rerank_model", toolRerankProvider.model());
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
@@ -263,9 +284,64 @@ public class ToolCatalogTools {
         result.put("retrieval", retrieval);
         result.put("count", top.size());
         result.put("tools", top);
-        result.put("note", "Tool Discovery：BM25 + 稠密向量混合排序（稠密层可替换，见 retrieval.dense_backend）；"
+        result.put("note", "Tool Discovery：BM25 + 稠密向量 + 可选精排（两层都可替换，见 retrieval.dense_backend / rerank_backend）；"
                 + "调用时用 call_tool(toolName, arguments)。");
         return result;
+    }
+
+    /**
+     * 精排：只重排候选顺序并补 rerank_score，不改融合分 score。
+     *
+     * <p>外部依赖失败时保持原顺序，返回 false，由 retrieval.rerank_backend=none 体现。</p>
+     */
+    private boolean applyRerank(String query, List<String> queryTokens,
+                                List<Map<String, Object>> scored) {
+        if (queryTokens.isEmpty() || scored.isEmpty()
+                || toolRerankProvider == null || !toolRerankProvider.available()) {
+            return false;
+        }
+        int candidateCount = Math.min(rerankCandidateK, scored.size());
+        Map<String, String> documents = new LinkedHashMap<>();
+        for (int i = 0; i < candidateCount; i++) {
+            String name = String.valueOf(scored.get(i).get("name"));
+            ToolMeta meta = metaOf(name);
+            if (meta != null) {
+                documents.put(name, documentText(meta));
+            }
+        }
+        if (documents.size() < 2) {
+            return false;
+        }
+        Map<String, Double> scores;
+        try {
+            scores = toolRerankProvider.rerank(query, documents);
+        } catch (RuntimeException e) {
+            scores = null;
+        }
+        if (scores == null || scores.isEmpty()) {
+            return false;
+        }
+        final Map<String, Double> rerankScores = scores;
+        Comparator<Map<String, Object>> rerankOrder = Comparator
+                .comparingDouble((Map<String, Object> row) ->
+                        rerankScores.getOrDefault(String.valueOf(row.get("name")), 0.0))
+                .reversed()
+                .thenComparing(Comparator.comparingDouble((Map<String, Object> row) ->
+                        ((Number) row.get("score")).doubleValue()).reversed());
+        scored.sort(rerankOrder);
+        for (Map<String, Object> row : scored) {
+            String name = String.valueOf(row.get("name"));
+            if (rerankScores.containsKey(name)) {
+                row.put("rerank_score", round4(rerankScores.get(name)));
+            }
+        }
+        return true;
+    }
+
+    /** 工具文档文本：名称、标签、域、描述；向量与精排共用一份。 */
+    private static String documentText(ToolMeta meta) {
+        return String.join(" ", meta.name().replace('_', ' '), String.join(" ", meta.tags()),
+                meta.domain(), meta.description());
     }
 
     /** 工具文档向量：名称、标签、域、描述拼成一段文本；失败返回 null 触发回退。 */
@@ -274,9 +350,7 @@ public class ToolCatalogTools {
         if (cached != null) {
             return cached;
         }
-        String text = String.join(" ", meta.name().replace('_', ' '), String.join(" ", meta.tags()),
-                meta.domain(), meta.description());
-        float[] vector = embedSafely(text);
+        float[] vector = embedSafely(documentText(meta));
         if (vector == null) {
             return null;
         }

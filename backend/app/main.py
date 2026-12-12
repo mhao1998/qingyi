@@ -358,6 +358,8 @@ def health() -> dict:
         "uptime_seconds": snapshot["uptime_seconds"],
         "model_mode": settings.model_mode,
         "retrieval_backend": settings.retrieval_backend,
+        "embedding_provider": settings.embedding_provider,
+        "rerank_provider": settings.rerank_provider,
         "object_store": settings.object_store,
         "database": str(settings.database_path),
         "tables": table_count(),

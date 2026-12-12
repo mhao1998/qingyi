@@ -1,16 +1,26 @@
 """素材检索离线评测：Recall@5 / NDCG@5 / MRR。
 
 用法（在 backend 目录）：
-    py -3.11 -m app.eval.retrieval_eval
+    py -3.11 -m app.eval.retrieval_eval            # 词法基线 + 离线 hashing
+    py -3.11 -m app.eval.retrieval_eval --upgrade  # 额外跑配置中的 embedding / reranker
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from pathlib import Path
 
+from ..config import settings
+from ..services.retrieval.embedding import (
+    EmbeddingProvider,
+    HashingEmbeddingProvider,
+    NoneEmbeddingProvider,
+    build_embedding_provider,
+)
 from ..services.retrieval.local import LocalHybridBackend
+from ..services.retrieval.rerank import NoneReranker, Reranker, build_reranker
 
 CASES_PATH = Path(__file__).with_name("retrieval_cases.json")
 TOP_K = 5
@@ -26,9 +36,18 @@ def _ndcg(hits: list[str], expected: set[str]) -> float:
     return dcg / idcg if idcg else 0.0
 
 
-def evaluate(fusion_mode: str) -> dict[str, float]:
+def evaluate(
+    fusion_mode: str,
+    embedding_provider: EmbeddingProvider | None = None,
+    reranker: Reranker | None = None,
+) -> dict[str, float]:
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
-    backend = LocalHybridBackend(fusion_mode=fusion_mode)
+    # 显式传空实现：评测默认不依赖外部服务，结果可复现
+    backend = LocalHybridBackend(
+        fusion_mode=fusion_mode,
+        embedding_provider=embedding_provider or NoneEmbeddingProvider(),
+        reranker=reranker or NoneReranker(),
+    )
     recalls: list[float] = []
     ndcgs: list[float] = []
     mrrs: list[float] = []
@@ -53,11 +72,46 @@ def evaluate(fusion_mode: str) -> dict[str, float]:
     }
 
 
+def _print_row(backend_name: str, rerank_name: str, fusion: str, result: dict[str, float]) -> None:
+    print(
+        f"{fusion}/{backend_name}/{rerank_name}\t"
+        f"{result['recall@5']}\t{result['ndcg@5']}\t{result['mrr']}"
+    )
+
+
 def main() -> None:
-    print("fusion\trecall@5\tndcg@5\tmrr")
+    parser = argparse.ArgumentParser(description="素材检索离线评测")
+    parser.add_argument(
+        "--upgrade",
+        action="store_true",
+        help="额外跑 YF_EMBEDDING_* / YF_RERANK_* 配置的在线服务",
+    )
+    args = parser.parse_args()
+
+    print("config\trecall@5\tndcg@5\tmrr")
     for mode in ("weighted", "rrf", "wrrf"):
-        result = evaluate(mode)
-        print(f"{mode}\t{result['recall@5']}\t{result['ndcg@5']}\t{result['mrr']}")
+        _print_row("lexical", "none", mode, evaluate(mode))
+
+    hashing = HashingEmbeddingProvider(settings.embedding_dimensions)
+    _print_row("hashing", "none", "weighted", evaluate("weighted", hashing))
+
+    if not args.upgrade:
+        return
+
+    configured = build_embedding_provider()
+    if configured.available():
+        _print_row(configured.id, "none", "weighted", evaluate("weighted", configured))
+    else:
+        print(f"# embedding provider {settings.embedding_provider} 未配置 Key，跳过在线向量")
+
+    reranker = build_reranker()
+    if reranker.available():
+        # 同时看「纯词法 + 精排」和「向量 + 精排」，判断收益来自哪一层
+        _print_row("lexical", reranker.id, "weighted", evaluate("weighted", reranker=reranker))
+        if configured.available():
+            _print_row(configured.id, reranker.id, "weighted", evaluate("weighted", configured, reranker))
+    else:
+        print(f"# rerank provider {settings.rerank_provider} 未配置 Key，跳过精排")
 
 
 if __name__ == "__main__":

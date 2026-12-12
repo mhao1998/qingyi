@@ -47,6 +47,28 @@ class Settings(BaseSettings):
     mmr_lambda: float = 0.7
     dedup_tag_threshold: float = 0.9
 
+    # 稠密检索层（可替换）：
+    #   none   只用语料内词频余弦
+    #   hashing 离线确定性向量，无 Key 可用
+    #   openai  OpenAI 兼容 /embeddings（默认指向 DashScope 兼容模式）
+    embedding_provider: Literal["none", "hashing", "openai"] = "none"
+    embedding_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    embedding_model: str = "text-embedding-v3"
+    embedding_api_key: str = ""
+    embedding_timeout_seconds: float = 8.0
+    embedding_batch_size: int = 10
+    embedding_dimensions: int = 256
+
+    # 精排层（可替换）：none 保留混合分排序；dashscope 调原生 /rerank
+    rerank_provider: Literal["none", "dashscope"] = "none"
+    rerank_url: str = (
+        "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank"
+    )
+    rerank_model: str = "gte-rerank-v2"
+    rerank_api_key: str = ""
+    rerank_timeout_seconds: float = 8.0
+    rerank_candidate_k: int = 20
+
     # 对象存储：local 落 data/objects；tos 预留给真实对象存储。
     object_store: Literal["local", "tos"] = "local"
 

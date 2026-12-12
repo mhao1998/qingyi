@@ -4,10 +4,13 @@ import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
 import com.bear.mcp.single.core.tools.retrieval.EmbeddingProvider;
 import com.bear.mcp.single.core.tools.retrieval.HashingEmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.NoopEmbeddingProvider;
 import com.bear.mcp.single.core.tools.retrieval.OpenAiEmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.ToolRerankProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -176,6 +179,73 @@ class ToolCatalogToolsTest {
 
         assertEquals(5, resultCount(result));
         assertEquals("stub", ((Map<?, ?>) result.get("retrieval")).get("dense_backend"));
+    }
+
+    @Test
+    void rerankerReordersCandidatesAndExposesScore() {
+        ToolRerankProvider stub = new ToolRerankProvider() {
+            @Override
+            public String id() {
+                return "stub";
+            }
+
+            @Override
+            public String model() {
+                return "stub-rerank";
+            }
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public Map<String, Double> rerank(String query, Map<String, String> documents) {
+                Map<String, Double> scores = new LinkedHashMap<>();
+                for (String name : documents.keySet()) {
+                    scores.put(name, "shopee_keyword_ranking".equals(name) ? 0.99 : 0.05);
+                }
+                return scores;
+            }
+        };
+        ToolCatalogTools reranked = new ToolCatalogTools(
+                "weighted", 0.7, 60, NoopEmbeddingProvider.INSTANCE, stub);
+
+        Map<String, Object> result = reranked.searchTools("竞品价格", null, 3);
+
+        assertEquals("shopee_keyword_ranking", firstName(result));
+        assertTrue(((Number) toolsOf(result).get(0).get("rerank_score")).doubleValue() > 0,
+                "精排分应回显");
+        Map<?, ?> retrieval = (Map<?, ?>) result.get("retrieval");
+        assertEquals("stub", retrieval.get("rerank_backend"));
+        assertEquals("stub-rerank", retrieval.get("rerank_model"));
+    }
+
+    @Test
+    void rerankerFailureKeepsFusedOrder() {
+        ToolRerankProvider failing = new ToolRerankProvider() {
+            @Override
+            public String id() {
+                return "stub";
+            }
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public Map<String, Double> rerank(String query, Map<String, String> documents) {
+                return null;
+            }
+        };
+        ToolCatalogTools reranked = new ToolCatalogTools(
+                "weighted", 0.7, 60, NoopEmbeddingProvider.INSTANCE, failing);
+
+        Map<String, Object> result = reranked.searchTools("竞品价格", null, 3);
+
+        assertEquals("competitor_snapshot", firstName(result));
+        assertEquals("none", ((Map<?, ?>) result.get("retrieval")).get("rerank_backend"));
     }
 
     @Test

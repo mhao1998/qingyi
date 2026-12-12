@@ -65,6 +65,11 @@ services:
       BEAR_TOOL_EMBEDDING_BASE_URL: ${BEAR_TOOL_EMBEDDING_BASE_URL:-https://api.openai.com/v1}
       BEAR_TOOL_EMBEDDING_API_KEY: ${BEAR_TOOL_EMBEDDING_API_KEY:-}
       BEAR_TOOL_EMBEDDING_MODEL: ${BEAR_TOOL_EMBEDDING_MODEL:-text-embedding-3-small}
+      # 精排：none（默认）/ dashscope；Key 不填时回退 embedding 的 Key
+      BEAR_TOOL_RERANK_PROVIDER: ${BEAR_TOOL_RERANK_PROVIDER:-none}
+      BEAR_TOOL_RERANK_URL: ${BEAR_TOOL_RERANK_URL:-https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank}
+      BEAR_TOOL_RERANK_MODEL: ${BEAR_TOOL_RERANK_MODEL:-gte-rerank-v2}
+      BEAR_TOOL_RERANK_API_KEY: ${BEAR_TOOL_RERANK_API_KEY:-}
     volumes:
       - mcp-data:/app/data
     ports:
@@ -99,6 +104,15 @@ services:
       YF_INTERNAL_TOKEN: ${YF_INTERNAL_TOKEN:-yf_internal_dev}
       YF_LOCK_BACKEND: ${YF_LOCK_BACKEND:-redis}
       YF_REDIS_URL: redis://redis:6379/0
+      # 检索升级：稠密向量 + 精排（默认关闭；填 Key 后改 provider 即可）
+      YF_EMBEDDING_PROVIDER: ${YF_EMBEDDING_PROVIDER:-none}
+      YF_EMBEDDING_BASE_URL: ${YF_EMBEDDING_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      YF_EMBEDDING_MODEL: ${YF_EMBEDDING_MODEL:-text-embedding-v3}
+      YF_EMBEDDING_API_KEY: ${YF_EMBEDDING_API_KEY:-}
+      YF_RERANK_PROVIDER: ${YF_RERANK_PROVIDER:-none}
+      YF_RERANK_URL: ${YF_RERANK_URL:-https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank}
+      YF_RERANK_MODEL: ${YF_RERANK_MODEL:-gte-rerank-v2}
+      YF_RERANK_API_KEY: ${YF_RERANK_API_KEY:-}
     volumes:
       # 容器内 DATA_DIR 解析为 /data（app/config.py 以仓库根为基准），挂到这里才能落到宿主 ./data
       - ./data:/data

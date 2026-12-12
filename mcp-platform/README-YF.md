@@ -121,6 +121,8 @@ Token 的 `permissions` 是 JSON 数组，除 `mcp:tools:read` / `mcp:tools:call
   - 稠密层：`bear.tool.search.embedding-provider` = `none`（仅词法）/ `hashing`（离线确定性，默认）/ `openai`（OpenAI 兼容 `/embeddings`）
   - 语义层配置：`BEAR_TOOL_EMBEDDING_BASE_URL`、`BEAR_TOOL_EMBEDDING_API_KEY`、`BEAR_TOOL_EMBEDDING_MODEL`、`BEAR_TOOL_EMBEDDING_TIMEOUT_MS`；词面完全没命中时用 `BEAR_TOOL_EMBEDDING_MIN_SCORE`（默认 0.2）挡住向量噪声
   - 失败策略：无 Key、超时、非 2xx 时自动回退词频余弦，`retrieval.embedding_fallback=true`；hashing 是词法特征的定长表示，不做同义词泛化，语义召回需要切 `openai`
+  - 精排层：`bear.tool.search.rerank-provider` = `none`（默认）/ `dashscope`（百炼原生 `/rerank`，默认 `gte-rerank-v2`）；Key 留空回退 embedding Key，失败保留融合排序，`retrieval.rerank_backend` 标明本次是否真的精排
+  - 精排只改顺序与 `rerank_score`，不改 `score`；候选数用 `bear.tool.search.rerank-candidate-k`（默认 10）控制
 - `call_tool`：按名称调用其他已授权工具
 
 业务工具（对接 Python Agent `/api/mcp/*`）：
