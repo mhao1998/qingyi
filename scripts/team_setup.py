@@ -32,6 +32,7 @@ ADMIN_PASSWORD = os.environ.get("YF_TEAM_ADMIN_PASSWORD", "admin123")
 TEAM_PASSWORD = os.environ.get("YF_TEAM_PASSWORD", "yf-team-2026")
 
 READ_ONLY_TOOLS = [
+    "call_tool",
     "hello",
     "current_time",
     "system_info",
@@ -63,6 +64,7 @@ MODULES: dict[str, dict[str, Any]] = {
         "display": "选品洞察 · 模块账号",
         "token": "token-selection",
         "tools": [
+            "call_tool",
             "product_search",
             "competitor_snapshot",
             "review_sample",
@@ -79,19 +81,19 @@ MODULES: dict[str, dict[str, Any]] = {
         "username": "module-listing",
         "display": "Listing 创作 · 模块账号",
         "token": "token-listing",
-        "tools": ["listing_validate", "platform_rule_search", "text_stats", "search_tools"],
+        "tools": ["call_tool", "listing_validate", "platform_rule_search", "text_stats", "search_tools"],
     },
     "material": {
         "username": "module-material",
         "display": "素材匹配 · 模块账号",
         "token": "token-material",
-        "tools": ["search_tools", "platform_rule_search", "review_sample", "text_stats"],
+        "tools": ["call_tool", "search_tools", "platform_rule_search", "review_sample", "text_stats"],
     },
     "compliance": {
         "username": "module-compliance",
         "display": "合规审核 · 模块账号",
         "token": "token-compliance",
-        "tools": ["platform_rule_search", "listing_validate", "text_stats", "search_tools"],
+        "tools": ["call_tool", "platform_rule_search", "listing_validate", "text_stats", "search_tools"],
     },
 }
 

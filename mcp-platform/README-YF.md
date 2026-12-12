@@ -56,6 +56,11 @@ npm run dev -- --host 127.0.0.1 --port 5174
 
 Python 后端 `backend/app/amazon/llm.py` 每次调用前读 `upstream.current("model")`：平台有配置就用平台（`source=platform`），平台不可用或地址为空时回退 `backend/.env` 的 `YF_MODEL_BASE_URL / YF_MODEL_API_KEY / YF_MODEL_NAME`。`GET /api/amazon/llm/status` 返回当前模型与配置来源。
 
+## call_tool 元工具与结果截断
+
+- 平台额外暴露 `call_tool(toolName, arguments)`：客户端只需认识这一个入口，就能按需调用其他已授权工具，适合在 `initialize` 时只缓存一次 `tools/list` 的 MCP 客户端。内部会再次校验「角色资格 + Token 选择」，并禁止递归调用自身。
+- 工具结果超过 `bear.tool.result-max-chars`（默认 8000，可用环境变量 `BEAR_TOOL_RESULT_MAX_CHARS` 调整）时保留首尾并标注原始长度；JSON-RPC 响应只截断 `result.content[].text` 与 `error.message`，不破坏协议结构。
+
 ## 工具清单
 
 平台工具：

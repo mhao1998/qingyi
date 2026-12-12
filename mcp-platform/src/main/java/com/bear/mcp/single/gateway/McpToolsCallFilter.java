@@ -6,6 +6,7 @@ import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
 import com.bear.mcp.single.core.groovy.ScriptResult;
 import com.bear.mcp.single.core.selection.ToolSelectionService;
+import com.bear.mcp.single.core.tools.ToolResultLimiter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -47,15 +48,18 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
     private final DynamicToolService dynamicToolService;
     private final ToolSelectionService toolSelectionService;
     private final AuditLogService auditLogService;
+    private final ToolResultLimiter resultLimiter;
     private final ObjectMapper objectMapper;
 
     public McpToolsCallFilter(DynamicToolService dynamicToolService,
                               ToolSelectionService toolSelectionService,
                               AuditLogService auditLogService,
+                              ToolResultLimiter resultLimiter,
                               ObjectMapper objectMapper) {
         this.dynamicToolService = dynamicToolService;
         this.toolSelectionService = toolSelectionService;
         this.auditLogService = auditLogService;
+        this.resultLimiter = resultLimiter;
         this.objectMapper = objectMapper;
     }
 
@@ -124,22 +128,39 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
         ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
         String status = "SUCCESS";
         String errorMessage = null;
+        boolean rewritten = false;
         try {
             filterChain.doFilter(request, responseWrapper);
             String responseBody = responseBodyOf(responseWrapper);
-            errorMessage = errorMessageOf(responseBody);
+            // 工具结果会进入 Agent 上下文：超长响应在放行前截断，结构保持不变
+            String limitedBody = resultLimiter.limitJsonRpc(responseBody);
+            if (limitedBody != null && !limitedBody.equals(responseBody)) {
+                writeJsonBody(response, limitedBody);
+                rewritten = true;
+            }
+            errorMessage = errorMessageOf(limitedBody);
             if (responseWrapper.getStatus() >= 400 || errorMessage != null) {
                 status = "ERROR";
             }
-            recordToolCall(context, toolName, status, startedAt, argumentsOf(body), responseBody, errorMessage);
+            recordToolCall(context, toolName, status, startedAt, argumentsOf(body), limitedBody, errorMessage);
         } catch (Exception e) {
             status = "ERROR";
             errorMessage = e.getMessage();
             recordToolCall(context, toolName, status, startedAt, argumentsOf(body), null, errorMessage);
             throw e;
         } finally {
-            responseWrapper.copyBodyToResponse();
+            if (!rewritten) {
+                responseWrapper.copyBodyToResponse();
+            }
         }
+    }
+
+    private void writeJsonBody(HttpServletResponse response, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        response.setContentType("application/json;charset=UTF-8");
+        response.setContentLength(bytes.length);
+        response.getOutputStream().write(bytes);
+        response.flushBuffer();
     }
 
     private void recordToolCall(McpUserContext context, String toolName, String status, long startedAt,
@@ -208,7 +229,8 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
             ObjectNode text = objectMapper.createObjectNode();
             text.put("type", "text");
             Object value = result.result();
-            text.put("text", value instanceof String ? (String) value : objectMapper.writeValueAsString(value));
+            String textValue = value instanceof String ? (String) value : objectMapper.writeValueAsString(value);
+            text.put("text", resultLimiter.limit(textValue));
             content.add(text);
             resultNode.set("content", content);
             response.set("result", resultNode);

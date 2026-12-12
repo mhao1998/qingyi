@@ -319,6 +319,7 @@ INSERT INTO mcp_user_role (user_id, role_code) VALUES
 
 INSERT INTO mcp_role_tool (role_code, tool_name) VALUES
 ('ADMIN', 'hello'),
+('ADMIN', 'call_tool'),
 ('ADMIN', 'current_time'),
 ('ADMIN', 'system_info'),
 ('ADMIN', 'calculate'),
