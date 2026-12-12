@@ -66,6 +66,7 @@ from .market.candidates import (
     merge_candidates as merge_market_candidates,
     meta as market_meta,
 )
+from .locks import task_lock
 from .observability import logger, metrics, new_request_id, setup_logging
 from .market.shopee_candidates import map_shopee_items
 from .market.cn_candidates import cn_candidate_meta, list_cn_candidates
@@ -1103,12 +1104,20 @@ def create_task(payload: TaskCreate) -> TaskOut:
 
 
 @app.get("/api/tasks", response_model=list[TaskOut])
-def list_tasks(limit: int = 50) -> list[TaskOut]:
+def list_tasks(response: Response, limit: int = 50, offset: int = 0) -> list[TaskOut]:
+    """任务列表：limit/offset 分页，总量放在 X-Total-Count 头里。"""
+
     limit = max(1, min(limit, 200))
+    offset = max(0, offset)
     with get_conn() as conn:
+        total = int(conn.execute("SELECT COUNT(*) AS c FROM listing_task").fetchone()["c"])
         rows = conn.execute(
-            "SELECT * FROM listing_task ORDER BY created_at DESC LIMIT ?", (limit,)
+            "SELECT * FROM listing_task ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (limit, offset),
         ).fetchall()
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limit)
+    response.headers["X-Offset"] = str(offset)
     return [row_to_task(row) for row in rows]
 
 
@@ -1161,11 +1170,14 @@ def run_task(task_id: str) -> dict:
     """首次运行到 G1；重复调用只返回当前状态，不重跑链路。"""
 
     try:
-        return get_service().start(task_id)
+        with task_lock(task_id, "run"):
+            return get_service().start(task_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="task_not_found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"run_failed: {exc}")
 
@@ -1181,7 +1193,8 @@ def resume_gate(
     if payload.gate_code != gate_code:
         raise HTTPException(status_code=400, detail="gate_code_mismatch")
     try:
-        return get_service().resume(task_id, gate_code, payload)
+        with task_lock(task_id, f"gate {gate_code}"):
+            return get_service().resume(task_id, gate_code, payload)
     except KeyError:
         raise HTTPException(status_code=404, detail="task_not_found")
     except ValueError as exc:
@@ -1589,6 +1602,11 @@ class ContentUpdatePayload(BaseModel):
 def update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
     """人工编辑 Listing 文案：升版本、重跑 lint，并写回任务状态。"""
 
+    with task_lock(task_id, "内容编辑"):
+        return _update_task_content(task_id, payload)
+
+
+def _update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
     if graph_repo.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="task_not_found")
     state = get_service().get_state(task_id)["state"]
@@ -1694,6 +1712,11 @@ def update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
 def rereview_task(task_id: str) -> dict:
     """对当前版本重新跑合规审核；内容编辑后任务停在 REVIEW_STALE，需此接口恢复。"""
 
+    with task_lock(task_id, "重新审核"):
+        return _rereview_task(task_id)
+
+
+def _rereview_task(task_id: str) -> dict:
     if graph_repo.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="task_not_found")
     values = get_service().get_state(task_id)["state"]

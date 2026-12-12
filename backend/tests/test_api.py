@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 
 # 用 mkdtemp 而不是 TemporaryDirectory：Windows 上退出时 SQLite 句柄还没释放，
@@ -22,6 +23,7 @@ os.environ["YF_AUTH_DEFAULT_PASSWORD"] = "qingyi123"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.locks import task_lock  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -82,9 +84,10 @@ class AuthApiTest(unittest.TestCase):
 
     def test_non_admin_cannot_list_users(self) -> None:
         self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        username = f"reviewer_{uuid.uuid4().hex[:6]}"
         created = self.client.post(
             "/api/auth/users",
-            json={"username": "reviewer_api", "password": "review123456", "role": "REVIEWER"},
+            json={"username": username, "password": "review123456", "role": "REVIEWER"},
         )
         self.assertEqual(created.status_code, 201)
 
@@ -92,10 +95,53 @@ class AuthApiTest(unittest.TestCase):
         operator.__enter__()
         self.addCleanup(operator.__exit__, None, None, None)
         operator.post(
-            "/api/auth/login", json={"username": "reviewer_api", "password": "review123456"}
+            "/api/auth/login", json={"username": username, "password": "review123456"}
         )
         self.assertEqual(operator.get("/api/auth/users").status_code, 403)
         self.assertEqual(operator.get("/api/tasks").status_code, 200)
+
+
+class ConcurrencyAndPagingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+        self.client.__enter__()
+        self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+
+    def tearDown(self) -> None:
+        self.client.__exit__(None, None, None)
+
+    def test_pagination_headers(self) -> None:
+        response = self.client.get("/api/tasks?limit=2&offset=0")
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(response.json()), 2)
+        self.assertIn("X-Total-Count", response.headers)
+        self.assertEqual(response.headers["X-Limit"], "2")
+
+    def test_limit_is_clamped(self) -> None:
+        response = self.client.get("/api/tasks?limit=9999")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Limit"], "200")
+
+    def test_concurrent_run_is_rejected(self) -> None:
+        created = self.client.post(
+            "/api/tasks",
+            json={
+                "platform": "amazon",
+                "site": "US",
+                "locale": "en-US",
+                "category": "home",
+                "product_name": "Lock Test Box",
+            },
+        )
+        task_id = created.json()["id"]
+        # 手动占住任务锁，模拟另一个写操作正在进行
+        with task_lock(task_id, "unit-test"):
+            blocked = self.client.post(f"/api/tasks/{task_id}/run")
+        self.assertEqual(blocked.status_code, 409)
+        self.assertIn("正在执行其他操作", blocked.json()["detail"])
+
+        released = self.client.post(f"/api/tasks/{task_id}/run")
+        self.assertEqual(released.status_code, 200)
 
 
 class TaskFlowApiTest(unittest.TestCase):
