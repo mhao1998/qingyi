@@ -8,7 +8,9 @@ WORKDIR /app
 
 # 依赖单独一层，改业务代码不会触发重装；锁文件保证构建可复现
 COPY requirements.txt requirements.lock.txt ./
-RUN pip install --no-cache-dir -r requirements.lock.txt
+# 国内网络下官方 PyPI 偶发返回空索引，可通过 --build-arg 切镜像源
+ARG PIP_INDEX_URL=https://pypi.org/simple
+RUN pip install --no-cache-dir --retries 5 --timeout 60 --index-url "${PIP_INDEX_URL}" -r requirements.lock.txt
 
 COPY app ./app
 COPY scripts ./scripts

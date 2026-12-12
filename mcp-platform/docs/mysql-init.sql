@@ -1,3 +1,6 @@
+-- 容器初始化时 mysql 客户端默认字符集可能是 latin1，先声明本会话字符集，避免中文双重编码
+SET NAMES utf8mb4;
+
 DROP TABLE IF EXISTS mcp_audit_log;
 DROP TABLE IF EXISTS mcp_config_version;
 DROP TABLE IF EXISTS mcp_upstream_api;

@@ -355,6 +355,7 @@ docker compose up --build
 - MCP 平台内置 Vue 管理台，直接开 http://127.0.0.1:8190/ ；
 - 业务数据落在宿主机 `./data`，MySQL / Redis / MCP 本地对象存储走命名卷，容器重建不丢；
 - 重置数据库：`docker compose down -v` 后再 `up`；
+- 国内网络下官方 PyPI 偶发返回空索引，可覆盖后端 pip 源：`$env:PIP_INDEX_URL='https://mirrors.aliyun.com/pypi/simple/'; docker compose build backend`；
 - 生产部署务必覆盖 `MYSQL_ROOT_PASSWORD`、`YF_AUTH_SECRET` 与 `YF_AUTH_DEFAULT_PASSWORD`。
 
 ### 方式三：容器里只跑后端
