@@ -2,9 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useMatch } from 'react-router-dom';
 import { api } from './api/client';
-import type { Task } from './types';
-
-export type ProductStage = 'candidate' | 'qualified' | 'task' | 'content' | 'listing' | 'review';
+import { stageOfTask } from './task-progress';
+import type { ProductStage } from './task-progress';
 
 export interface CurrentProduct {
   candidateId?: string;
@@ -14,15 +13,6 @@ export interface CurrentProduct {
   category?: string;
   stage: ProductStage;
 }
-
-export const STAGE_LABEL: Record<ProductStage, string> = {
-  candidate: '候选',
-  qualified: '已判定',
-  task: '任务中',
-  content: '内容中',
-  listing: '上架中',
-  review: '复盘中',
-};
 
 const STORAGE_KEY = 'qingyi.currentProduct';
 
@@ -35,25 +25,6 @@ const ProductContext = createContext<ProductContextValue>({
   product: null,
   setProduct: () => undefined,
 });
-
-export function stageOfTask(task: Task): ProductStage {
-  if (task.status === 'COMPLETED') {
-    return 'review';
-  }
-  if (task.status === 'REVIEW_STALE') {
-    return 'content';
-  }
-  const node = task.current_node || '';
-  if (node === 'listing_creation') {
-    return 'content';
-  }
-  if (
-    ['material_matching', 'gate_g3', 'compliance_review', 'gate_g4', 'finalize'].includes(node)
-  ) {
-    return 'listing';
-  }
-  return 'task';
-}
 
 function readStored(): CurrentProduct | null {
   try {

@@ -18,66 +18,15 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { taskStatusColor, taskStatusLabel } from '../status';
+import { currentAgent, gateNumber, gateProgress, gateShort } from '../task-progress';
 import type { Task } from '../types';
 import { errorText } from '../error-text';
 
 const { Text } = Typography;
 
-const GATE_NAMES: Record<string, string> = {
-  G1: '选题确认',
-  G2: '方案确认',
-  G3: '素材任务',
-  G4: '内容审核',
-};
-
-function gateProgress(task: Task): string {
-  if (task.status === 'COMPLETED') return '4/4 · 已完成';
-  if (task.status === 'REVIEW_STALE') return '4/4 · 待复审';
-  if (task.status === 'CANCELLED') return '—';
-  const gateMatch = /^gate_g([1-4])$/.exec(task.current_node || '');
-  if (gateMatch) return `${gateMatch[1]}/4 · ${GATE_NAMES[`G${gateMatch[1]}`]}`;
-  const byNode: Record<string, string> = {
-    selection_insight: '0/4 · 选品洞察',
-    product_brief: '1/4 · 产品方案',
-    listing_creation: '2/4 · Listing 创作',
-    material_matching: '3/4 · 素材匹配',
-    compliance_review: '3/4 · 合规审核',
-    finalize: '4/4 · 完成',
-  };
-  return byNode[task.current_node] || (task.status === 'CREATED' ? '0/4 · 未开始' : '—');
+function sourceLabel(task: Task) {
+  return task.candidate_id ? '选品采集' : '手工创建';
 }
-
-function gateNumber(task: Task): number {
-  if (task.status === 'COMPLETED') return 4;
-  if (task.status === 'CANCELLED') return 0;
-  const gateMatch = /^gate_g([1-4])$/.exec(task.current_node || '');
-  if (gateMatch) return Number(gateMatch[1]);
-  const byNode: Record<string, number> = {
-    selection_insight: 0,
-    product_brief: 1,
-    listing_creation: 2,
-    material_matching: 3,
-    compliance_review: 3,
-    finalize: 4,
-  };
-  return byNode[task.current_node] ?? 0;
-}
-
-function currentAgent(task: Task): string {
-  if (task.status === 'CANCELLED') return '—';
-  if (task.status === 'REVIEW_STALE') return '审核已过期';
-  if (task.status === 'COMPLETED') return '已完成';
-  const node = task.current_node || '';
-  if (node.startsWith('gate_')) return '等待人工';
-  if (node === 'selection_insight' || node === 'product_brief') return '选品洞察';
-  if (node === 'listing_creation') return 'Listing 创作';
-  if (node.startsWith('material_')) return '素材匹配（RAG）';
-  if (node === 'compliance_review') return '合规审核';
-  if (node === 'finalize') return '系统';
-  return node || '—';
-}
-
-const sourceLabel = (task: Task) => (task.candidate_id ? '选品采集' : '手工创建');
 
 export default function TaskListPage() {
   const navigate = useNavigate();
@@ -330,7 +279,7 @@ export default function TaskListPage() {
                   type="link"
                   onClick={() => navigate(`/tasks/${task.id}`)}
                 >
-                  {task.product_name || task.id} · {String(task.current_node || '').replace('gate_', '').toUpperCase()}
+                  {task.product_name || task.id} · {gateShort(task.current_node)}
                 </Button>
               ))}
             </Space>

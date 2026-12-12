@@ -219,6 +219,9 @@
 
 /* 旧版任务页头（.page-toolbar）向原型 .page-head 靠拢 */
 .page-toolbar { margin-bottom: 20px; }
+/* 窄视口下按钮组换行，避免标题被挤成逐字竖排 */
+.page-toolbar { flex-wrap: wrap; }
+.page-toolbar > :first-child { flex: 1 1 420px; min-width: 280px; }
 .page-toolbar h4,
 .page-toolbar .ant-typography h4 {
   font-family: var(--font-display);

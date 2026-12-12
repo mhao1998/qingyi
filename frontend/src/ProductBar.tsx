@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api/client';
 import { siteName } from './ops/ui';
-import { STAGE_LABEL, stageOfTask, useProduct } from './product-context';
-import type { CurrentProduct, ProductStage } from './product-context';
+import { STAGE_LABEL, stageOfTask } from './task-progress';
+import type { ProductStage } from './task-progress';
+import { useProduct } from './product-context';
+import type { CurrentProduct } from './product-context';
 import type { Task } from './types';
 
 const STAGES: { key: ProductStage; label: string; module: string }[] = [

@@ -33,6 +33,7 @@ import { api } from '../api/client';
 import AgentPipeline from '../ops/AgentPipeline';
 import { downloadUrl } from '../download';
 import { complianceStatusLabel, taskStatusColor, taskStatusLabel } from '../status';
+import { GATE_NAMES } from '../task-progress';
 import type {
   EvidenceItem,
   ListingDraft,
@@ -47,13 +48,6 @@ import type {
 import { errorText } from '../error-text';
 
 const { Text, Title } = Typography;
-
-const gateLabel: Record<string, string> = {
-  G1: '选题确认',
-  G2: '方案确认',
-  G3: '素材任务',
-  G4: '内容审核',
-};
 
 const AGENT_ROLES = [
   {
@@ -364,7 +358,7 @@ export default function TaskDetailPage() {
         };
       }
       return {
-        label: `处理 ${gate || 'Gate'} ${gateLabel[gate || ''] || ''}`.trim(),
+        label: `处理 ${gate || 'Gate'} ${GATE_NAMES[gate || ''] || ''}`.trim(),
         hint: '在下方 Gate 卡片确认后继续',
         action: () => setActiveTab('overview'),
       };
@@ -528,7 +522,7 @@ export default function TaskDetailPage() {
     }
     return (
       <Card
-        title={`当前 Gate：${gate} ${gateLabel[gate] || ''}`}
+        title={`当前 Gate：${gate} ${GATE_NAMES[gate] || ''}`}
         extra={<Tag color="gold">WAITING</Tag>}
       >
         {gate === 'G1' && (
@@ -792,7 +786,11 @@ export default function TaskDetailPage() {
           column={3}
           items={[
             { key: 'thread', label: '线程 ID', children: taskId },
-            { key: 'gate', label: '当前 Gate', children: gate || '—' },
+            {
+              key: 'gate',
+              label: '当前 Gate',
+              children: gate ? `${gate} ${GATE_NAMES[gate] || ''}`.trim() : '—',
+            },
             { key: 'resume', label: '已恢复次数', children: resumeCount },
             { key: 'status', label: '任务状态', children: taskStatusLabel(stateResponse?.status) },
             { key: 'store', label: 'Checkpoint', children: 'SqliteSaver（重启可恢复）' },
