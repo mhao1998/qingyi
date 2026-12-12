@@ -5,11 +5,15 @@ import cn.hutool.crypto.symmetric.AES;
 import com.bear.mcp.single.admin.req.AdminUpstreamApiSaveReq;
 import com.bear.mcp.single.admin.res.AdminUpstreamApiRes;
 import com.bear.mcp.single.common.exception.BusinessException;
-import com.bear.mcp.single.core.context.McpUserContextHolder;
+import com.bear.mcp.single.core.entity.McpConfigVersionEntity;
 import com.bear.mcp.single.core.entity.McpUpstreamApiEntity;
+import com.bear.mcp.single.core.mapper.McpConfigVersionMapper;
 import com.bear.mcp.single.core.mapper.McpUpstreamApiMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 上游 API（Shopee 等 MCP 数据源）配置管理。 */
 @Service
@@ -29,11 +35,17 @@ public class AdminUpstreamApiService {
     private static final String OPENAI = "OPENAI";
 
     private final McpUpstreamApiMapper mapper;
+    private final McpConfigVersionMapper versionMapper;
+    private final ObjectMapper objectMapper;
     private final AES apiKeyAes;
 
     public AdminUpstreamApiService(McpUpstreamApiMapper mapper,
+                                   McpConfigVersionMapper versionMapper,
+                                   ObjectMapper objectMapper,
                                    @Value("${bear.admin.jwt-secret}") String secret) {
         this.mapper = mapper;
+        this.versionMapper = versionMapper;
+        this.objectMapper = objectMapper;
         this.apiKeyAes = SecureUtil.aes(aesKey(secret));
     }
 
@@ -41,7 +53,8 @@ public class AdminUpstreamApiService {
         return mapper.findAll().stream().map(this::toRes).toList();
     }
 
-    public AdminUpstreamApiRes create(AdminUpstreamApiSaveReq req) {
+    @Transactional
+    public AdminUpstreamApiRes create(AdminUpstreamApiSaveReq req, Long operatorId) {
         normalize(req);
         if (mapper.findByProviderKey(req.getProviderKey()) != null) {
             throw new BusinessException(400, "上游标识已存在: " + req.getProviderKey());
@@ -59,12 +72,15 @@ public class AdminUpstreamApiService {
         McpUpstreamApiEntity entity = toEntity(req);
         entity.setApiKeyEncrypted(plain.isEmpty() ? "" : apiKeyAes.encryptBase64(plain));
         entity.setApiKeyHint(plain.isEmpty() ? "" : hint(plain));
-        entity.setLastOperatorId(McpUserContextHolder.getUserId());
+        entity.setLastOperatorId(operatorId);
         mapper.insert(entity);
-        return toRes(mapper.findById(entity.getId()));
+        McpUpstreamApiEntity fresh = mapper.findById(entity.getId());
+        recordVersion(fresh.getId(), fresh.getProviderKey(), "CREATE", null, snapshotOf(fresh), operatorId);
+        return toRes(fresh);
     }
 
-    public AdminUpstreamApiRes update(Long id, AdminUpstreamApiSaveReq req) {
+    @Transactional
+    public AdminUpstreamApiRes update(Long id, AdminUpstreamApiSaveReq req, Long operatorId) {
         McpUpstreamApiEntity old = mapper.findById(id);
         if (old == null) {
             throw new BusinessException(404, "上游配置不存在");
@@ -74,6 +90,7 @@ public class AdminUpstreamApiService {
             throw new BusinessException(400, "上游标识创建后不能修改");
         }
         boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
+        Map<String, Object> before = snapshotOf(old);
 
         String plainKey = old.getApiKeyEncrypted() == null || old.getApiKeyEncrypted().isBlank()
                 ? ""
@@ -97,12 +114,14 @@ public class AdminUpstreamApiService {
             entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(plainKey));
             entity.setApiKeyHint(hint(plainKey));
         }
-        entity.setLastOperatorId(McpUserContextHolder.getUserId());
+        entity.setLastOperatorId(operatorId);
         mapper.update(entity);
         if (inherit) {
-            mapper.clearKey(id, McpUserContextHolder.getUserId());
+            mapper.clearKey(id, operatorId);
         }
-        return toRes(mapper.findById(id));
+        McpUpstreamApiEntity fresh = mapper.findById(id);
+        recordVersion(id, old.getProviderKey(), "UPDATE", before, snapshotOf(fresh), operatorId);
+        return toRes(fresh);
     }
 
     public void test(Long id) {
@@ -152,6 +171,126 @@ public class AdminUpstreamApiService {
         } catch (Exception e) {
             throw new BusinessException(500, "上游密钥解密失败");
         }
+    }
+
+    /** 变更历史：只回传非密钥字段，密钥只保留「是否已配置 + 尾号」。 */
+    public List<Map<String, Object>> history(Long id) {
+        if (mapper.findById(id) == null) {
+            throw new BusinessException(404, "上游配置不存在");
+        }
+        return versionMapper.findByUpstreamId(id).stream().map(version -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", version.getId());
+            row.put("action", version.getAction());
+            row.put("operatorId", version.getOperatorId());
+            row.put("createTime", version.getCreateTime());
+            row.put("before", parseSnapshot(version.getBeforeJson()));
+            row.put("after", parseSnapshot(version.getAfterJson()));
+            return row;
+        }).toList();
+    }
+
+    /** 回滚到某个历史版本的非密钥字段；密钥保持当前值不动。 */
+    @Transactional
+    public AdminUpstreamApiRes rollback(Long id, Long versionId, Long operatorId) {
+        McpUpstreamApiEntity entity = mapper.findById(id);
+        if (entity == null) {
+            throw new BusinessException(404, "上游配置不存在");
+        }
+        McpConfigVersionEntity version = versionMapper.findById(versionId);
+        if (version == null || !id.equals(version.getUpstreamId())) {
+            throw new BusinessException(404, "历史版本不存在");
+        }
+        Map<String, Object> snapshot = parseSnapshot(version.getAfterJson());
+        if (snapshot == null) {
+            throw new BusinessException(400, "历史版本快照为空，无法回滚");
+        }
+
+        String protocol = text(snapshot.get("protocol"), entity.getProtocol());
+        String baseUrl = text(snapshot.get("baseUrl"), entity.getBaseUrl());
+        String modelName = text(snapshot.get("modelName"), entity.getModelName());
+        if (OPENAI.equals(protocol)) {
+            if (baseUrl.isBlank()) {
+                modelName = "";
+            } else if (modelName.isBlank()) {
+                throw new BusinessException(400, "该历史版本缺少模型名，无法回滚");
+            }
+        }
+        Map<String, Object> before = snapshotOf(entity);
+
+        McpUpstreamApiEntity target = new McpUpstreamApiEntity();
+        target.setId(id);
+        target.setProviderKey(entity.getProviderKey());
+        target.setName(text(snapshot.get("name"), entity.getName()));
+        target.setProtocol(protocol);
+        target.setBaseUrl(baseUrl);
+        target.setModelName(modelName);
+        target.setIsEnabled(snapshot.get("isEnabled") instanceof Number number
+                ? number.intValue() : entity.getIsEnabled());
+        target.setDescription(snapshot.get("description") == null ? null : String.valueOf(snapshot.get("description")));
+        target.setLastOperatorId(operatorId);
+        mapper.update(target);
+
+        McpUpstreamApiEntity fresh = mapper.findById(id);
+        recordVersion(id, entity.getProviderKey(), "ROLLBACK", before, snapshotOf(fresh), operatorId);
+        return toRes(fresh);
+    }
+
+    private Map<String, Object> snapshotOf(McpUpstreamApiEntity entity) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("name", entity.getName());
+        snapshot.put("protocol", entity.getProtocol());
+        snapshot.put("baseUrl", entity.getBaseUrl());
+        snapshot.put("modelName", entity.getModelName());
+        snapshot.put("isEnabled", entity.getIsEnabled());
+        snapshot.put("description", entity.getDescription());
+        // 密钥不入快照，只记录是否配置与尾号
+        snapshot.put("apiKeySet", entity.getApiKeyEncrypted() != null && !entity.getApiKeyEncrypted().isBlank());
+        snapshot.put("apiKeyHint", entity.getApiKeyHint());
+        return snapshot;
+    }
+
+    private void recordVersion(Long upstreamId, String providerKey, String action,
+                               Map<String, Object> before, Map<String, Object> after, Long operatorId) {
+        McpConfigVersionEntity version = new McpConfigVersionEntity();
+        version.setUpstreamId(upstreamId);
+        version.setProviderKey(providerKey);
+        version.setAction(action);
+        version.setBeforeJson(toJson(before));
+        version.setAfterJson(toJson(after));
+        version.setOperatorId(operatorId);
+        versionMapper.insert(version);
+    }
+
+    private String toJson(Map<String, Object> snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(snapshot);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(500, "配置快照序列化失败");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseSnapshot(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, Map.class);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private String text(Object value, String fallback) {
+        if (value == null) {
+            return fallback == null ? "" : fallback;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? (fallback == null ? "" : fallback) : text;
     }
 
     private void probe(String baseUrl, String apiKey, String protocol, String modelName) {

@@ -277,6 +277,18 @@ VALUES
     ('model_advice', 'Agent 模型 · 建议层（G1-G4 / 选片）', 'OPENAI', '', '', '', '', 1,
      'Gate 建议与选片建议；地址留空跟随默认 model');
 
+CREATE TABLE mcp_config_version (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    upstream_id BIGINT NOT NULL COMMENT '上游配置 ID',
+    provider_key VARCHAR(64) NOT NULL COMMENT '上游标识',
+    action VARCHAR(32) NOT NULL COMMENT 'CREATE / UPDATE / ROLLBACK',
+    before_json TEXT NULL COMMENT '变更前快照，不含密钥',
+    after_json TEXT NULL COMMENT '变更后快照，不含密钥',
+    operator_id BIGINT NULL COMMENT '操作人用户 ID',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_config_version_upstream (upstream_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='上游配置变更历史';
+
 CREATE TABLE mcp_audit_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
     create_time DATETIME NOT NULL COMMENT '创建时间',

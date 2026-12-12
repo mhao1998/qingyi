@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bear.mcp.single.core.mapper.McpConfigVersionMapper">
+    <sql id="BaseColumns">
+        id, upstream_id, provider_key, action, before_json, after_json, operator_id, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.bear.mcp.single.core.entity.McpConfigVersionEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO mcp_config_version (
+            upstream_id, provider_key, action, before_json, after_json, operator_id
+        )
+        VALUES (
+            #{upstreamId}, #{providerKey}, #{action}, #{beforeJson}, #{afterJson}, #{operatorId}
+        )
+    </insert>
+
+    <select id="findById" resultType="com.bear.mcp.single.core.entity.McpConfigVersionEntity">
+        SELECT <include refid="BaseColumns" />
+        FROM mcp_config_version
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <select id="findByUpstreamId" resultType="com.bear.mcp.single.core.entity.McpConfigVersionEntity">
+        SELECT <include refid="BaseColumns" />
+        FROM mcp_config_version
+        WHERE upstream_id = #{upstreamId}
+        ORDER BY id DESC
+        LIMIT 50
+    </select>
+</mapper>

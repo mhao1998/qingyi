@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /** 上游 API 管理入口：换地址、换 Key、测连通。 */
 @RestController
@@ -26,14 +27,18 @@ public class AdminUpstreamApiController {
     }
 
     @PostMapping
-    public ApiResponse<AdminUpstreamApiRes> create(@Valid @RequestBody AdminUpstreamApiSaveReq req) {
-        return ApiResponse.success(service.create(req));
+    public ApiResponse<AdminUpstreamApiRes> create(
+            @Valid @RequestBody AdminUpstreamApiSaveReq req,
+            @RequestAttribute(value = "adminUserId", required = false) Long adminUserId) {
+        return ApiResponse.success(service.create(req, adminUserId));
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<AdminUpstreamApiRes> update(@PathVariable Long id,
-                                                   @Valid @RequestBody AdminUpstreamApiSaveReq req) {
-        return ApiResponse.success(service.update(id, req));
+    public ApiResponse<AdminUpstreamApiRes> update(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminUpstreamApiSaveReq req,
+            @RequestAttribute(value = "adminUserId", required = false) Long adminUserId) {
+        return ApiResponse.success(service.update(id, req, adminUserId));
     }
 
     @PostMapping("/{id}/test")
@@ -46,5 +51,18 @@ public class AdminUpstreamApiController {
     public ApiResponse<Void> testDraft(@Valid @RequestBody AdminUpstreamApiSaveReq req) {
         service.test(req);
         return ApiResponse.success();
+    }
+
+    @GetMapping("/{id}/history")
+    public ApiResponse<List<Map<String, Object>>> history(@PathVariable Long id) {
+        return ApiResponse.success(service.history(id));
+    }
+
+    @PostMapping("/{id}/rollback/{versionId}")
+    public ApiResponse<AdminUpstreamApiRes> rollback(
+            @PathVariable Long id,
+            @PathVariable Long versionId,
+            @RequestAttribute(value = "adminUserId", required = false) Long adminUserId) {
+        return ApiResponse.success(service.rollback(id, versionId, adminUserId));
     }
 }

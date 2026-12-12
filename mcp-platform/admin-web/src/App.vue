@@ -63,6 +63,10 @@ const debugLoading = ref(false)
 const apiSaving = ref(false)
 const dataSourceTesting = ref(false)
 const upstreamTesting = ref(false)
+const upstreamHistoryOpen = ref(false)
+const upstreamHistoryLoading = ref(false)
+const upstreamHistoryRows = ref([])
+const upstreamHistoryRecord = ref(null)
 const apiEditorTab = ref('body')
 const apiEditorDebugParams = ref('{}')
 const apiKeyword = ref('')
@@ -1505,6 +1509,46 @@ async function testDataSourceConnection() {
     dataSourceTesting.value = false
   }
 }
+async function openUpstreamHistory(record) {
+  upstreamHistoryRecord.value = record
+  upstreamHistoryOpen.value = true
+  upstreamHistoryLoading.value = true
+  try {
+    upstreamHistoryRows.value = (await api(`/upstream-apis/${record.id}/history`)) || []
+  } finally {
+    upstreamHistoryLoading.value = false
+  }
+}
+
+const upstreamHistoryColumns = [
+  { title: '时间', dataIndex: 'createTime', width: 180 },
+  { title: '动作', dataIndex: 'action', width: 96 },
+  { title: '变更内容', key: 'changes' },
+  { title: '操作人', dataIndex: 'operatorId', width: 80 },
+  { title: '操作', key: 'ops', width: 80 }
+]
+
+const versionLabels = { name: '名称', protocol: '协议', baseUrl: '地址', modelName: '模型', isEnabled: '启用', description: '说明', apiKeySet: 'Key', apiKeyHint: 'Key 尾号' }
+
+function versionChanges(row) {
+  if (row.action === 'CREATE') return '初始配置'
+  const before = row.before || {}
+  const after = row.after || {}
+  const keys = ['name', 'protocol', 'baseUrl', 'modelName', 'isEnabled', 'description', 'apiKeySet', 'apiKeyHint']
+  const changed = keys.filter(key => String(before[key] ?? '') !== String(after[key] ?? ''))
+  if (!changed.length) return '无字段变化'
+  return changed.map(key => `${versionLabels[key]}：${before[key] ?? '—'} → ${after[key] ?? '—'}`).join('；')
+}
+
+async function rollbackUpstream(row) {
+  if (!upstreamHistoryRecord.value) return
+  if (!window.confirm('回滚到该版本？密钥不会回滚，仍保持当前值。')) return
+  await api(`/upstream-apis/${upstreamHistoryRecord.value.id}/rollback/${row.id}`, { method: 'POST' })
+  message.success('已回滚')
+  await load()
+  await openUpstreamHistory(upstreamHistoryRecord.value)
+}
+
 async function testUpstreamApi() {
   if (page.value !== 'upstreamApis') {
     return
@@ -4586,7 +4630,7 @@ function loginSuccess() {
         </div>
         <a-empty v-if="!loading && !rows.length" description="还没有 API，先新建一个外部 HTTP API" :image-style="{height:'56px'}" />
       </template>
-      <template v-else><div class="surface"><div class="table-toolbar"><div><b>{{ title }}列表</b><small>共 {{ rows.length }} 条记录<span v-if="page==='tools' || page==='resources'"> · 由创作空间发布</span></small></div><div class="table-tools"><a-input :placeholder="page==='audits' ? '搜索能力名称、类型或用户' : '搜索名称或编码'" class="table-search"><template #prefix><SearchOutlined /></template></a-input><a-button @click="load">刷新</a-button></div></div><a-table :loading="loading" :data-source="rows" :columns="[...dataColumns,{title:'操作',key:'action'}]" row-key="id"><template #bodyCell="{column,record}"><template v-if="column.key==='action'"><a-button v-if="page==='users'" type="link" @click="updateUserRoles(record)">分配角色</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleTools(record)">配置工具</a-button><a-button v-if="page==='roles'" type="link" @click="updateRolePrompts(record)">配置 Prompt</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleResources(record)">配置 Resource</a-button><a-button v-if="page==='tokens'" type="link" @click="updateSelections(record)">工具选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenPromptSelections(record)">Prompt 选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenResourceSelections(record)">Resource 选择</a-button><a-button v-if="page==='tools'" type="link" @click="showDynamicToolDetail(record)">查看详情</a-button><a-button v-if="page==='resources'" type="link" @click="openResourceEditor(record)">查看资源</a-button><a-button v-if="page==='resources'" type="link" :danger="Number(record.enabled) === 1" @click="toggleResourceEnabled(record)">{{ Number(record.enabled) === 1 ? '禁用' : '启用' }}</a-button><a-button v-if="page==='audits'" type="link" @click="showAuditDetail(record)">查看详情</a-button><a-button v-if="!['tools','resources','audits'].includes(page)" type="link" @click="edit(record)">编辑</a-button><a-button v-if="page==='dataSources'" type="link" danger @click="removeRow(record)">删除</a-button></template></template></a-table></div></template>
+      <template v-else><div class="surface"><div class="table-toolbar"><div><b>{{ title }}列表</b><small>共 {{ rows.length }} 条记录<span v-if="page==='tools' || page==='resources'"> · 由创作空间发布</span></small></div><div class="table-tools"><a-input :placeholder="page==='audits' ? '搜索能力名称、类型或用户' : '搜索名称或编码'" class="table-search"><template #prefix><SearchOutlined /></template></a-input><a-button @click="load">刷新</a-button></div></div><a-table :loading="loading" :data-source="rows" :columns="[...dataColumns,{title:'操作',key:'action'}]" row-key="id"><template #bodyCell="{column,record}"><template v-if="column.key==='action'"><a-button v-if="page==='users'" type="link" @click="updateUserRoles(record)">分配角色</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleTools(record)">配置工具</a-button><a-button v-if="page==='roles'" type="link" @click="updateRolePrompts(record)">配置 Prompt</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleResources(record)">配置 Resource</a-button><a-button v-if="page==='tokens'" type="link" @click="updateSelections(record)">工具选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenPromptSelections(record)">Prompt 选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenResourceSelections(record)">Resource 选择</a-button><a-button v-if="page==='tools'" type="link" @click="showDynamicToolDetail(record)">查看详情</a-button><a-button v-if="page==='resources'" type="link" @click="openResourceEditor(record)">查看资源</a-button><a-button v-if="page==='resources'" type="link" :danger="Number(record.enabled) === 1" @click="toggleResourceEnabled(record)">{{ Number(record.enabled) === 1 ? '禁用' : '启用' }}</a-button><a-button v-if="page==='audits'" type="link" @click="showAuditDetail(record)">查看详情</a-button><a-button v-if="page==='upstreamApis'" type="link" @click="openUpstreamHistory(record)">历史</a-button><a-button v-if="!['tools','resources','audits'].includes(page)" type="link" @click="edit(record)">编辑</a-button><a-button v-if="page==='dataSources'" type="link" danger @click="removeRow(record)">删除</a-button></template></template></a-table></div></template>
     </a-layout-content>
   </a-layout>
   </template>
@@ -4996,6 +5040,17 @@ function loginSuccess() {
         <a-button type="primary" @click="closeOneTimeTokenModal">我已保存</a-button>
       </a-space>
     </template>
+  </a-modal>
+  <a-modal v-model:open="upstreamHistoryOpen" title="配置变更历史（不含密钥）" :footer="null" width="820px">
+    <a-spin :spinning="upstreamHistoryLoading">
+      <a-table :data-source="upstreamHistoryRows" :columns="upstreamHistoryColumns" size="small" row-key="id" :pagination="false">
+        <template #bodyCell="{column, record}">
+          <template v-if="column.key==='changes'"><span style="color:#8c8c8c">{{ versionChanges(record) }}</span></template>
+          <template v-if="column.key==='ops'"><a-button type="link" size="small" @click="rollbackUpstream(record)">回滚</a-button></template>
+        </template>
+      </a-table>
+      <a-empty v-if="!upstreamHistoryLoading && !upstreamHistoryRows.length" description="还没有变更记录" :image-style="{height:'48px'}" />
+    </a-spin>
   </a-modal>
   <a-modal v-model:open="apiDebugOpen" :title="`调试 API · ${activeStudioApi?.name || ''}`" width="860px" class="tool-permission-modal dynamic-tool-detail-modal">
     <section class="tool-option-section">
