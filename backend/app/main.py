@@ -97,6 +97,7 @@ from .services.mcp_client import McpClientError
 from .services.mcp_client import get_tool_provider
 from .services.package_service import build_package
 from .services import shopee_market
+from .services import brief_advice
 from .services.zhixia import ZhixiaError
 from .skills.listing import image_lint, listing_lint, spec_consistency
 from .skills.listing import keyword_research
@@ -1868,6 +1869,23 @@ def get_brief_history(task_id: str, limit: int = 20) -> list[dict]:
     if graph_repo.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="task_not_found")
     return graph_repo.list_brief_history(task_id, limit)
+
+
+@app.get("/api/tasks/{task_id}/brief/advice")
+def get_brief_advice(task_id: str) -> dict:
+    """G2 方案建议：规则兜底，配置模型时由模型生成并经字段校验。"""
+
+    if graph_repo.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="task_not_found")
+    state = get_service().get_state(task_id)["state"]
+    brief = state.get("product_brief")
+    if not brief:
+        raise HTTPException(status_code=409, detail="product_brief_not_ready")
+    return brief_advice.advise(
+        brief,
+        state.get("supplier_comparison"),
+        cache_key=f"{task_id}:{brief.get('version')}",
+    )
 
 
 class ContentUpdatePayload(BaseModel):

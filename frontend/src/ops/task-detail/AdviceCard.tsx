@@ -8,26 +8,33 @@ const { Text } = Typography;
 export default function AdviceCard({
   brief,
   comparison,
+  advice,
 }: {
   brief?: BriefLike;
   comparison?: ComparisonLike;
+  advice?: { source?: string; model?: string | null; items?: Array<Record<string, any>> };
 }) {
-  const advices = briefAdvice(brief, comparison);
-  if (!advices.length) return null;
+  const local = briefAdvice(brief, comparison);
+  const items = advice?.items?.length ? advice.items : local;
+  if (!items.length) return null;
+  const sourceLabel =
+    advice?.source === 'llm'
+      ? `模型生成 · 已校验${advice.model ? `（${advice.model}）` : ''}`
+      : '规则生成 · 人工确认';
   return (
     <Card
       size="small"
       title="Agent 建议"
-      extra={<Text type="secondary">规则生成 · 人工确认</Text>}
+      extra={<Text type="secondary">{sourceLabel}</Text>}
     >
       <Space direction="vertical" style={{ width: '100%' }} size={8}>
-        {advices.map((advice) => (
+        {items.map((item) => (
           <Alert
-            key={advice.code}
-            type={advice.level === 'warning' ? 'warning' : 'info'}
+            key={String(item.code)}
+            type={item.level === 'warning' ? 'warning' : 'info'}
             showIcon
-            message={advice.title}
-            description={advice.detail}
+            message={String(item.title || '')}
+            description={String(item.detail || '')}
           />
         ))}
       </Space>

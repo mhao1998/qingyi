@@ -65,6 +65,7 @@ export default function TaskDetailPage() {
   const [materialReview, setMaterialReview] = useState<Record<string, any>>();
   const [listingImages, setListingImages] = useState<any[]>([]);
   const [briefHistory, setBriefHistory] = useState<Array<Record<string, any>>>([]);
+  const [advice, setAdvice] = useState<Record<string, any>>();
   const [loading, setLoading] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState<string>();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
@@ -87,6 +88,7 @@ export default function TaskDetailPage() {
       api.getEvidence(taskId).then(setEvidence).catch(() => setEvidence([]));
       api.getEvents(taskId).then(setEvents).catch(() => setEvents([]));
       api.getBriefHistory(taskId).then(setBriefHistory).catch(() => setBriefHistory([]));
+      api.getBriefAdvice(taskId).then(setAdvice).catch(() => setAdvice(undefined));
       api
         .getTaskMaterials(taskId)
         .then((data) => {
@@ -497,7 +499,7 @@ export default function TaskDetailPage() {
         onEdit={openBriefEditor}
       />
       {gate === 'G2' ? (
-        <AdviceCard brief={brief} comparison={values.supplier_comparison} />
+        <AdviceCard brief={brief} comparison={values.supplier_comparison} advice={advice} />
       ) : null}
       <TaskSourceCard task={task} candidate={candidate} />
       {values.shopee_market ? <ShopeeSnapshotCard market={values.shopee_market} /> : null}

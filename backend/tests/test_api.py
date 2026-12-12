@@ -348,6 +348,16 @@ class TaskFlowApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(brief["secondary_points"]), 3)
         self.assertNotIn("待补充", brief["target_user"])
 
+    def test_brief_advice_falls_back_to_rules(self) -> None:
+        task_id = self._create_and_run()
+        self._approve_g1(task_id)
+        with mock.patch("app.services.brief_advice.llm.available", return_value=False):
+            response = self.client.get(f"/api/tasks/{task_id}/brief/advice")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["source"], "rule")
+        self.assertTrue(body["items"])
+
     def test_switch_supplier_reprices_brief(self) -> None:
         created = self.client.post(
             "/api/tasks",
