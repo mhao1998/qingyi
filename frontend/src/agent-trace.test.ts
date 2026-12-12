@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentForNode, buildTrace, skillsForNode } from './agent-trace';
+import { agentForNode, buildTrace, skillsForNode, traceAgentStats } from './agent-trace';
 import type { RunEvent } from './types';
 
 const event = (
@@ -24,6 +24,7 @@ describe('agentForNode', () => {
   it('已知节点映射到 Agent', () => {
     expect(agentForNode('selection_insight')).toBe('选品洞察 Agent');
     expect(agentForNode('material_rerank')).toBe('素材匹配 Agent');
+    expect(agentForNode('material_retrieval')).toBe('素材匹配 Agent');
     expect(agentForNode('compliance_review')).toBe('合规审核 Agent');
   });
 
@@ -37,8 +38,34 @@ describe('agentForNode', () => {
 describe('skillsForNode', () => {
   it('已知节点带技能，未知节点为空', () => {
     expect(skillsForNode('listing_creation')).toContain('listing_creative');
+    expect(skillsForNode('listing_creation')).toContain('apply_rewrite');
     expect(skillsForNode('material_retrieval')).toContain('重试');
+    expect(skillsForNode('compliance_review')).toContain('escalate_to_manual');
     expect(skillsForNode('custom_node')).toBe('');
+  });
+});
+
+describe('traceAgentStats', () => {
+  it('按 Agent 聚合节点与事件数', () => {
+    const stats = traceAgentStats([
+      event('selection_insight', 'NODE_STARTED', '2026-12-12T10:00:00'),
+      event('product_brief', 'NODE_COMPLETED', '2026-12-12T10:00:01'),
+      event('listing_creation', 'NODE_STARTED', '2026-12-12T10:00:02'),
+      event('gate_g1', 'GATE_WAITING', '2026-12-12T10:00:03'),
+    ]);
+    const selection = stats.find((row) => row.agent === '选品洞察 Agent');
+    expect(selection).toMatchObject({ nodes: 2, events: 2, failed: 0 });
+    expect(stats.find((row) => row.agent === '人工 Gate')?.events).toBe(1);
+  });
+
+  it('失败事件计入 failed 且该 Agent 排前面', () => {
+    const stats = traceAgentStats([
+      event('listing_creation', 'NODE_FAILED', '2026-12-12T10:00:00'),
+      event('listing_creation', 'TOOL_CALL', '2026-12-12T10:00:01'),
+      event('finalize', 'NODE_COMPLETED', '2026-12-12T10:00:02'),
+    ]);
+    expect(stats[0].agent).toBe('Listing 创作 Agent');
+    expect(stats[0]).toMatchObject({ nodes: 1, events: 2, failed: 1 });
   });
 });
 

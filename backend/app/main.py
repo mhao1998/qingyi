@@ -101,6 +101,8 @@ from .services import brief_advice
 from .services import material_advice
 from .services import gate_advice
 from .skills.material.tools import TOOL_SCHEMAS
+from .skills.compliance.tools import TOOL_SCHEMAS as COMPLIANCE_TOOL_SCHEMAS
+from .skills.listing.tools import TOOL_SCHEMAS as LISTING_TOOL_SCHEMAS
 from .services.zhixia import ZhixiaError
 from .skills.listing import image_lint, listing_lint, spec_consistency
 from .skills.listing import keyword_research
@@ -1884,7 +1886,7 @@ def get_brief_history(task_id: str, limit: int = 20) -> list[dict]:
 def list_tools() -> dict:
     """当前可被 Agent 调用的工具 schema（JSON Schema 参数）。"""
 
-    return {"tools": TOOL_SCHEMAS}
+    return {"tools": [*TOOL_SCHEMAS, *LISTING_TOOL_SCHEMAS, *COMPLIANCE_TOOL_SCHEMAS]}
 
 
 @app.get("/api/tasks/{task_id}/brief/advice")

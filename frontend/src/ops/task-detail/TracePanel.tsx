@@ -1,7 +1,7 @@
 /** Agent 轨迹：把 run_event 按节点渲染成时间线，展示每个 Agent 做了什么。 */
 import { useState } from 'react';
 import { Card, Checkbox, Select, Space, Tag, Timeline, Typography } from 'antd';
-import { buildTrace } from '../../agent-trace';
+import { buildTrace, traceAgentStats } from '../../agent-trace';
 import type { RunEvent } from '../../types';
 
 const { Text } = Typography;
@@ -26,6 +26,7 @@ export default function TracePanel({ events }: { events: RunEvent[] }) {
     );
   }
   const agents = Array.from(new Set(groups.map((group) => group.agent)));
+  const stats = traceAgentStats(events);
   const shown = groups.filter(
     (group) =>
       (agent === 'ALL' || group.agent === agent) &&
@@ -53,6 +54,14 @@ export default function TracePanel({ events }: { events: RunEvent[] }) {
         </Space>
       }
     >
+      <Space size={6} wrap style={{ marginBottom: 12 }}>
+        {stats.map((row) => (
+          <Tag key={row.agent} color={row.failed ? 'red' : 'default'}>
+            {row.agent} · {row.nodes} 节点 / {row.events} 事件
+            {row.failed ? ` / ${row.failed} 失败` : ''}
+          </Tag>
+        ))}
+      </Space>
       <Timeline
         items={shown.map((group) => ({
           color: STATUS_COLOR[group.status] || 'gray',

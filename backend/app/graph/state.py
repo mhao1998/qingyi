@@ -41,6 +41,7 @@ class ListingTaskState(TypedDict, total=False):
 
     # Listing
     listing_draft: dict | None
+    listing_self_check: dict | None
     amazon_run: dict | None
 
     # 素材
@@ -50,4 +51,5 @@ class ListingTaskState(TypedDict, total=False):
     # 审核
     review_issues: list[dict]
     review_status: str
+    review_escalated: bool
     compliance_report: dict | None

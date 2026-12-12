@@ -23,10 +23,11 @@ from ..domain.schemas import (
     ProductBrief,
 )
 from ..services.evidence_service import validate_claims
-from ..services import shopee_market
+from ..services import shopee_market, tool_runner
 from ..services.zhixia import ZhixiaError
-from ..skills.compliance import rewriter
+from ..skills.compliance import rewriter, tools as compliance_tools
 from ..skills.listing import keyword_research, listing_creative, listing_lint, spec_consistency
+from ..skills.listing import tools as listing_tools
 from ..skills.selection import (
     competitor_analysis,
     market_research,
@@ -456,9 +457,23 @@ def product_brief(state: ListingTaskState) -> dict:
     }
 
 
+def _listing_issues(
+    task_id: str,
+    draft: ListingDraft,
+    brief: ProductBrief,
+    rules: list[dict[str, Any]],
+    plan: Any,
+) -> list[Any]:
+    issues: list[Any] = []
+    issues.extend(listing_lint.check(draft, rules, plan, brief.target_locale))
+    issues.extend(spec_consistency.check(draft, brief.spec_table))
+    issues.extend(validate_claims(task_id, draft.claims))
+    return issues
+
+
 @_node_event("listing_creation")
 def listing_creation(state: ListingTaskState) -> dict:
-    """Listing 创作：关键词分层 + 文案生成 + lint + 参数一致性 + 证据校验。"""
+    """Listing 创作：关键词分层 + 文案生成 + 模型自查（lint / 覆盖 / 局部改写）。"""
 
     task_id = state["task_id"]
     brief_raw = state.get("product_brief")
@@ -482,11 +497,28 @@ def listing_creation(state: ListingTaskState) -> dict:
     plan = keyword_research.plan(keywords)
     revision = int(state.get("content_revision") or 0) + 1
     draft = listing_creative.create(task_id, brief, plan, revision)
+    lint_issues = _listing_issues(task_id, draft, brief, rules, plan)
 
-    lint_issues = []
-    lint_issues.extend(listing_lint.check(draft, rules, plan, brief.target_locale))
-    lint_issues.extend(spec_consistency.check(draft, brief.spec_table))
-    lint_issues.extend(validate_claims(task_id, draft.claims))
+    # 模型自查：lint、关键词覆盖、局部改写都是工具，调不调、调到哪一步由模型决定
+    self_check: dict[str, Any] | None = None
+    if tool_runner.available():
+        tools, holder = listing_tools.build_tools(task_id, brief, draft, rules, plan)
+        outcome = tool_runner.run(
+            task_id,
+            "listing_creation",
+            "你在给 Listing 做自查：可以看 lint、看关键词覆盖，需要时做一轮局部改写，没问题就 finish。",
+            tools,
+        )
+        if holder["draft"] is not draft:
+            draft = holder["draft"]
+            lint_issues = _listing_issues(task_id, draft, brief, rules, plan)
+        self_check = {
+            "rounds": outcome["rounds"],
+            "tools": outcome["tools"],
+            "changed_fields": holder["changed_fields"],
+            "errors_before": holder["errors_before"],
+            "errors_after": holder["errors_after"],
+        }
 
     has_error = any(issue.level == "ERROR" for issue in lint_issues)
     status = "LINT_FAILED" if has_error else "READY_FOR_REVIEW"
@@ -496,7 +528,8 @@ def listing_creation(state: ListingTaskState) -> dict:
 
     result = {
         "listing_draft": draft.model_dump(mode="json"),
-        "content_revision": revision,
+        "listing_self_check": self_check,
+        "content_revision": draft.content_revision,
         "current_node": "listing_creation",
     }
     if has_error:
@@ -538,6 +571,25 @@ def compliance_review(state: ListingTaskState) -> dict:
     final_draft, issues, report, rounds, changes = rewriter.rewrite_loop(
         task_id, draft, brief, rules, plan
     )
+
+    # 规则重写后仍有问题：模型可以查明细，判断自动改写解决不了就升级人工
+    escalated = False
+    tool_rounds = 0
+    if tool_runner.available():
+        tools, holder = compliance_tools.build_tools(task_id, issues, report)
+        outcome = tool_runner.run(
+            task_id,
+            "compliance_review",
+            "你在收尾合规审核：可以列出未解决问题确认风险，只有仍有 ERROR 且规则改写消除不了时才升级人工，否则 finish。",
+            tools,
+        )
+        escalated = bool(holder["escalated"])
+        tool_rounds = outcome["rounds"]
+        if holder["reason"]:
+            report["escalation_reason"] = holder["reason"]
+    report["escalated"] = escalated
+    report["tool_rounds"] = tool_rounds
+
     final_status = "READY_FOR_REVIEW" if report["status"] != "ERROR" else "LINT_FAILED"
     final_draft = final_draft.model_copy(update={"status": final_status})
     final_draft = ListingDraft.model_validate(final_draft.model_dump())
@@ -569,6 +621,7 @@ def compliance_review(state: ListingTaskState) -> dict:
         "content_revision": final_draft.content_revision,
         "review_issues": [issue.model_dump(mode="json") for issue in issues],
         "review_status": report["status"],
+        "review_escalated": escalated,
         "compliance_report": report,
         "status": "RUNNING",
         "current_node": "compliance_review",

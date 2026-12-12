@@ -151,6 +151,17 @@ def advise_g4(state: dict[str, Any], open_errors: int = 0) -> list[dict[str, Any
                 "evidence": ["compliance_report"],
             }
         )
+    if state.get("review_escalated"):
+        reason = (report.get("escalation_reason") or "").strip()
+        items.append(
+            {
+                "code": "review_escalated",
+                "level": "warning",
+                "title": "模型建议人工复核",
+                "detail": f"自动改写没能消除阻塞项：{reason or '请人工确认剩余问题'}",
+                "evidence": ["review_issues"],
+            }
+        )
     if not items:
         items.append(
             {

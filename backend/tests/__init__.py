@@ -20,3 +20,5 @@ os.environ["YF_CHECKPOINTS_PATH"] = str(_TMP_DIR / "api_checkpoints.db")
 os.environ["YF_AUTH_ENABLED"] = "true"
 os.environ["YF_AUTH_SECRET"] = "api-test-secret"
 os.environ["YF_AUTH_DEFAULT_PASSWORD"] = "qingyi123"
+# 测试不请求外网：默认 mock 模式，需要模型能力的用例自行 patch llm.available
+os.environ["YF_MODEL_MODE"] = "mock"

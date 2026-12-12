@@ -69,6 +69,18 @@ class RuleAdviceTest(unittest.TestCase):
         result = gate_advice.advise(state, "G4", open_errors=0)
         self.assertEqual(result["items"][0]["code"], "ready")
 
+    def test_g4_模型升级人工时提示(self) -> None:
+        state = {
+            "compliance_report": {"status": "ERROR", "escalation_reason": "IP 风险需人工判断"},
+            "review_issues": [],
+            "review_escalated": True,
+        }
+        result = gate_advice.advise(state, "G4", open_errors=0)
+        codes = [item["code"] for item in result["items"]]
+        self.assertIn("review_escalated", codes)
+        item = next(row for row in result["items"] if row["code"] == "review_escalated")
+        self.assertIn("IP 风险", item["detail"])
+
     def test_其它_gate_不产出建议(self) -> None:
         self.assertEqual(gate_advice.advise({}, "G2")["items"], [])
 

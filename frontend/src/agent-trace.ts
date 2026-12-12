@@ -7,8 +7,10 @@ export const AGENT_BY_NODE: Record<string, string> = {
   listing_creation: 'Listing 创作 Agent',
   material_matching: '素材匹配 Agent',
   material_need_analysis: '素材匹配 Agent',
+  material_retrieval: '素材匹配 Agent',
   material_rerank: '素材匹配 Agent',
   material_finalize: '素材匹配 Agent',
+  material_review: '素材匹配 Agent',
   compliance_review: '合规审核 Agent',
   finalize: '系统',
   graph: '编排器',
@@ -17,13 +19,13 @@ export const AGENT_BY_NODE: Record<string, string> = {
 export const SKILLS_BY_NODE: Record<string, string> = {
   selection_insight: 'market_research / competitor_analysis / review_insight',
   product_brief: 'product_strategy / selling_points',
-  listing_creation: 'keyword_research / listing_creative / listing_lint',
+  listing_creation: 'keyword_research / listing_creative / listing_lint · 工具 lint_listing / keyword_coverage / apply_rewrite',
   material_matching: '素材 RAG 子图',
   material_need_analysis: 'need 分析',
   material_retrieval: 'search_materials（带重试）',
   material_rerank: '混合召回 / 精排 / 阈值 / 兜底',
   material_finalize: '素材任务',
-  compliance_review: '规则 / IP / 声明 / 语义 / 重写',
+  compliance_review: '规则 / IP / 声明 / 语义 / 重写 · 工具 list_open_issues / escalate_to_manual',
   finalize: '内容包 / 上架包',
   graph: 'LangGraph 编排',
 };
@@ -90,4 +92,30 @@ export function buildTrace(events: RunEvent[]): TraceGroup[] {
       status: groupStatus(rows),
     };
   });
+}
+
+export interface TraceAgentStat {
+  agent: string;
+  nodes: number;
+  events: number;
+  failed: number;
+}
+
+/** 按 Agent 聚合：几个节点、多少事件、多少失败，用于轨迹页顶部概览。 */
+export function traceAgentStats(events: RunEvent[]): TraceAgentStat[] {
+  const nodesByAgent = new Map<string, Set<string>>();
+  const stats = new Map<string, TraceAgentStat>();
+  for (const event of events) {
+    const node = event.node || 'unknown';
+    const agent = agentForNode(node);
+    const row = stats.get(agent) || { agent, nodes: 0, events: 0, failed: 0 };
+    const nodes = nodesByAgent.get(agent) || new Set<string>();
+    nodes.add(node);
+    nodesByAgent.set(agent, nodes);
+    row.nodes = nodes.size;
+    row.events += 1;
+    if (event.event_type === 'NODE_FAILED' || event.status === 'FAILED') row.failed += 1;
+    stats.set(agent, row);
+  }
+  return Array.from(stats.values()).sort((a, b) => b.events - a.events);
 }
