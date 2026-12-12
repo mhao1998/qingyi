@@ -21,6 +21,12 @@ http.interceptors.response.use(
 
 export const api = {
   listTasks: () => http.get<Task[]>('/tasks').then((r) => r.data),
+  // 任务列表用服务端分页：总量在 X-Total-Count 头里，翻页只取当前页
+  listTasksPage: (limit: number, offset: number) =>
+    http.get<Task[]>('/tasks', { params: { limit, offset } }).then((r) => ({
+      items: r.data,
+      total: Number(r.headers['x-total-count'] ?? r.data.length),
+    })),
   getTask: (id: string) => http.get<Task>(`/tasks/${id}`).then((r) => r.data),
   createTask: (payload: Record<string, unknown>) =>
     http.post<Task>('/tasks', payload).then((r) => r.data),

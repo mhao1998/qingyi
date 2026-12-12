@@ -30,10 +30,14 @@ function sourceLabel(task: Task) {
   return task.data_source === 'FIXTURE' ? '演示 fixtures' : '手工创建';
 }
 
+const PAGE_SIZE = 10;
+
 export default function TaskListPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
@@ -42,7 +46,11 @@ export default function TaskListPage() {
   const load = async () => {
     setLoading(true);
     try {
-      setTasks(await api.listTasks());
+      const result = await api.listTasksPage(PAGE_SIZE, (page - 1) * PAGE_SIZE);
+      setTasks(result.items);
+      setTotal(result.total);
+      // 删掉最后一条后当前页会空，自动回退一页
+      if (!result.items.length && page > 1) setPage(page - 1);
     } catch (error: any) {
       message.error(errorText(error, '加载任务失败'));
     } finally {
@@ -52,7 +60,7 @@ export default function TaskListPage() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [page]);
 
   const createTask = async () => {
     try {
@@ -299,7 +307,14 @@ export default function TaskListPage() {
         columns={columns}
         dataSource={tasks}
         scroll={{ x: 1380 }}
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total,
+          showSizeChanger: false,
+          showTotal: (count) => `共 ${count} 个任务`,
+          onChange: (next) => setPage(next),
+        }}
         onRow={(record) => ({
           onClick: () => navigate(`/tasks/${record.id}`),
           style: { cursor: 'pointer' },
