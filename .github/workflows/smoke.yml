@@ -62,6 +62,8 @@ jobs:
             echo "::error title=Smoke failed (api=$api ui=$ui)::$detail"
             exit 1
           fi
+          ok=$(tail -n 3 "$RUNNER_TEMP/ui.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=Smoke passed::${ok}"
       - name: Upload failure screenshots
         if: failure()
         uses: actions/upload-artifact@v4
