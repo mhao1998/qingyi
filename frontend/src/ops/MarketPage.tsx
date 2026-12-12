@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { PageHead, StatGrid } from './ui';
 import './ops.css';
+import { errorInfo, errorText, type ErrorInfo } from '../error-text';
 
 const SITES = [
   { value: 'th', label: '泰国 th' },
@@ -64,7 +65,7 @@ export default function MarketPage() {
   const [sortField, setSortField] = useState(1);
   const [loadingBase, setLoadingBase] = useState(false);
   const [loadingRank, setLoadingRank] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ErrorInfo | null>(null);
 
   const dateStr = date.format('YYYY-MM-DD');
 
@@ -85,7 +86,7 @@ export default function MarketPage() {
 
   const loadBase = async () => {
     setLoadingBase(true);
-    setError('');
+    setError(null);
     try {
       const [categoryData, overviewData, catData] = await Promise.all([
         api.shopeeCategories(site),
@@ -103,7 +104,7 @@ export default function MarketPage() {
         return nextCategories.length ? Number(nextCategories[0].categoryId) : undefined;
       });
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || '加载 Shopee 市场数据失败');
+      setError(errorInfo(err, '加载 Shopee 市场数据失败'));
       setCategories([]);
       setSiteRows([]);
       setCatRows([]);
@@ -133,7 +134,7 @@ export default function MarketPage() {
       setItems(itemData.data || []);
       setWords(wordData.data || []);
     } catch (err: any) {
-      message.error(err?.response?.data?.detail || '加载榜单失败');
+      message.error(errorText(err, '加载榜单失败'));
       setItems([]);
       setWords([]);
     } finally {
@@ -318,11 +319,20 @@ export default function MarketPage() {
 
       {error ? (
         <Alert
-          type="error"
+          type={error.degraded ? 'warning' : 'error'}
           showIcon
           style={{ marginBottom: 12 }}
-          message="知虾数据源不可用"
-          description={error}
+          message={error.degraded ? '知虾数据源暂不可用，已切换为降级模式' : '市场数据加载失败'}
+          description={
+            <Space direction="vertical" size={4}>
+              <span>{error.message}</span>
+              <span className="muted">
+                {error.degraded
+                  ? '恢复路径：在后端 .env 配置有效的 YF_ZHIXIA_API_KEY（或充值知虾积分）后，点击右上角刷新重试。'
+                  : '请检查后端 8010 是否正常，或稍后重试。'}
+              </span>
+            </Space>
+          }
         />
       ) : null}
 

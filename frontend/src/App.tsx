@@ -17,6 +17,7 @@ import { message, Spin, Dropdown } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProductBar from './ProductBar';
+import ErrorBoundary from './ErrorBoundary';
 import { ProductProvider } from './product-context';
 import { AuthProvider, ROLE_LABEL, useAuth } from './auth';
 import AgentsPage from './ops/AgentsPage';
@@ -228,7 +229,8 @@ function Shell() {
         <ProductBar />
 
         <main className="content">
-          <Routes>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Routes>
             <Route path="/amazon" element={<AmazonPage />} />
             <Route path="/tasks" element={<TaskListPage />} />
             <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
@@ -245,6 +247,7 @@ function Shell() {
             <Route path="/eval" element={<EvalPage />} />
             <Route path="*" element={<Navigate to="/tasks" replace />} />
           </Routes>
+          </ErrorBoundary>
         </main>
       </div>
     </ProductProvider>

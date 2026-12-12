@@ -1931,7 +1931,7 @@ def _shopee_error(exc: ZhixiaError) -> HTTPException:
             detail={
                 "code": "ZHIXIA_UNAVAILABLE",
                 "degraded": True,
-                "message": f"知虾暂不可用，已回退到本地快照：{exc}",
+                "message": f"知虾暂不可用，市场数据无法加载（降级模式）：{exc}",
             },
         )
     return HTTPException(status_code=502, detail=f"zhixia_unavailable: {exc}")

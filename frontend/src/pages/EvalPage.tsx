@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { complianceStatusLabel, taskStatusLabel } from '../status';
+import { errorText } from '../error-text';
 
 const { Text, Title } = Typography;
 
@@ -54,7 +55,7 @@ export default function EvalPage() {
         current && taskRows.some((row) => row.id === current) ? current : taskRows[0]?.id,
       );
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '加载评测数据失败');
+      message.error(errorText(error, '加载评测数据失败'));
     } finally {
       setLoading(false);
     }
@@ -67,7 +68,7 @@ export default function EvalPage() {
       if (notify) message.success('评测完成');
     } catch (error: any) {
       setTaskEval(undefined);
-      message.error(error?.response?.data?.detail || '评测失败');
+      message.error(errorText(error, '评测失败'));
     } finally {
       setRunning(false);
     }

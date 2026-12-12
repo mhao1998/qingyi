@@ -26,6 +26,7 @@ import { api } from '../api/client';
 import { useProduct } from '../product-context';
 import { PageHead, StatGrid, StatusTag } from './ui';
 import './ops.css';
+import { errorText } from '../error-text';
 
 const DATA = window.YF_DATA;
 const API = window.YF_API;
@@ -471,7 +472,7 @@ function TaskContentPage({ taskId }: { taskId: string }) {
       setTask(taskData);
       setState(stateData);
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '加载任务内容失败');
+      message.error(errorText(error, '加载任务内容失败'));
     } finally {
       setLoading(false);
     }
@@ -544,7 +545,7 @@ function TaskContentPage({ taskId }: { taskId: string }) {
       setEditing(false);
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '保存失败');
+      message.error(errorText(error, '保存失败'));
     } finally {
       setSaving(false);
     }

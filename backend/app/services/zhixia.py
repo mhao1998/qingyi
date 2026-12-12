@@ -20,6 +20,30 @@ class ZhixiaError(RuntimeError):
     """知虾 MCP 调用失败，向上层暴露可读原因。"""
 
 
+def _friendly_error(text: str) -> str:
+    """把上游 JSON-RPC 错误压成一句人话，避免把整段 JSON 抛给前端和页面。
+
+    知虾在额度不足时返回 ``{"error":{"message":"计费失败: 积分不足","code":-32002}}``，
+    原文直接落库/上屏会很长且难读。
+    """
+
+    if not text:
+        return ""
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return text[:200]
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        message = str(error.get("message") or "").strip()
+        code = error.get("code")
+        if "积分" in message:
+            return "知虾额度不足（积分已用完），请在知虾后台充值或更换 API Key"
+        if message:
+            return f"{message}（code {code}）" if code is not None else message
+    return text[:200]
+
+
 class ZhixiaClient:
     """最小可用的知虾 MCP Streamable HTTP 客户端（无状态）。"""
 
@@ -62,7 +86,12 @@ class ZhixiaClient:
         if response.status_code in (401, 403):
             raise ZhixiaError("知虾 MCP 鉴权失败，请检查 API Key 是否有效或已过期")
         if response.status_code >= 400:
-            raise ZhixiaError(f"知虾 MCP 请求失败（HTTP {response.status_code}）：{response.text[:300]}")
+            reason = _friendly_error(response.text)
+            raise ZhixiaError(
+                f"知虾 MCP 请求失败（HTTP {response.status_code}）：{reason}"
+                if reason
+                else f"知虾 MCP 请求失败（HTTP {response.status_code}）"
+            )
         if response.status_code == 202 or not response.text.strip():
             return None
         return self._parse(response, expected_id)
@@ -138,7 +167,7 @@ class ZhixiaClient:
         ]
         text = "\n".join(part for part in text_parts if part)
         if result.get("isError"):
-            raise ZhixiaError(text or f"知虾工具 {name} 调用失败")
+            raise ZhixiaError(_friendly_error(text) or f"知虾工具 {name} 调用失败")
         if not text:
             return None
         try:

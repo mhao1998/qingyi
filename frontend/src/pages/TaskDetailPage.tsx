@@ -43,6 +43,7 @@ import type {
   Task,
   TaskStateResponse,
 } from '../types';
+import { errorText } from '../error-text';
 
 const { Text, Title } = Typography;
 
@@ -110,7 +111,7 @@ export default function TaskDetailPage() {
         setSelectedOpportunity((current) => current || candidates[0].opportunity_id);
       }
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '加载任务失败');
+      message.error(errorText(error, '加载任务失败'));
     } finally {
       setLoading(false);
     }
@@ -249,7 +250,7 @@ export default function TaskDetailPage() {
       message.success('已推进到当前 Gate');
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '运行失败');
+      message.error(errorText(error, '运行失败'));
     }
   };
 
@@ -265,7 +266,7 @@ export default function TaskDetailPage() {
       message.success(`${gateCode} 已处理`);
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || 'Gate 处理失败');
+      message.error(errorText(error, 'Gate 处理失败'));
     }
   };
 
@@ -322,7 +323,7 @@ export default function TaskDetailPage() {
       }
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '重新审核失败');
+      message.error(errorText(error, '重新审核失败'));
     }
   };
 
@@ -413,7 +414,7 @@ export default function TaskDetailPage() {
       message.success(`已重做 ${needId}`);
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '重做失败');
+      message.error(errorText(error, '重做失败'));
     }
   };
 
@@ -424,7 +425,7 @@ export default function TaskDetailPage() {
       setPackageText(format === 'markdown' ? data.markdown || '' : JSON.stringify(data, null, 2));
       setActiveTab('package');
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '导出失败');
+      message.error(errorText(error, '导出失败'));
     }
   };
 

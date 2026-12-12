@@ -26,6 +26,7 @@ import { api } from '../api/client';
 import { useProduct } from '../product-context';
 import { money, PageHead, ProductThumb, siteName, StatGrid, StatusTag } from './ui';
 import './ops.css';
+import { errorText } from '../error-text';
 
 const DATA = window.YF_DATA;
 const STORE = window.YF_STORE;
@@ -169,7 +170,7 @@ export default function SelectionPage() {
       message.success('已从候选创建任务并跑到 G1');
       window.location.assign(`/tasks/${task.id}`);
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '从候选创建任务失败');
+      message.error(errorText(error, '从候选创建任务失败'));
     } finally {
       setCreatingId(undefined);
     }
@@ -321,7 +322,7 @@ export default function SelectionPage() {
         `采集完成：新增 ${result.added} 个，去重 ${result.deduped ?? 0} 个 · 快照 ${result.snapshot_id || '—'}（v${result.version ?? 1}），当前共 ${result.total} 个`,
       );
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '采集失败');
+      message.error(errorText(error, '采集失败'));
     } finally {
       setCollecting(false);
     }

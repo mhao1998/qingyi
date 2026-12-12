@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { taskStatusColor, taskStatusLabel } from '../status';
 import type { Task } from '../types';
+import { errorText } from '../error-text';
 
 const { Text } = Typography;
 
@@ -90,7 +91,7 @@ export default function TaskListPage() {
     try {
       setTasks(await api.listTasks());
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '加载任务失败');
+      message.error(errorText(error, '加载任务失败'));
     } finally {
       setLoading(false);
     }
@@ -114,7 +115,7 @@ export default function TaskListPage() {
       navigate(`/tasks/${task.id}`);
     } catch (error: any) {
       if (error?.errorFields) return;
-      message.error(error?.response?.data?.detail || '创建任务失败');
+      message.error(errorText(error, '创建任务失败'));
     }
   };
 
@@ -124,7 +125,7 @@ export default function TaskListPage() {
       message.success('已启动，进入当前 Gate');
       navigate(`/tasks/${id}`);
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '启动失败');
+      message.error(errorText(error, '启动失败'));
     }
   };
 
@@ -134,7 +135,7 @@ export default function TaskListPage() {
       message.success('任务已取消');
       load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '取消失败');
+      message.error(errorText(error, '取消失败'));
     }
   };
 
@@ -144,7 +145,7 @@ export default function TaskListPage() {
       message.success('任务已删除');
       setTasks((current) => current.filter((task) => task.id !== id));
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '删除失败');
+      message.error(errorText(error, '删除失败'));
     }
   };
 

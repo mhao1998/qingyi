@@ -2,6 +2,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../auth';
+import { errorText } from '../error-text';
 
 const { Text, Title } = Typography;
 
@@ -15,7 +16,7 @@ export default function LoginPage() {
       await login(values.username.trim(), values.password);
       message.success('登录成功');
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '登录失败，请检查账号口令');
+      message.error(errorText(error, '登录失败，请检查账号口令'));
     } finally {
       setSubmitting(false);
     }

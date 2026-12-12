@@ -2,6 +2,7 @@ import { Input, Modal, Select, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
+import { errorText } from '../../error-text';
 
 export default function AssetTaskModal({
   asset,
@@ -46,7 +47,7 @@ export default function AssetTaskModal({
       onClose();
       navigate(`/tasks/${created.id}`);
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '发起任务失败');
+      message.error(errorText(error, '发起任务失败'));
     } finally {
       setCreating(false);
     }

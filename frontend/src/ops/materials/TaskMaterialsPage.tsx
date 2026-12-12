@@ -7,6 +7,7 @@ import { PageHead, siteName } from '../ui';
 import AssetTaskModal from './AssetTaskModal';
 import { assetTypeLabel, isVideoAsset } from './helpers';
 import { ASSET_TYPE_ICON } from './icons';
+import { errorText } from '../../error-text';
 
 /* ---------- 任务模式：真实 need + 匹配结果 ---------- */
 
@@ -25,7 +26,7 @@ export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
     try {
       setData(await api.getTaskMaterials(taskId));
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '加载任务素材失败');
+      message.error(errorText(error, '加载任务素材失败'));
       setData(null);
     } finally {
       setLoading(false);
@@ -66,7 +67,7 @@ export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
       message.success('已确认合格，写回任务素材状态');
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '确认失败');
+      message.error(errorText(error, '确认失败'));
     } finally {
       setDeciding('');
     }
@@ -90,7 +91,7 @@ export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
       setRejectNote('');
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '驳回失败');
+      message.error(errorText(error, '驳回失败'));
     } finally {
       setDeciding('');
     }
@@ -102,7 +103,7 @@ export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
       message.success('已撤销该 need 的确认');
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '撤销失败');
+      message.error(errorText(error, '撤销失败'));
     }
   };
 
@@ -117,7 +118,7 @@ export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
       message.success('已重跑该 need，匹配结果已刷新');
       await load();
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '重跑失败');
+      message.error(errorText(error, '重跑失败'));
     } finally {
       setBusyNeed('');
     }

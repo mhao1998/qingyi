@@ -24,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { PageHead, StatGrid } from './ui';
 import './ops.css';
+import { errorText } from '../error-text';
 
 const CORE_AGENTS = [
   'selection_insight',
@@ -160,7 +161,7 @@ export default function AgentsPage() {
       const inputs = Object.keys(checks).filter((key) => checks[key]);
       setResult(await api.routeAgent({ intent, platform, inputs }));
     } catch (error: any) {
-      message.error(error?.response?.data?.detail || '路由失败');
+      message.error(errorText(error, '路由失败'));
     } finally {
       setRouting(false);
     }
