@@ -212,16 +212,16 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 - 「概览与 Gate」新增 **Agent 协作（本任务）**：节点 → Agent → 技能 → 状态 → 最近事件
 - 新增 **Agent 决策（人工只看结果）**：选品/方案/Listing/素材/合规各自产出什么、依据、人工只需点哪个 Gate
 
-![Agent 决策](<D:/workspace/yf-listing-agent/docs/screenshots/agent_decisions.png>)
+![Agent 决策](<docs/screenshots/agent_decisions.png>)
 - 新增 **中断与恢复（Checkpoint）**：线程 ID、当前 Gate、恢复次数、GATE_WAITING → RESUME_REQUESTED → RESUMED 时间线
 
-![任务详情：中断与恢复](<D:/workspace/yf-listing-agent/docs/screenshots/task_resume.png>)
+![任务详情：中断与恢复](<docs/screenshots/task_resume.png>)
 
-![任务详情：Agent 协作](<D:/workspace/yf-listing-agent/docs/screenshots/task_agents.png>)
+![任务详情：Agent 协作](<docs/screenshots/task_agents.png>)
 
-![任务详情：审核 tab](<D:/workspace/yf-listing-agent/docs/screenshots/task_review_tab.png>)
+![任务详情：审核 tab](<docs/screenshots/task_review_tab.png>)
 
-![任务详情：六个 tab](<D:/workspace/yf-listing-agent/docs/screenshots/task_detail_tabs.png>)
+![任务详情：六个 tab](<docs/screenshots/task_detail_tabs.png>)
 
 ## 评测与人工确认
 
@@ -231,9 +231,9 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 2. 点「运行评测」；
 3. 返回评测对象、评测时间、口径和逐项检查（证据链 / Listing 结构 / Lint / 合规 / Gate）。
 
-检索指标是全局 20 条 query；评论归因和广告诊断目前是示例商品 `prod_box_001`，页面上已标注。
+检索指标来自扩展评测集（216 条素材 / 120 条 query，含同义词 query）；评论归因和广告诊断目前是示例商品 `prod_box_001`，页面上已标注。
 
-![评测：先选对象再运行](<D:/workspace/yf-listing-agent/docs/screenshots/eval_scope.png>)
+![评测：先选对象再运行](<docs/screenshots/eval_scope.png>)
 
 **人工确认**有三个入口：
 
@@ -241,7 +241,7 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 - Agent 编排页「人工确认点（HITL）」：G1-G4 各自确认什么 + 当前待确认任务
 - 任务详情「概览与 Gate」：具体确认按钮
 
-![Agent 编排：HITL 与待确认任务](<D:/workspace/yf-listing-agent/docs/screenshots/agents_hitl.png>)
+![Agent 编排：HITL 与待确认任务](<docs/screenshots/agents_hitl.png>)
 
 ## MCP 工具台
 
@@ -250,7 +250,7 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 11 个工具（6 个业务工具），带业务域、Scope、风险级别和标签。
 
-![MCP 工具目录](<D:/workspace/yf-listing-agent/docs/screenshots/mcp_tools.png>)
+![MCP 工具目录](<docs/screenshots/mcp_tools.png>)
 
 ## RAG 子图（LangGraph）
 
@@ -264,7 +264,7 @@ START → analyze_material_needs → match_materials → finalize_materials → 
 
 任务详情「素材」tab 直接展示子图节点和状态；这不是 Microsoft GraphRAG，没有实体关系图/社区摘要。
 
-![RAG 子图](<D:/workspace/yf-listing-agent/docs/screenshots/rag_graph.png>)
+![RAG 子图](<docs/screenshots/rag_graph.png>)
 
 ### 检索三段可替换（素材 RAG）
 
@@ -320,7 +320,7 @@ py -3.11 -m app.eval.retrieval_eval --extended --upgrade     # 额外跑在线 e
 - `候选来源：suning_public_search · sn_xxx`
 - 机会卡标题/价格来自候选，不再固定 HomeNest
 
-![候选驱动任务](<D:/workspace/yf-listing-agent/docs/screenshots/candidate_task.png>)
+![候选驱动任务](<docs/screenshots/candidate_task.png>)
 
 旧任务保留 fixture 行为；新建任务才走候选。候选 Listing 目前是草稿，卖点/规格仍需人工补充。
 
@@ -335,7 +335,7 @@ py -3.11 -m app.eval.retrieval_eval --extended --upgrade     # 额外跑在线 e
 - 页面：`选品采集` 同一个候选池按**站点分类**（泰国 81 / 中国 24），宠物只是类目，不是独立池
 - 独立页 `/cn-pet` 已移除，旧链接重定向到 `/selection`
 
-![选品采集：站点分类](<D:/workspace/yf-listing-agent/docs/screenshots/selection_sites.png>)
+![选品采集：站点分类](<docs/screenshots/selection_sites.png>)
 
 注意：这份数据只做选品/供应链参考；三关判定仍按 Priceza 泰国价格带（THB）建模，**没有接人民币成本和国内平台规则**。
 
