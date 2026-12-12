@@ -99,6 +99,7 @@ from .services.package_service import build_package
 from .services import shopee_market
 from .services import brief_advice
 from .services import material_advice
+from .services import gate_advice
 from .skills.material.tools import TOOL_SCHEMAS
 from .services.zhixia import ZhixiaError
 from .skills.listing import image_lint, listing_lint, spec_consistency
@@ -1901,6 +1902,31 @@ def get_brief_advice(task_id: str) -> dict:
         state.get("supplier_comparison"),
         cache_key=f"{task_id}:{brief.get('version')}",
     )
+
+
+@app.get("/api/tasks/{task_id}/gate-advice")
+def get_gate_advice(task_id: str) -> dict:
+    """G1/G3/G4 的 Gate 建议：规则生成，带证据与可选 apply。"""
+
+    if graph_repo.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="task_not_found")
+    state = get_service().get_state(task_id)
+    gate = (state.get("gate") or {}).get("code")
+    if not gate:
+        return {"gate": None, "source": "rule", "items": []}
+    values = state["state"]
+    pending: list[str] = []
+    if gate == "G3":
+        reviews = {
+            row["need_id"]: row.get("status") for row in graph_repo.list_material_reviews(task_id)
+        }
+        pending = [
+            match.get("need_id")
+            for match in values.get("material_matches") or []
+            if reviews.get(match.get("need_id")) != "APPROVED"
+        ]
+    open_errors = graph_repo.count_open_error_issues(task_id) if gate == "G4" else 0
+    return gate_advice.advise(values, gate, pending, open_errors)
 
 
 class ContentUpdatePayload(BaseModel):

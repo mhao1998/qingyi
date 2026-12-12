@@ -1,5 +1,6 @@
 /** Agent 轨迹：把 run_event 按节点渲染成时间线，展示每个 Agent 做了什么。 */
-import { Card, Space, Tag, Timeline, Typography } from 'antd';
+import { useState } from 'react';
+import { Card, Checkbox, Select, Space, Tag, Timeline, Typography } from 'antd';
 import { buildTrace } from '../../agent-trace';
 import type { RunEvent } from '../../types';
 
@@ -15,6 +16,8 @@ const STATUS_COLOR: Record<string, string> = {
 
 export default function TracePanel({ events }: { events: RunEvent[] }) {
   const groups = buildTrace(events);
+  const [agent, setAgent] = useState('ALL');
+  const [gateOnly, setGateOnly] = useState(false);
   if (!groups.length) {
     return (
       <Card>
@@ -22,14 +25,36 @@ export default function TracePanel({ events }: { events: RunEvent[] }) {
       </Card>
     );
   }
+  const agents = Array.from(new Set(groups.map((group) => group.agent)));
+  const shown = groups.filter(
+    (group) =>
+      (agent === 'ALL' || group.agent === agent) &&
+      (!gateOnly || group.agent === '人工 Gate'),
+  );
   return (
     <Card
       size="small"
-      title={`Agent 轨迹（${groups.length} 个节点）`}
-      extra={<Text type="secondary">数据来自 run_event</Text>}
+      title={`Agent 轨迹（${shown.length}/${groups.length} 个节点）`}
+      extra={
+        <Space size={8}>
+          <Select
+            size="small"
+            value={agent}
+            style={{ width: 160 }}
+            onChange={setAgent}
+            options={[
+              { value: 'ALL', label: '全部 Agent' },
+              ...agents.map((item) => ({ value: item, label: item })),
+            ]}
+          />
+          <Checkbox checked={gateOnly} onChange={(event) => setGateOnly(event.target.checked)}>
+            只看人工 Gate
+          </Checkbox>
+        </Space>
+      }
     >
       <Timeline
-        items={groups.map((group) => ({
+        items={shown.map((group) => ({
           color: STATUS_COLOR[group.status] || 'gray',
           children: (
             <div>

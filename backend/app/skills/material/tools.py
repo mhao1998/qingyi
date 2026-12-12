@@ -50,6 +50,18 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
             "required": ["need_id", "query"],
         },
     },
+    {
+        "name": "generate_placeholder",
+        "description": "检索不到足够好的素材时，生成版式完整的示意占位图并登记到素材库。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "need_id": {"type": "string"},
+                "asset_types": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["need_id"],
+        },
+    },
 ]
 
 
@@ -137,15 +149,38 @@ def match_need_with_retry(
         )
 
     model_queries: list[str] = []
+    use_placeholder = False
     if tool_agent.available():
         try:
-            model_queries = tool_agent.next_queries(
+            plan = tool_agent.plan(
                 task_id,
                 need,
                 {"query": first_query, "candidates": len(candidates), "best": round(best_score, 4)},
             )
+            model_queries = list(plan.get("queries") or [])
+            use_placeholder = bool(plan.get("use_placeholder"))
         except Exception:
             model_queries = []
+    if use_placeholder:
+        material_id, _ = image_fallback.create(
+            task_id,
+            need.need_id,
+            product_id or "unknown",
+            need.excerpt,
+            asset_types=need.preferred_asset_types,
+            specs=spec_table,
+        )
+        return (
+            MaterialMatch(
+                need_id=need.need_id,
+                asset_type="GENERATED_IMAGE",
+                material_id=material_id,
+                rerank_score=best_score,
+                status="FALLBACK",
+                candidates=candidates,
+            ),
+            attempts,
+        )
     planned: list[tuple[str, str]] = (
         [(query, "model") for query in model_queries]
         if model_queries

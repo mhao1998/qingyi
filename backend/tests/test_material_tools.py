@@ -22,10 +22,24 @@ def need() -> MaterialNeed:
 class ToolSchemaTest(unittest.TestCase):
     def test_schema_包含必需工具与参数(self) -> None:
         names = {item["name"] for item in tools.TOOL_SCHEMAS}
-        self.assertEqual(names, {"search_materials", "match_material_need"})
+        self.assertEqual(names, {"search_materials", "match_material_need", "generate_placeholder"})
         search = next(item for item in tools.TOOL_SCHEMAS if item["name"] == "search_materials")
         self.assertIn("query", search["parameters"]["properties"])
         self.assertEqual(search["parameters"]["required"], ["query"])
+
+    def test_模型选择占位图时跳过剩余检索(self) -> None:
+        with mock.patch.object(tools, "search_materials", return_value=[]), mock.patch.object(
+            tools.image_fallback, "create", return_value=("mat_placeholder", None)
+        ), mock.patch.object(tools.repo, "record_event"), mock.patch(
+            "app.skills.material.tool_agent.available", return_value=True
+        ), mock.patch(
+            "app.skills.material.tool_agent.plan",
+            return_value={"queries": [], "use_placeholder": True},
+        ):
+            match, attempts = tools.match_need_with_retry("task_t", None, need())
+        self.assertEqual(match.status, "FALLBACK")
+        self.assertEqual(match.material_id, "mat_placeholder")
+        self.assertEqual(len(attempts), 1)
 
 
 class RetryTest(unittest.TestCase):
@@ -67,7 +81,8 @@ class RetryTest(unittest.TestCase):
         ), mock.patch.object(tools.repo, "record_event"), mock.patch(
             "app.skills.material.tool_agent.available", return_value=True
         ), mock.patch(
-            "app.skills.material.tool_agent.next_queries", return_value=["relaxed box photo"]
+            "app.skills.material.tool_agent.plan",
+            return_value={"queries": ["relaxed box photo"], "use_placeholder": False},
         ):
             match, attempts = tools.match_need_with_retry("task_t", None, need())
         self.assertEqual(match.status, "MATCHED")

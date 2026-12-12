@@ -18,6 +18,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import AgentPipeline from '../ops/AgentPipeline';
 import AdviceCard from '../ops/task-detail/AdviceCard';
+import GateAdviceCard from '../ops/task-detail/GateAdviceCard';
 import TracePanel from '../ops/task-detail/TracePanel';
 import {
   EvidenceTab,
@@ -68,6 +69,7 @@ export default function TaskDetailPage() {
   const [listingImages, setListingImages] = useState<any[]>([]);
   const [briefHistory, setBriefHistory] = useState<Array<Record<string, any>>>([]);
   const [advice, setAdvice] = useState<Record<string, any>>();
+  const [gateAdvice, setGateAdvice] = useState<Record<string, any>>();
   const [loading, setLoading] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState<string>();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
@@ -91,6 +93,7 @@ export default function TaskDetailPage() {
       api.getEvents(taskId).then(setEvents).catch(() => setEvents([]));
       api.getBriefHistory(taskId).then(setBriefHistory).catch(() => setBriefHistory([]));
       api.getBriefAdvice(taskId).then(setAdvice).catch(() => setAdvice(undefined));
+      api.getGateAdvice(taskId).then(setGateAdvice).catch(() => setGateAdvice(undefined));
       api
         .getTaskMaterials(taskId)
         .then((data) => {
@@ -469,6 +472,12 @@ export default function TaskDetailPage() {
     }
   };
 
+  const applyGateAdvice = async (apply: Record<string, any>) => {
+    if (apply?.opportunity_id) {
+      await resume('G1', 'APPROVE', { opportunity_id: apply.opportunity_id });
+    }
+  };
+
   const materialNodeStatus = (node: string) => {
     if (node === 'analyze_material_needs' && materials.length) return '完成';
     if (node === 'match_materials' && materials.length) return '完成';
@@ -533,6 +542,7 @@ export default function TaskDetailPage() {
           onApply={applyAdvice}
         />
       ) : null}
+      <GateAdviceCard advice={gateAdvice} onApply={applyGateAdvice} />
       <TaskSourceCard task={task} candidate={candidate} />
       {values.shopee_market ? <ShopeeSnapshotCard market={values.shopee_market} /> : null}
       <AgentTables
