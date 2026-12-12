@@ -23,16 +23,19 @@ PAIN_TO_BULLET_EN: dict[str, str] = {
 
 
 def _apply_pain_bullet(bullets: list[str], pain_points: list[str]) -> list[str]:
-    """把首条痛点对应的英文卖点换进五点，保持仍然是 5 条。"""
+    """把痛点对应的英文卖点换进五点，最多换两条，保证仍然是 5 条。"""
 
+    mapped: list[str] = []
     for label in pain_points or []:
         text = PAIN_TO_BULLET_EN.get(label)
-        if not text:
+        if not text or text in bullets or text in mapped:
             continue
-        if text in bullets:
-            return bullets
-        return [*bullets[:-1], text]
-    return bullets
+        mapped.append(text)
+        if len(mapped) >= 2:
+            break
+    if not mapped:
+        return bullets
+    return [*bullets[: len(bullets) - len(mapped)], *mapped]
 
 
 def _search_terms(plan: KeywordPlan, used_text: str) -> str:

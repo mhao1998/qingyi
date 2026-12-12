@@ -202,6 +202,15 @@ class ListingPainBulletTest(unittest.TestCase):
         self.assertEqual(len(result), 5)
         self.assertEqual(result[-1], PAIN_TO_BULLET_EN["结构不稳"])
 
+    def test_两条痛点各占一条卖点(self) -> None:
+        bullets = ["a", "b", "c", "d", "e"]
+        result = _apply_pain_bullet(bullets, ["结构不稳", "拉链/提手"])
+        self.assertEqual(len(result), 5)
+        self.assertEqual(
+            result[-2:],
+            [PAIN_TO_BULLET_EN["结构不稳"], PAIN_TO_BULLET_EN["拉链/提手"]],
+        )
+
     def test_没有映射的痛点不动卖点(self) -> None:
         bullets = ["a", "b", "c", "d", "e"]
         self.assertEqual(_apply_pain_bullet(bullets, ["未知标签"]), bullets)
