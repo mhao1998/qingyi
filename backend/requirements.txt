@@ -11,3 +11,5 @@ langgraph-checkpoint-sqlite>=3.0,<4.0
 # 图片与 Excel 处理：app.main 启动即 import，缺依赖会导致容器起不来
 Pillow>=10.0,<13.0
 openpyxl>=3.1,<4.0
+# Redis 任务锁：compose 默认 YF_LOCK_BACKEND=redis，缺包会让审批/续跑直接 500
+redis>=5.0,<7.0
