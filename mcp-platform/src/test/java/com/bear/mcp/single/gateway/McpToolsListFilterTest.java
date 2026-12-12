@@ -56,9 +56,13 @@ class McpToolsListFilterTest {
                         new ToolInfo("echo_dynamic", "动态工具", "{\"type\":\"object\"}",
                                 DynamicToolService.TYPE_DYNAMIC)));
         filter = new McpToolsListFilter(dynamicToolService);
+        setPermissions(Set.of());
+    }
+
+    private void setPermissions(Set<String> permissions) {
         McpUserContextHolder.set(new McpUserContext(1L, 2L, "tester", Set.of("VIEWER"),
                 Set.of("listing_validate", "product_search", "echo_dynamic"),
-                Set.of(), Set.of(), null, "127.0.0.1"));
+                Set.of(), Set.of(), permissions, null, "127.0.0.1"));
     }
 
     @AfterEach
@@ -100,6 +104,26 @@ class McpToolsListFilterTest {
         JSONArray tools = toolsOf(runToolsList());
 
         assertTrue(tools.isEmpty(), "当前 Token 没有 platform 域工具，应返回空列表而不是全量工具");
+    }
+
+    @Test
+    void tokenDomainScopeFiltersFullEndpoint() throws Exception {
+        setPermissions(Set.of("mcp:tools:read", "mcp:tools:call", "domain:compliance"));
+
+        JSONArray tools = toolsOf(runToolsList());
+
+        // 配了域 scope 后，即使访问 /mcp 全量端点也只保留授权域；动态工具无域归属，一并隐藏
+        assertEquals(List.of("listing_validate"), names(tools));
+    }
+
+    @Test
+    void tokenDomainScopeAndDomainEndpointBothApply() throws Exception {
+        setPermissions(Set.of("domain:compliance"));
+        McpDomainContext.set("market");
+
+        JSONArray tools = toolsOf(runToolsList());
+
+        assertTrue(tools.isEmpty(), "market 不在 Token scope 内，域端点应返回空列表");
     }
 
     private JSONObject runToolsList() throws Exception {

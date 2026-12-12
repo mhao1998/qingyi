@@ -102,6 +102,20 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
             return;
         }
 
+        // Token 配了业务域 scope 时，跨域工具即使被选择也不能调用。
+        if (context != null && toolName != null && !toolName.isBlank() && !context.domains().isEmpty()) {
+            ToolCatalogTools.ToolMeta meta = ToolCatalogTools.metaOf(toolName);
+            if (meta == null || !context.allowsDomain(meta.domain())) {
+                long startedAt = System.currentTimeMillis();
+                String errorMessage = "当前 Token 未获授权访问工具所在业务域: " + toolName;
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write(buildJsonRpcResponse(requestIdOf(body),
+                        ScriptResult.failure(errorMessage, 0)));
+                recordToolCall(context, toolName, "ERROR", startedAt, argumentsOf(body), null, errorMessage);
+                return;
+            }
+        }
+
         if (toolName != null && !toolName.isBlank() && !canCall(context, toolName)) {
             long startedAt = System.currentTimeMillis();
             String errorMessage = "当前 Token 未获授权调用工具: " + toolName;

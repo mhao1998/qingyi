@@ -1,6 +1,7 @@
 package com.bear.mcp.single.core.context;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 当前 MCP 请求的用户上下文。
@@ -22,9 +23,35 @@ public record McpUserContext(
         Set<String> allowedPrompts,
         /** 用户通过角色获得的 Resource 资格集合。 */
         Set<String> allowedResources,
+        /** Token 权限条目，例如 mcp:tools:call、domain:compliance。 */
+        Set<String> permissions,
         /** 当前 MCP 会话 ID，预留。 */
         String sessionId,
         /** 客户端 IP，用于审计和排查。 */
         String clientIp
 ) {
+
+    public static final String DOMAIN_PREFIX = "domain:";
+
+    /**
+     * Token 显式授权的业务域。
+     *
+     * <p>为空表示不限制业务域，保持老 Token 的兼容行为；
+     * 一旦配置了任意 domain:* 条目，就只允许访问这些域里的工具。</p>
+     */
+    public Set<String> domains() {
+        if (permissions == null || permissions.isEmpty()) {
+            return Set.of();
+        }
+        return permissions.stream()
+                .filter(item -> item != null && item.startsWith(DOMAIN_PREFIX))
+                .map(item -> item.substring(DOMAIN_PREFIX.length()))
+                .filter(item -> !item.isBlank())
+                .collect(Collectors.toSet());
+    }
+
+    public boolean allowsDomain(String domain) {
+        Set<String> domains = domains();
+        return domains.isEmpty() || (domain != null && domains.contains(domain));
+    }
 }

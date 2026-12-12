@@ -76,7 +76,20 @@ Python 后端 `backend/app/amazon/llm.py` 每次调用前读 `upstream.current("
 
 - 复用 `/mcp` 的鉴权、Session 与审计；`tools/call` 跨域会被拒绝并落审计（`ERROR`）。
 - 未知域返回 404：`{"error":"unknown_mcp_domain","domain":"x"}`。
-- 动态工具没有业务域归属，只在 `/mcp` 全量端点可见。
+- 动态工具没有业务域归属，只有在 Token 未配置域 scope 时才可见。
+
+## Token 业务域 Scope
+
+Token 的 `permissions` 是 JSON 数组，除 `mcp:tools:read` / `mcp:tools:call` 外支持 `domain:<业务域>`：
+
+```json
+["mcp:tools:read", "mcp:tools:call", "domain:compliance", "domain:platform"]
+```
+
+- 没有任何 `domain:*` 条目 = 不限制业务域（老 Token 行为不变）。
+- 一旦配置，`tools/list`、`tools/call`、`search_tools`、`call_tool` 全部按域收敛：跨域工具看不到、也调不动。
+- 动态工具与未登记在工具目录里的工具没有域归属，配了域 scope 的 Token 无法使用。
+- 管理台「Token → 访问范围」用多选配置；`scripts/team_setup.py` 会为四个模块 Token 写好域 scope 并收敛已有 Token。
 
 ## 工具清单
 
@@ -86,7 +99,8 @@ Python 后端 `backend/app/amazon/llm.py` 每次调用前读 `upstream.current("
 - `current_time`
 - `system_info`
 - `calculate`
-- `search_tools`：按自然语言检索业务工具（BM25 + 中英混合分词 + 名称/标签加权），支持 `domain` 限定，返回 TopN 的 domain / scopes / tags / risk_level
+- `search_tools`：按自然语言检索业务工具（BM25 + 词频余弦混合，weighted / rrf / wrrf 可配），支持 `domain` 限定，返回 TopN 的 domain / scopes / tags / risk_level / bm25_score / cosine_score
+  - 配置项：`bear.tool.search.fusion-mode`（默认 `weighted`）、`bear.tool.search.dense-weight`（默认 `0.7`）、`bear.tool.search.rrf-k`（默认 `60`）
 - `call_tool`：按名称调用其他已授权工具
 
 业务工具（对接 Python Agent `/api/mcp/*`）：

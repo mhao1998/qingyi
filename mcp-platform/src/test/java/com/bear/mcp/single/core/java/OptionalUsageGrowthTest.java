@@ -58,7 +58,8 @@ class OptionalUsageGrowthTest {
                 Set.of("ADMIN"),
                 Set.of("calculator", "echo_dynamic"),
                 Set.of(),
-                Set.of()
+                Set.of(),
+                Set.of("mcp:tools:call")
         );
 
         Optional<TokenAuthInfo> optional = Optional.of(info);

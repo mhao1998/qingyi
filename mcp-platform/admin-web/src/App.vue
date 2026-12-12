@@ -144,6 +144,14 @@ const tokenPermissionOptions = [
   { label: '工具列表 + 工具调用', value: '["mcp:tools:read","mcp:tools:call"]' },
   { label: '仅查看工具列表', value: '["mcp:tools:read"]' }
 ]
+// 业务域 scope：不选表示不限制；选中后只暴露这些域的工具
+const tokenDomainOptions = [
+  { label: '选品/商品（catalog）', value: 'catalog' },
+  { label: '供应链（sourcing）', value: 'sourcing' },
+  { label: '合规审核（compliance）', value: 'compliance' },
+  { label: '市场数据（market）', value: 'market' },
+  { label: '平台元工具（platform）', value: 'platform' }
+]
 const activeStatusOptions = [
   { label: '启用', value: 1 },
   { label: '禁用', value: 0 }
@@ -724,9 +732,11 @@ function userLabel(userId) {
 }
 
 function permissionLabel(value) {
-  const normalized = normalizePermissions(value)
-  const option = tokenPermissionOptions.find(item => item.value === normalized)
-  return option?.label || '未配置'
+  const level = permissionLevel(value)
+  const option = tokenPermissionOptions.find(item => item.value === level)
+  const domains = permissionDomains(value)
+  const label = option?.label || (parsePermissionEntries(value).length ? '自定义' : '未配置')
+  return domains.length ? `${label} · 域：${domains.join(' / ')}` : label
 }
 
 function linkedRequestLabel(value) {
@@ -2276,24 +2286,48 @@ function groovyLiteral(value) {
   return JSON.stringify(String(value))
 }
 
+function parsePermissionEntries(value) {
+  if (!value) {
+    return []
+  }
+  try {
+    const entries = Array.isArray(value) ? value : JSON.parse(value)
+    return Array.isArray(entries) ? entries.filter(entry => typeof entry === 'string') : []
+  } catch (error) {
+    console.warn('无法解析 Token 权限范围', value, error)
+    return []
+  }
+}
+function permissionLevel(value) {
+  return parsePermissionEntries(value).includes('mcp:tools:call')
+    ? '["mcp:tools:read","mcp:tools:call"]'
+    : '["mcp:tools:read"]'
+}
+function permissionDomains(value) {
+  return parsePermissionEntries(value)
+    .filter(entry => entry.startsWith('domain:'))
+    .map(entry => entry.slice('domain:'.length))
+}
+function composePermissions(value, level, domains) {
+  const reserved = ['mcp:tools:read', 'mcp:tools:call']
+  const extras = parsePermissionEntries(value)
+    .filter(entry => !reserved.includes(entry) && !entry.startsWith('domain:'))
+  return JSON.stringify([...JSON.parse(level), ...domains.map(domain => `domain:${domain}`), ...extras])
+}
+function withPermissionLevel(value, level) {
+  return composePermissions(value, level, permissionDomains(value))
+}
+function withPermissionDomains(value, domains) {
+  return composePermissions(value, permissionLevel(value), domains || [])
+}
 function normalizePermissions(value) {
   if (!value) {
     return '["mcp:tools:read","mcp:tools:call"]'
   }
-
-  try {
-    const permissions = Array.isArray(value) ? value : JSON.parse(value)
-    if (permissions.includes('mcp:tools:call')) {
-      return '["mcp:tools:read","mcp:tools:call"]'
-    }
-    if (permissions.includes('mcp:tools:read')) {
-      return '["mcp:tools:read"]'
-    }
-  } catch (error) {
-    console.warn('无法解析 Token 权限范围', value, error)
+  if (!parsePermissionEntries(value).length) {
+    return String(value)
   }
-
-  return String(value)
+  return composePermissions(value, permissionLevel(value), permissionDomains(value))
 }
 function uniqueValues(values) {
   return Array.from(new Set(values.filter(value => value !== undefined && value !== null && value !== '')))
@@ -4666,10 +4700,14 @@ function loginSuccess() {
       <section class="form-section">
         <div class="form-section-head">
           <b>访问范围</b>
-          <span>控制这把 Token 可以读取工具列表还是可以调用工具</span>
+          <span>控制工具读写范围与业务域；业务域不选表示不限制</span>
         </div>
 
-        <a-radio-group v-model:value="model.permissions" class="permission-card-group">
+        <a-radio-group
+          :value="permissionLevel(model.permissions)"
+          class="permission-card-group"
+          @change="event => (model.permissions = withPermissionLevel(model.permissions, event.target.value))"
+        >
           <a-radio-button
             v-for="option in tokenPermissionOptions"
             :key="option.value"
@@ -4678,6 +4716,17 @@ function loginSuccess() {
             {{ option.label }}
           </a-radio-button>
         </a-radio-group>
+
+        <a-form-item label="业务域范围">
+          <a-select
+            mode="multiple"
+            :value="permissionDomains(model.permissions)"
+            :options="tokenDomainOptions"
+            placeholder="不选表示不限制；选中后只能看到/调用这些域的工具"
+            popupClassName="dark-select-dropdown"
+            @change="domains => (model.permissions = withPermissionDomains(model.permissions, domains))"
+          />
+        </a-form-item>
       </section>
 
       <section class="form-section compact">

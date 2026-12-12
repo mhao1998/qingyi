@@ -1,9 +1,13 @@
 package com.bear.mcp.single.core.tools;
 
+import com.bear.mcp.single.core.context.McpUserContext;
+import com.bear.mcp.single.core.context.McpUserContextHolder;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,7 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ToolCatalogToolsTest {
 
-    private final ToolCatalogTools catalog = new ToolCatalogTools();
+    private final ToolCatalogTools catalog = new ToolCatalogTools("weighted", 0.7, 60);
+
+    @AfterEach
+    void clearContext() {
+        McpUserContextHolder.clear();
+    }
 
     @Test
     void ranksCompetitorSnapshotFirstForChineseQuery() {
@@ -72,6 +81,38 @@ class ToolCatalogToolsTest {
     }
 
     @Test
+    void exposesBothRetrievalSignalsAndFusionMode() {
+        Map<String, Object> result = catalog.searchTools("竞品价格", null, 3);
+
+        Map<String, Object> top = toolsOf(result).get(0);
+        assertEquals("competitor_snapshot", top.get("name"));
+        assertTrue(((Number) top.get("bm25_score")).doubleValue() > 0, "BM25 分数应参与排序");
+        assertTrue(((Number) top.get("cosine_score")).doubleValue() > 0, "词频余弦分数应参与排序");
+
+        Map<?, ?> retrieval = (Map<?, ?>) result.get("retrieval");
+        assertEquals("weighted", retrieval.get("mode"));
+        assertEquals(0.7, ((Number) retrieval.get("dense_weight")).doubleValue());
+    }
+
+    @Test
+    void rrfFusionKeepsChineseRanking() {
+        ToolCatalogTools rrf = new ToolCatalogTools("rrf", 0.7, 60);
+
+        assertEquals("competitor_snapshot", firstName(rrf.searchTools("查一下竞品价格和评分", null, 5)));
+        assertEquals("listing_validate", firstName(rrf.searchTools("listing 标题禁词校验", null, 5)));
+        // 无任何词面重叠时，RRF 也不应把无关工具带出来
+        assertEquals(0, resultCount(rrf.searchTools("量子纠缠引力波", null, 5)));
+    }
+
+    @Test
+    void unknownFusionModeFallsBackToWeighted() {
+        ToolCatalogTools fallback = new ToolCatalogTools("nope", 0.7, 60);
+
+        Map<?, ?> retrieval = (Map<?, ?>) fallback.searchTools("", null, 3).get("retrieval");
+        assertEquals("weighted", retrieval.get("mode"));
+    }
+
+    @Test
     void filtersByDomain() {
         Map<String, Object> result = catalog.searchTools("禁词", "compliance", 5);
 
@@ -99,12 +140,39 @@ class ToolCatalogToolsTest {
     }
 
     @Test
+    void tokenDomainScopeFiltersSearchResults() {
+        setPermissions(Set.of("domain:compliance"));
+
+        List<Map<String, Object>> tools = toolsOf(catalog.searchTools("禁词", null, 10));
+
+        assertFalse(tools.isEmpty());
+        for (Map<String, Object> tool : tools) {
+            assertEquals("compliance", tool.get("domain"));
+        }
+        assertEquals(0, resultCount(catalog.searchTools("竞品价格", null, 5)),
+                "catalog 域不在 Token scope 内，检索结果应为空");
+    }
+
+    @Test
+    void unscopedTokenStillSeesAllDomains() {
+        setPermissions(Set.of("mcp:tools:read", "mcp:tools:call"));
+
+        assertEquals("competitor_snapshot", firstName(catalog.searchTools("竞品", null, 3)));
+    }
+
+    @Test
     void exposesPlatformToolsAsDomain() {
         assertTrue(ToolCatalogTools.domains().containsAll(List.of("catalog", "compliance", "market", "platform")));
         assertEquals("platform", ToolCatalogTools.metaOf("call_tool").domain());
         assertEquals("platform", ToolCatalogTools.metaOf("search_tools").domain());
         assertEquals("catalog", ToolCatalogTools.metaOf("product_search").domain());
         assertNull(ToolCatalogTools.metaOf("echo_dynamic"));
+    }
+
+    private void setPermissions(Set<String> permissions) {
+        McpUserContextHolder.set(new McpUserContext(1L, 2L, "tester", Set.of("VIEWER"),
+                Set.of("listing_validate", "product_search"), Set.of(), Set.of(),
+                permissions, null, "127.0.0.1"));
     }
 
     @SuppressWarnings("unchecked")

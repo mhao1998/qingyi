@@ -165,19 +165,27 @@ public class McpToolsListFilter extends OncePerRequestFilter {
             newTools.add(dynamicTool);
         }
 
-        // 批量下拉的 Schemas 太多，按业务域拆逻辑 Server：/mcp/{domain} 只暴露该域工具。
-        // 动态工具没有业务域归属，只在 /mcp 全量端点可见，避免被误判到某个域。
+        // 两道过滤叠加：/mcp/{domain} 只暴露该业务域工具；Token 配了 domain:* 时只暴露授权域。
+        // 动态工具与未登记目录的工具没有域归属，因此配了域 scope 的 Token 看不到它们。
         String domain = McpDomainContext.get();
-        if (domain != null) {
+        boolean scoped = !context.domains().isEmpty();
+        if (domain != null || scoped) {
             JSONArray domainTools = new JSONArray();
             for (Object item : newTools) {
                 if (!(item instanceof JSONObject tool)) {
                     continue;
                 }
                 ToolCatalogTools.ToolMeta meta = ToolCatalogTools.metaOf(tool.getString("name"));
-                if (meta != null && domain.equals(meta.domain())) {
-                    domainTools.add(tool);
+                if (meta == null) {
+                    continue;
                 }
+                if (domain != null && !domain.equals(meta.domain())) {
+                    continue;
+                }
+                if (scoped && !context.allowsDomain(meta.domain())) {
+                    continue;
+                }
+                domainTools.add(tool);
             }
             newTools = domainTools;
         }

@@ -1,7 +1,10 @@
 package com.bear.mcp.single.core.tools;
 
+import com.bear.mcp.single.core.context.McpUserContext;
+import com.bear.mcp.single.core.context.McpUserContextHolder;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -20,6 +23,10 @@ import java.util.regex.Pattern;
  *
  * <p>工具数量增长后，Agent 不应一次性拉取全部 Schema。
  * 先通过 search_tools 找到 TopN，再按需获取 Schema 并调用。</p>
+ *
+ * <p>排序复用后端 RAG 的本地混合检索思路：BM25 稀疏分 + 词频余弦分，
+ * 支持 weighted / rrf / wrrf 三种融合。这里的“余弦”仍是词法向量，
+ * 不是语义 embedding；将来接向量库时替换打分这一层即可。</p>
  */
 @Component
 public class ToolCatalogTools {
@@ -82,6 +89,26 @@ public class ToolCatalogTools {
         return CATALOG.stream().map(ToolMeta::domain).distinct().sorted().toList();
     }
 
+    private static final double K1 = 1.2;
+    private static final double B = 0.75;
+    /** 名称与标签在文档里重复几次，等价于字段加权，比额外加常量更稳定。 */
+    private static final int NAME_REPEAT = 3;
+    private static final int TAG_REPEAT = 2;
+    private static final Pattern LATIN = Pattern.compile("[a-z0-9_]+");
+    private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]+");
+
+    private final String fusionMode;
+    private final double denseWeight;
+    private final int rrfK;
+
+    public ToolCatalogTools(@Value("${bear.tool.search.fusion-mode:weighted}") String fusionMode,
+                            @Value("${bear.tool.search.dense-weight:0.7}") double denseWeight,
+                            @Value("${bear.tool.search.rrf-k:60}") int rrfK) {
+        this.fusionMode = normalizeMode(fusionMode);
+        this.denseWeight = Math.max(0, Math.min(1, denseWeight));
+        this.rrfK = Math.max(1, rrfK);
+    }
+
     @Tool(name = "search_tools",
             description = "按自然语言检索当前可见的跨境业务工具，返回 TopN 工具名、业务域、Scope、标签和风险级别。"
                     + "工具较多时先检索，再用 call_tool 按名称调用。")
@@ -93,34 +120,65 @@ public class ToolCatalogTools {
 
         int size = Math.max(1, Math.min(limit <= 0 ? 5 : limit, 10));
         String domainFilter = domain == null ? "" : domain.trim().toLowerCase(Locale.ROOT);
-        List<ToolMeta> pool = domainFilter.isEmpty()
-                ? CATALOG
-                : CATALOG.stream().filter(meta -> meta.domain().equalsIgnoreCase(domainFilter)).toList();
-        List<String> queryTokens = tokenize(query);
+        List<ToolMeta> pool = CATALOG.stream()
+                .filter(meta -> domainFilter.isEmpty() || meta.domain().equalsIgnoreCase(domainFilter))
+                .toList();
 
-        Map<String, List<String>> documents = new LinkedHashMap<>();
+        // Token 配了 domain:* 时，检索结果也要收敛，避免暴露未授权域的工具
+        McpUserContext context = McpUserContextHolder.get();
+        if (context != null && !context.domains().isEmpty()) {
+            pool = pool.stream().filter(meta -> context.allowsDomain(meta.domain())).toList();
+        }
+
+        List<String> queryTokens = tokenize(query);
+        List<List<String>> documents = new ArrayList<>();
         Map<String, Integer> documentFrequency = new HashMap<>();
         int totalLength = 0;
         for (ToolMeta meta : pool) {
             List<String> docTokens = documentTokens(meta);
-            documents.put(meta.name(), docTokens);
+            documents.add(docTokens);
             totalLength += docTokens.size();
             for (String token : new LinkedHashSet<>(docTokens)) {
                 documentFrequency.merge(token, 1, Integer::sum);
             }
         }
-        double averageLength = documents.isEmpty() ? 0 : (double) totalLength / documents.size();
-        String phrase = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+
+        int documentCount = pool.size();
+        double averageLength = documentCount == 0 ? 0 : (double) totalLength / documentCount;
+        List<Double> sparseRaw = new ArrayList<>();
+        List<Double> denseRaw = new ArrayList<>();
+        for (int i = 0; i < documentCount; i++) {
+            sparseRaw.add(bm25(documents.get(i), queryTokens, documentFrequency, documentCount, averageLength));
+            denseRaw.add(cosine(queryTokens, documents.get(i)));
+        }
+        List<Double> sparseNormalized = maxNormalize(sparseRaw);
+        int[] denseRanks = ranks(denseRaw);
+        int[] sparseRanks = ranks(sparseRaw);
+
+        List<Double> fused = new ArrayList<>();
+        for (int i = 0; i < documentCount; i++) {
+            if (queryTokens.isEmpty()) {
+                // 空查询当成“浏览目录”，按目录顺序返回
+                fused.add(1.0);
+                continue;
+            }
+            if (sparseRaw.get(i) <= 0 && denseRaw.get(i) <= 0) {
+                fused.add(0.0);
+                continue;
+            }
+            fused.add(fuse(denseRaw.get(i), sparseNormalized.get(i), denseRanks[i], sparseRanks[i]));
+        }
+        if (!queryTokens.isEmpty() && isRankFusion()) {
+            fused = normalizeByMax(fused);
+        }
 
         List<Map<String, Object>> scored = new ArrayList<>();
-        for (ToolMeta meta : pool) {
-            double score = queryTokens.isEmpty()
-                    ? 1
-                    : bm25(documents.get(meta.name()), queryTokens, documentFrequency, documents.size(), averageLength)
-                    + boost(meta, queryTokens, phrase);
+        for (int i = 0; i < documentCount; i++) {
+            double score = fused.get(i);
             if (score <= 0) {
                 continue;
             }
+            ToolMeta meta = pool.get(i);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("name", meta.name());
             row.put("domain", meta.domain());
@@ -128,7 +186,9 @@ public class ToolCatalogTools {
             row.put("tags", meta.tags());
             row.put("risk_level", meta.riskLevel());
             row.put("description", meta.description());
-            row.put("score", Math.round(score * 100.0) / 100.0);
+            row.put("score", round2(score));
+            row.put("bm25_score", round4(sparseNormalized.get(i)));
+            row.put("cosine_score", round4(denseRaw.get(i)));
             scored.add(row);
         }
 
@@ -136,19 +196,40 @@ public class ToolCatalogTools {
                 ((Number) row.get("score")).doubleValue()).reversed());
         List<Map<String, Object>> top = scored.stream().limit(size).toList();
 
+        Map<String, Object> retrieval = new LinkedHashMap<>();
+        retrieval.put("mode", fusionMode);
+        retrieval.put("dense_weight", denseWeight);
+        retrieval.put("rrf_k", rrfK);
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
         result.put("domain", domainFilter.isEmpty() ? "all" : domainFilter);
+        result.put("retrieval", retrieval);
         result.put("count", top.size());
         result.put("tools", top);
-        result.put("note", "Tool Discovery：BM25 + 领域加权排序；调用时用 call_tool(toolName, arguments)。");
+        result.put("note", "Tool Discovery：BM25 + 词频余弦混合排序；调用时用 call_tool(toolName, arguments)。");
         return result;
     }
 
-    private static final double K1 = 1.2;
-    private static final double B = 0.75;
-    private static final Pattern LATIN = Pattern.compile("[a-z0-9_]+");
-    private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]+");
+    private double fuse(double dense, double sparse, int denseRank, int sparseRank) {
+        return switch (fusionMode) {
+            case "rrf" -> 1.0 / (rrfK + denseRank) + 1.0 / (rrfK + sparseRank);
+            case "wrrf" -> denseWeight / (rrfK + denseRank) + (1 - denseWeight) / (rrfK + sparseRank);
+            default -> denseWeight * dense + (1 - denseWeight) * sparse;
+        };
+    }
+
+    private boolean isRankFusion() {
+        return "rrf".equals(fusionMode) || "wrrf".equals(fusionMode);
+    }
+
+    private static String normalizeMode(String mode) {
+        String normalized = mode == null ? "" : mode.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "rrf", "wrrf", "weighted" -> normalized;
+            default -> "weighted";
+        };
+    }
 
     /** 中英混合分词：英文按词切分，中文按二元组切分，避免无空格中文查询召回为 0。 */
     private static List<String> tokenize(String text) {
@@ -177,9 +258,20 @@ public class ToolCatalogTools {
         return new ArrayList<>(tokens);
     }
 
+    /** 名称/标签重复计入文档，让精确命中在 BM25 与余弦里同时占优。 */
     private static List<String> documentTokens(ToolMeta meta) {
-        return tokenize(meta.name().replace('_', ' ') + " " + meta.domain() + " "
-                + String.join(" ", meta.tags()) + " " + meta.description());
+        List<String> tokens = new ArrayList<>();
+        List<String> nameTokens = tokenize(meta.name().replace('_', ' '));
+        List<String> tagTokens = tokenize(String.join(" ", meta.tags()));
+        for (int i = 0; i < NAME_REPEAT; i++) {
+            tokens.addAll(nameTokens);
+        }
+        for (int i = 0; i < TAG_REPEAT; i++) {
+            tokens.addAll(tagTokens);
+        }
+        tokens.addAll(tokenize(meta.domain()));
+        tokens.addAll(tokenize(meta.description()));
+        return tokens;
     }
 
     private static double bm25(List<String> document, List<String> queryTokens,
@@ -205,23 +297,82 @@ public class ToolCatalogTools {
         return score;
     }
 
-    /** 名称与标签命中额外加权，避免长描述把精确命中的工具挤下去。 */
-    private static double boost(ToolMeta meta, List<String> queryTokens, String phrase) {
-        double extra = 0;
-        String name = meta.name().toLowerCase(Locale.ROOT);
-        String tags = String.join(" ", meta.tags()).toLowerCase(Locale.ROOT);
-        for (String token : queryTokens) {
-            if (name.contains(token)) {
-                extra += 0.8;
-            }
-            if (tags.contains(token)) {
-                extra += 0.4;
+    /** 词频余弦：与后端 RAG 本地实现的 dense 分一致，属于词法向量。 */
+    private static double cosine(List<String> queryTokens, List<String> documentTokens) {
+        if (queryTokens.isEmpty() || documentTokens.isEmpty()) {
+            return 0;
+        }
+        Map<String, Integer> queryCounts = counts(queryTokens);
+        Map<String, Integer> documentCounts = counts(documentTokens);
+        double dot = 0;
+        for (Map.Entry<String, Integer> entry : queryCounts.entrySet()) {
+            Integer frequency = documentCounts.get(entry.getKey());
+            if (frequency != null) {
+                dot += (double) entry.getValue() * frequency;
             }
         }
-        if (!phrase.isEmpty()
-                && (tags.contains(phrase) || meta.description().toLowerCase(Locale.ROOT).contains(phrase))) {
-            extra += 1.0;
+        if (dot <= 0) {
+            return 0;
         }
-        return extra;
+        return dot / (norm(queryCounts) * norm(documentCounts));
+    }
+
+    private static Map<String, Integer> counts(List<String> tokens) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (String token : tokens) {
+            counts.merge(token, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private static double norm(Map<String, Integer> counts) {
+        double sum = 0;
+        for (int value : counts.values()) {
+            sum += (double) value * value;
+        }
+        return Math.sqrt(sum);
+    }
+
+    private static List<Double> maxNormalize(List<Double> values) {
+        double max = values.stream().mapToDouble(Double::doubleValue).max().orElse(0);
+        List<Double> normalized = new ArrayList<>(values.size());
+        for (double value : values) {
+            normalized.add(max <= 0 ? 0 : value / max);
+        }
+        return normalized;
+    }
+
+    private static List<Double> normalizeByMax(List<Double> values) {
+        double max = values.stream().mapToDouble(Double::doubleValue).max().orElse(0);
+        if (max <= 0) {
+            return values;
+        }
+        List<Double> normalized = new ArrayList<>(values.size());
+        for (double value : values) {
+            normalized.add(value / max);
+        }
+        return normalized;
+    }
+
+    private static int[] ranks(List<Double> values) {
+        int size = values.size();
+        List<Integer> order = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            order.add(i);
+        }
+        order.sort((left, right) -> Double.compare(values.get(right), values.get(left)));
+        int[] ranks = new int[size];
+        for (int rank = 0; rank < size; rank++) {
+            ranks[order.get(rank)] = rank + 1;
+        }
+        return ranks;
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    private static double round4(double value) {
+        return Math.round(value * 10000.0) / 10000.0;
     }
 }

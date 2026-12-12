@@ -73,6 +73,13 @@ public class CallToolTool {
                 || !toolSelectionService.isToolSelected(context.tokenId(), name)) {
             return failure("当前 Token 未获授权调用工具: " + name);
         }
+        // call_tool 是元工具，不能绕过 Token 的业务域 scope
+        if (!context.domains().isEmpty()) {
+            ToolCatalogTools.ToolMeta meta = ToolCatalogTools.metaOf(name);
+            if (meta == null || !context.allowsDomain(meta.domain())) {
+                return failure("当前 Token 未获授权访问工具所在业务域: " + name);
+            }
+        }
 
         Map<String, Object> args;
         try {

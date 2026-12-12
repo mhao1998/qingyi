@@ -51,10 +51,14 @@ class McpToolsCallFilterTest {
         auditLogService = mock(AuditLogService.class);
         filter = new McpToolsCallFilter(dynamicToolService, toolSelectionService, auditLogService,
                 new ToolResultLimiter(8000), new ObjectMapper());
+        setPermissions(Set.of());
+        when(toolSelectionService.isToolSelected(anyLong(), anyString())).thenReturn(true);
+    }
+
+    private void setPermissions(Set<String> permissions) {
         McpUserContextHolder.set(new McpUserContext(1L, 2L, "tester", Set.of("VIEWER"),
                 Set.of("listing_validate", "product_search", "echo_dynamic"),
-                Set.of(), Set.of(), null, "127.0.0.1"));
-        when(toolSelectionService.isToolSelected(anyLong(), anyString())).thenReturn(true);
+                Set.of(), Set.of(), permissions, null, "127.0.0.1"));
     }
 
     @AfterEach
@@ -124,6 +128,31 @@ class McpToolsCallFilterTest {
 
         assertFalse(invoked.get(), "域校验通过后仍要继续校验 Token 权限");
         assertTrue(response.getContentAsString().contains("未获授权"));
+    }
+
+    @Test
+    void rejectsToolOutsideTokenDomainScope() throws Exception {
+        setPermissions(Set.of("mcp:tools:read", "mcp:tools:call", "domain:compliance"));
+        AtomicBoolean invoked = new AtomicBoolean(false);
+
+        // 没有 /mcp/{domain} 前缀，但 Token 只授权 compliance，catalog 工具仍应被拒
+        MockHttpServletResponse response = callTool("product_search", invoked);
+
+        assertFalse(invoked.get());
+        assertTrue(response.getContentAsString().contains("未获授权访问工具所在业务域"));
+        verify(auditLogService).recordToolCall(eq(1L), eq("tester"), eq("product_search"), eq("ERROR"),
+                anyLong(), anyString(), isNull(), contains("业务域"));
+    }
+
+    @Test
+    void rejectsDynamicToolUnderTokenScope() throws Exception {
+        setPermissions(Set.of("domain:compliance"));
+        AtomicBoolean invoked = new AtomicBoolean(false);
+
+        MockHttpServletResponse response = callTool("echo_dynamic", invoked);
+
+        assertFalse(invoked.get(), "动态工具没有域归属，配了域 scope 的 Token 不能调用");
+        assertTrue(response.getContentAsString().contains("业务域"));
     }
 
     private MockHttpServletResponse callTool(String toolName, AtomicBoolean chainInvoked) throws Exception {

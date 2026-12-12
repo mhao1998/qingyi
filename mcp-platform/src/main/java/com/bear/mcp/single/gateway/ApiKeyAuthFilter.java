@@ -85,6 +85,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
                         tokenAuthInfo.allowedTools(),
                         tokenAuthInfo.allowedPrompts(),
                         tokenAuthInfo.allowedResources(),
+                        tokenAuthInfo.permissions(),
                         sessionId,
                         clientIp(currentRequest)
                 ));

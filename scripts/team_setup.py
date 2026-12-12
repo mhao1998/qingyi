@@ -57,12 +57,13 @@ READ_ONLY_TOOLS = [
     "text_stats",
 ]
 
-# 模块 → (账号, 展示名, Token 名, 本模块可用工具)
+# 模块 → (账号, 展示名, Token 名, 本模块可用工具, Token 业务域 scope)
 MODULES: dict[str, dict[str, Any]] = {
     "selection": {
         "username": "module-selection",
         "display": "选品洞察 · 模块账号",
         "token": "token-selection",
+        "domains": ["catalog", "market", "sourcing", "platform"],
         "tools": [
             "call_tool",
             "product_search",
@@ -81,18 +82,21 @@ MODULES: dict[str, dict[str, Any]] = {
         "username": "module-listing",
         "display": "Listing 创作 · 模块账号",
         "token": "token-listing",
+        "domains": ["compliance", "platform"],
         "tools": ["call_tool", "listing_validate", "platform_rule_search", "text_stats", "search_tools"],
     },
     "material": {
         "username": "module-material",
         "display": "素材匹配 · 模块账号",
         "token": "token-material",
+        "domains": ["catalog", "compliance", "platform"],
         "tools": ["call_tool", "search_tools", "platform_rule_search", "review_sample", "text_stats"],
     },
     "compliance": {
         "username": "module-compliance",
         "display": "合规审核 · 模块账号",
         "token": "token-compliance",
+        "domains": ["compliance", "platform"],
         "tools": ["call_tool", "platform_rule_search", "listing_validate", "text_stats", "search_tools"],
     },
 }
@@ -103,6 +107,13 @@ ROLES = [
     ("VIEWER", "只读观察", "只读查询与调试：不能改配置、不能建工具", READ_ONLY_TOOLS),
 ]
 TOKEN_PERMISSIONS = '["mcp:tools:read","mcp:tools:call"]'
+
+
+def token_permissions(domains: list[str]) -> str:
+    """Token 权限 = 读写级别 + 业务域 scope（domain:*）。"""
+
+    entries = ["mcp:tools:read", "mcp:tools:call", *[f"domain:{domain}" for domain in domains]]
+    return "[" + ",".join(f'"{entry}"' for entry in entries) + "]"
 
 
 class SetupError(RuntimeError):
@@ -194,6 +205,7 @@ def ensure_tokens(admin: Admin, user_ids: dict[str, int], rotate: bool = False) 
     token_ids: dict[str, int] = {}
     for module, spec in MODULES.items():
         user_id = user_ids[module]
+        desired_permissions = token_permissions(spec["domains"])
         existing = [
             row
             for row in tokens
@@ -203,6 +215,18 @@ def ensure_tokens(admin: Admin, user_ids: dict[str, int], rotate: bool = False) 
         ]
         if existing and not rotate:
             current = existing[-1]
+            if (current.get("permissions") or "") != desired_permissions:
+                print(f"  ~ 收敛 Token {current['tokenName']} 业务域：{', '.join(spec['domains'])}")
+                body = {
+                    "userId": user_id,
+                    "projectKey": current.get("projectKey") or "default",
+                    "tokenName": current["tokenName"],
+                    "permissions": desired_permissions,
+                    "isActive": 1,
+                }
+                if current.get("expireTime"):
+                    body["expireTime"] = current["expireTime"]
+                admin.put(f"/api/admin/tokens/{current['id']}", body)
             print(f"  = Token {current['tokenName']} 已存在（id={current['id']}，明文不再展示）")
             token_ids[module] = current["id"]
             continue
@@ -211,13 +235,13 @@ def ensure_tokens(admin: Admin, user_ids: dict[str, int], rotate: bool = False) 
                 _deactivate(admin, row)
                 print(f"  - 停用旧 Token {row['tokenName']}（id={row['id']}）")
         name = spec["token"] if not rotate else f"{spec['token']}-r{datetime.now():%Y%m%d%H%M}"
-        print(f"  + Token {name}")
+        print(f"  + Token {name}（域：{', '.join(spec['domains'])}）")
         created = admin.post(
             "/api/admin/tokens",
             {
                 "userId": user_id,
                 "tokenName": name,
-                "permissions": TOKEN_PERMISSIONS,
+                "permissions": desired_permissions,
                 "isActive": 1,
             },
         )

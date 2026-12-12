@@ -1,5 +1,6 @@
 package com.bear.mcp.single.core.auth;
 
+import com.alibaba.fastjson.JSON;
 import com.bear.mcp.single.core.entity.McpRoleEntity;
 import com.bear.mcp.single.core.entity.McpRolePromptEntity;
 import com.bear.mcp.single.core.entity.McpRoleResourceEntity;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -147,8 +149,33 @@ public class TokenService {
                 activeRoleCodes,
                 allowedTools,
                 allowedPrompts,
-                allowedResources
+                allowedResources,
+                parsePermissions(tokenEntity.getPermissions())
         ));
+    }
+
+    /**
+     * Token 权限存的是 JSON 数组，例如 ["mcp:tools:call","domain:compliance"]。
+     *
+     * <p>这里解析成集合后随上下文传递；没有 domain:* 条目表示不限制业务域。
+     * 解析失败按“未配置”处理，避免一条脏数据让整个 Token 无法使用。</p>
+     */
+    private Set<String> parsePermissions(String permissionsJson) {
+        if (permissionsJson == null || permissionsJson.isBlank()) {
+            return Set.of();
+        }
+        try {
+            List<String> entries = JSON.parseArray(permissionsJson, String.class);
+            if (entries == null || entries.isEmpty()) {
+                return Set.of();
+            }
+            return entries.stream()
+                    .filter(item -> item != null && !item.isBlank())
+                    .map(String::trim)
+                    .collect(Collectors.toSet());
+        } catch (Exception e) {
+            return Set.of();
+        }
     }
 
     /**

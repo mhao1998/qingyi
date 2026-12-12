@@ -21,6 +21,8 @@ public record TokenAuthInfo(
         /** 用户通过角色获得的 Prompt 资格集合。 */
         Set<String> allowedPrompts,
         /** 用户通过角色获得的 Resource 资格集合。 */
-        Set<String> allowedResources
+        Set<String> allowedResources,
+        /** Token 自身的权限条目，例如 mcp:tools:call、domain:compliance。 */
+        Set<String> permissions
 ) {
 }
