@@ -12,6 +12,13 @@ spring:
   sql:
     init:
       mode: never
+  data:
+    redis:
+      host: ${BEAR_REDIS_HOST:127.0.0.1}
+      port: ${BEAR_REDIS_PORT:6379}
+      password: ${BEAR_REDIS_PASSWORD:}
+      database: ${BEAR_REDIS_DATABASE:0}
+      timeout: 2s
   ai:
     mcp:
       server:
@@ -33,6 +40,10 @@ logging:
     org.springframework.ai.mcp: INFO
 
 bear:
+  cluster:
+    # memory：单机，不依赖 Redis；redis：多实例共享锁与限流
+    backend: ${BEAR_CLUSTER_BACKEND:memory}
+    key-prefix: ${BEAR_CLUSTER_KEY_PREFIX:yf:mcp:}
   admin:
     jwt-secret: ${BEAR_ADMIN_JWT_SECRET:change-me-in-production}
     jwt-expire-seconds: ${BEAR_ADMIN_JWT_EXPIRE_SECONDS:7200}

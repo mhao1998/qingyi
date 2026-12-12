@@ -1,5 +1,6 @@
 package com.bear.mcp.single.core.request;
 
+import com.bear.mcp.single.core.cluster.RateLimitStore;
 import com.bear.mcp.single.core.entity.McpRequestConfigEntity;
 import com.bear.mcp.single.core.mapper.McpRequestConfigMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -15,13 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,12 +39,6 @@ public class RequestConfigService {
      * 密钥只在真正发送请求前解析，避免把明文写入数据库、动态脚本和审计参数。
      */
     private static final Pattern ENV_PLACEHOLDER = Pattern.compile("\\$\\{([A-Z][A-Z0-9_]*)}");
-
-    /**
-     * 内存限流计数器。
-     * key 格式为 configKey:yyyyMMddHHmm，只做单机演示，生产环境应放到 Redis。
-     */
-    private static final ConcurrentHashMap<String, AtomicInteger> RATE_COUNTERS = new ConcurrentHashMap<>();
 
     /**
      * 默认按 JSON 请求体发送。
@@ -65,6 +59,9 @@ public class RequestConfigService {
      */
     private final ObjectMapper objectMapper;
 
+    /** 限流计数：单机用内存，多实例共享 Redis。 */
+    private final RateLimitStore rateLimitStore;
+
     private final String qingyiAdminBaseUrl;
 
     private final String qingyiAdminSharedSecret;
@@ -77,10 +74,12 @@ public class RequestConfigService {
 
     public RequestConfigService(McpRequestConfigMapper requestConfigMapper,
                                 ObjectMapper objectMapper,
+                                RateLimitStore rateLimitStore,
                                 @Value("${qingyi.admin.base-url:http://qingyi-admin:8080}") String qingyiAdminBaseUrl,
                                 @Value("${qingyi.admin.shared-secret:}") String qingyiAdminSharedSecret) {
         this.requestConfigMapper = requestConfigMapper;
         this.objectMapper = objectMapper;
+        this.rateLimitStore = rateLimitStore;
         this.qingyiAdminBaseUrl = trimTrailingSlash(qingyiAdminBaseUrl);
         this.qingyiAdminSharedSecret = qingyiAdminSharedSecret != null ? qingyiAdminSharedSecret.trim() : "";
     }
@@ -378,7 +377,7 @@ public class RequestConfigService {
         }
         String minute = new SimpleDateFormat("yyyyMMddHHmm").format(new Date());
         String key = config.key() + ":" + minute;
-        int current = RATE_COUNTERS.computeIfAbsent(key, ignored -> new AtomicInteger()).incrementAndGet();
+        int current = rateLimitStore.increment("request:" + key, Duration.ofMinutes(2));
         if (current > limit) {
             throw new IllegalStateException("请求配置触发限流: " + config.key());
         }

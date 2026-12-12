@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # 项目/环境标识：MCP 管理台按 project_key 区分上游与模型配置，环境变量 YF_PROJECT
     project: str = "default"
 
+    # 任务锁：memory 走进程内锁（单机默认）；redis 走 SET NX PX，支持多实例。
+    lock_backend: Literal["memory", "redis"] = "memory"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    task_lock_ttl_seconds: float = 300.0
+
     # 检索：local 用 SQLite FTS5 + 本地向量；milvus 走 Milvus。
     retrieval_backend: Literal["local", "milvus"] = "local"
     milvus_uri: str = "http://127.0.0.1:19530"

@@ -98,6 +98,15 @@ Token 的 `permissions` 是 JSON 数组，除 `mcp:tools:read` / `mcp:tools:call
 - 动态工具与未登记在工具目录里的工具没有域归属，配了域 scope 的 Token 无法使用。
 - 管理台「Token → 访问范围」用多选配置；`scripts/team_setup.py` 会为四个模块 Token 写好域 scope 并收敛已有 Token。
 
+## 多实例部署（P2）
+
+默认 `memory`，单机不依赖 Redis。多实例时：
+
+- MCP 平台设 `BEAR_CLUSTER_BACKEND=redis`，锁与限流走 Redis；`GET /api/admin/cluster/status` 可自检
+- Python Agent 设 `YF_LOCK_BACKEND=redis`，任务写锁跨实例互斥
+- `Mcp-Session-Id` 必须粘滞路由，协议会话不跨实例；实例重启后客户端重新 `initialize`
+- 对象存储需共享（TOS 或共享盘），配置与上线清单见 [docs/12_多实例部署](../docs/12_多实例部署.md)
+
 ## 工具清单
 
 平台工具：

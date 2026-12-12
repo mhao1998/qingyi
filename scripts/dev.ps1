@@ -30,6 +30,11 @@ $Services = @(
     WorkDir = Join-Path $Root 'backend'
     Command = "& '$Python' -m uvicorn app.main:app --host 127.0.0.1 --port 8010"
     Health  = 'http://127.0.0.1:8010/health'
+    # 多实例：YF_LOCK_BACKEND=redis 时任务锁走 Redis；默认 memory 不依赖 Redis
+    Env     = @{
+      YF_LOCK_BACKEND = $(if ($env:YF_LOCK_BACKEND) { $env:YF_LOCK_BACKEND } else { 'memory' })
+      YF_REDIS_URL    = $(if ($env:YF_REDIS_URL) { $env:YF_REDIS_URL } else { 'redis://127.0.0.1:6379/0' })
+    }
   },
   @{
     Name    = 'frontend'
@@ -53,6 +58,9 @@ $Services = @(
       JAVA_HOME           = 'D:\develop\Java\jdk-17'
       PATH_PREPEND        = 'D:\develop\apache-maven-3.8.8\bin;D:\develop\Java\jdk-17\bin'
       BEAR_MYSQL_PASSWORD = $(if ($env:BEAR_MYSQL_PASSWORD) { $env:BEAR_MYSQL_PASSWORD } else { 'root' })
+      BEAR_CLUSTER_BACKEND = $(if ($env:BEAR_CLUSTER_BACKEND) { $env:BEAR_CLUSTER_BACKEND } else { 'memory' })
+      BEAR_REDIS_HOST      = $(if ($env:BEAR_REDIS_HOST) { $env:BEAR_REDIS_HOST } else { '127.0.0.1' })
+      BEAR_REDIS_PORT      = $(if ($env:BEAR_REDIS_PORT) { $env:BEAR_REDIS_PORT } else { '6379' })
     }
   },
   @{

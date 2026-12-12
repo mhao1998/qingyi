@@ -269,6 +269,8 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 
 重新导出当前数据：`py -3.11 scripts/demo_records.py export --latest 20`；MCP 管理台的审计与配置历史见 [mysql-demo-records.sql](mcp-platform/docs/mysql-demo-records.sql)。
 
+多实例/Redis：MCP 平台设 `BEAR_CLUSTER_BACKEND=redis`，后端设 `YF_LOCK_BACKEND=redis`，会话需粘滞路由；详见 [多实例部署](docs/12_多实例部署.md)。
+
 ### 方式二：Docker（一条命令）
 
 ```powershell

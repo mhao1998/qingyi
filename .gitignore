@@ -8,6 +8,8 @@ __pycache__/
 data/*.db
 data/*.db-*
 # 演示素材（占位图/上传图）随仓库提供，clone 后可直接展示
+# 测试/临时任务生成物不入库；已提交的 demo 素材不受影响
+data/objects/generated/task_*/
 data/logs/
 data/reports/
 data/exports/

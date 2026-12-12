@@ -1,5 +1,6 @@
 package com.bear.mcp.single.core.request;
 
+import com.bear.mcp.single.core.cluster.InMemoryRateLimitStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.Request;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,6 @@ class RequestConfigServiceTest {
     }
 
     private RequestConfigService service(String baseUrl, String secret) {
-        return new RequestConfigService(null, new ObjectMapper(), baseUrl, secret);
+        return new RequestConfigService(null, new ObjectMapper(), new InMemoryRateLimitStore(), baseUrl, secret);
     }
 }
