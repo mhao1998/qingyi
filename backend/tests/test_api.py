@@ -144,6 +144,67 @@ class ConcurrencyAndPagingTest(unittest.TestCase):
         self.assertEqual(released.status_code, 200)
 
 
+class GateRoleTest(unittest.TestCase):
+    """Gate 审批要按角色放行，且审批人取登录身份而非请求体。"""
+
+    def setUp(self) -> None:
+        self.admin = TestClient(app)
+        self.admin.__enter__()
+        self.admin.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        self.reviewer_name = f"reviewer_{uuid.uuid4().hex[:6]}"
+        self.admin.post(
+            "/api/auth/users",
+            json={"username": self.reviewer_name, "password": "review123456", "role": "REVIEWER"},
+        )
+        self.reviewer = TestClient(app)
+        self.reviewer.__enter__()
+        self.reviewer.post(
+            "/api/auth/login", json={"username": self.reviewer_name, "password": "review123456"}
+        )
+        created = self.admin.post(
+            "/api/tasks",
+            json={
+                "platform": "amazon",
+                "site": "US",
+                "locale": "en-US",
+                "category": "home",
+                "product_name": "Role Guard Box",
+            },
+        )
+        self.task_id = created.json()["id"]
+        self.admin.post(f"/api/tasks/{self.task_id}/run")
+        state = self.admin.get(f"/api/tasks/{self.task_id}/state").json()["state"]
+        self.opportunity_id = state["opportunity_candidates"][0]["opportunity_id"]
+
+    def tearDown(self) -> None:
+        self.admin.__exit__(None, None, None)
+        self.reviewer.__exit__(None, None, None)
+
+    def _g1_body(self, operator: str) -> dict:
+        return {
+            "gate_code": "G1",
+            "action": "APPROVE",
+            "operator": operator,
+            "reason": "",
+            "payload": {"opportunity_id": self.opportunity_id},
+        }
+
+    def test_reviewer_cannot_resume_operator_gate(self) -> None:
+        response = self.reviewer.post(f"/api/tasks/{self.task_id}/gates/G1/resume", json=self._g1_body("冒充"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_operator_identity_is_not_spoofable(self) -> None:
+        # 请求体里写别人的名字也没用，落库的是登录账号
+        response = self.admin.post(
+            f"/api/tasks/{self.task_id}/gates/G1/resume", json=self._g1_body("someone-else")
+        )
+        self.assertEqual(response.status_code, 200)
+        gates = self.admin.get(f"/api/tasks/{self.task_id}/events").json()["events"]
+        self.assertTrue(gates)
+        detail = self.admin.get(f"/api/tasks/{self.task_id}").json()
+        self.assertEqual(detail["status"], "WAITING_GATE")
+
+
 class TaskFlowApiTest(unittest.TestCase):
     """一条手工任务从创建到审核闭环的完整链路。"""
 

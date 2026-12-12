@@ -151,6 +151,14 @@ PUBLIC_PATHS = {
 }
 PUBLIC_PREFIXES = ("/reports/", "/api/mcp/")
 
+# Gate 审批权限：G4 是把关环节，只允许审核与管理员
+GATE_ROLES: dict[str, tuple[str, ...]] = {
+    "G1": ("ADMIN", "OPERATOR"),
+    "G2": ("ADMIN", "OPERATOR"),
+    "G3": ("ADMIN", "OPERATOR"),
+    "G4": ("ADMIN", "REVIEWER"),
+}
+
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
@@ -1187,20 +1195,53 @@ def resume_gate(
     task_id: str,
     gate_code: Literal["G1", "G2", "G3", "G4"],
     payload: GateResumePayload,
+    request: Request,
 ) -> dict:
-    """恢复当前 Gate；重复提交同一动作返回当前状态，不重复执行。"""
+    """恢复当前 Gate；重复提交同一动作返回当前状态，不重复执行。
+
+    审批人一律取登录身份，不信任请求体里的 operator，避免冒签；
+    G4 内容审核属于把关环节，只允许 REVIEWER / ADMIN 操作。
+    """
 
     if payload.gate_code != gate_code:
         raise HTTPException(status_code=400, detail="gate_code_mismatch")
+
+    user = getattr(request.state, "user", None)
+    if settings.auth_enabled:
+        if user is None:
+            raise HTTPException(status_code=401, detail="未登录或登录已过期")
+        allowed = GATE_ROLES[gate_code]
+        if user["role"] not in allowed:
+            raise HTTPException(
+                status_code=403,
+                detail=f"{gate_code} 需要 {'/'.join(allowed)} 角色，当前角色 {user['role']}",
+            )
+        payload = payload.model_copy(
+            update={"operator": f"{user['username']}({user['role']})"}
+        )
+
     try:
         with task_lock(task_id, f"gate {gate_code}"):
-            return get_service().resume(task_id, gate_code, payload)
+            result = get_service().resume(task_id, gate_code, payload)
     except KeyError:
         raise HTTPException(status_code=404, detail="task_not_found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"resume_failed: {exc}")
+
+    logger.info(
+        "gate_resumed",
+        extra={
+            "event": "gate_resumed",
+            "path": f"/api/tasks/{task_id}/gates/{gate_code}",
+            "status": 200,
+            "user": (user or {}).get("username"),
+        },
+    )
+    return result
 
 
 @app.get("/api/tasks/{task_id}/state")

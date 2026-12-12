@@ -47,8 +47,8 @@ def setup_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    # uvicorn 自己那套非 JSON 访问日志会与结构化日志重复，这里只保留错误
-    for noisy in ("uvicorn.access",):
+    # uvicorn / httpx 自带的访问日志会与结构化日志重复，只保留告警以上
+    for noisy in ("uvicorn.access", "httpx", "httpcore"):
         logging.getLogger(noisy).handlers = []
         logging.getLogger(noisy).propagate = False
 
