@@ -49,6 +49,21 @@ bear:
     jwt-expire-seconds: ${BEAR_ADMIN_JWT_EXPIRE_SECONDS:7200}
   mcp:
     demo-token: ${BEAR_MCP_DEMO_TOKEN:yf_mcp_dev_token}
+  tool:
+    search:
+      # 融合方式：weighted（加权）/ rrf / wrrf
+      fusion-mode: ${BEAR_TOOL_SEARCH_FUSION_MODE:weighted}
+      dense-weight: ${BEAR_TOOL_SEARCH_DENSE_WEIGHT:0.7}
+      rrf-k: ${BEAR_TOOL_SEARCH_RRF_K:60}
+      # 稠密检索层：none（仅词法）/ hashing（离线确定性，默认）/ openai（兼容 /embeddings）
+      embedding-provider: ${BEAR_TOOL_EMBEDDING_PROVIDER:hashing}
+      embedding-dimensions: ${BEAR_TOOL_EMBEDDING_DIMENSIONS:256}
+      embedding-base-url: ${BEAR_TOOL_EMBEDDING_BASE_URL:https://api.openai.com/v1}
+      embedding-api-key: ${BEAR_TOOL_EMBEDDING_API_KEY:}
+      embedding-model: ${BEAR_TOOL_EMBEDDING_MODEL:text-embedding-3-small}
+      embedding-timeout-ms: ${BEAR_TOOL_EMBEDDING_TIMEOUT_MS:3000}
+      # 词面完全没命中时，语义分要过这个门槛才返回，过滤向量噪声
+      embedding-min-score: ${BEAR_TOOL_EMBEDDING_MIN_SCORE:0.2}
   storage:
     tos:
       endpoint: ${BEAR_TOS_ENDPOINT:tos-cn-shanghai.volces.com}

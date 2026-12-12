@@ -14,24 +14,25 @@
 
 ## 前置条件
 
-1. Python Agent 已启动：`.\start.ps1`（端口 8010）。
-2. MySQL 已启动，数据库已初始化：
+仓库根目录执行一次即可（会探测 Python / JDK17 / Maven / MySQL，装依赖、建库、导入演示记录）：
 
 ```powershell
-$mysql = "D:\develop\mysql8.4.3\main\bin\mysql.exe"
+.\scripts\bootstrap.ps1
+```
+
+重复执行是幂等的：库已有表就跳过导入，`-Reset` 才会重建。手工初始化等价于：
+
+```powershell
+$mysql = "D:\develop\mysql8.4.3\main\bin\mysql.exe"   # 换成本机 mysql 客户端路径
 & $mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS yf_listing_mcp DEFAULT CHARACTER SET utf8mb4"
-$sql = [System.IO.File]::ReadAllText("D:\workspace\yf-listing-agent\mcp-platform\docs\mysql-init.sql", [System.Text.Encoding]::UTF8)
-$sql | & $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp
+Get-Content -Raw mcp-platform\docs\mysql-init.sql | & $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp
+Get-Content -Raw mcp-platform\docs\mysql-demo-records.sql | & $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp
 ```
 
-3. JDK17 与 Maven：本机默认 `D:\03-JDK17`、`D:\develop\apache-maven-3.8.8`。
-4. （可选）导入演示记录：模块账号、配置变更历史、工具调用审计（不含 Token 与 API Key）。在仓库根目录执行：
+演示记录包含模块账号、配置变更历史、工具调用审计（不含 Token 与 API Key）；模块 Token 仍需要
+`py -3.11 scripts/team_setup.py` 重新签发（明文只打印一次）。
 
-```powershell
-& $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp -e "source mcp-platform/docs/mysql-demo-records.sql"
-```
-
-模块 Token 仍需要 `py -3.11 scripts/team_setup.py` 重新签发（明文只打印一次）。
+JDK17 与 Maven 由 `dev.ps1` 自动查找（环境变量优先，其次常见安装目录与系统 PATH），找不到时只跳过本服务。
 
 ## 启动
 
@@ -115,8 +116,11 @@ Token 的 `permissions` 是 JSON 数组，除 `mcp:tools:read` / `mcp:tools:call
 - `current_time`
 - `system_info`
 - `calculate`
-- `search_tools`：按自然语言检索业务工具（BM25 + 词频余弦混合，weighted / rrf / wrrf 可配），支持 `domain` 限定，返回 TopN 的 domain / scopes / tags / risk_level / bm25_score / cosine_score
-  - 配置项：`bear.tool.search.fusion-mode`（默认 `weighted`）、`bear.tool.search.dense-weight`（默认 `0.7`）、`bear.tool.search.rrf-k`（默认 `60`）
+- `search_tools`：按自然语言检索业务工具。BM25 稀疏分 + 可替换稠密层，weighted / rrf / wrrf 可配；支持 `domain` 限定，返回 TopN 的 domain / scopes / tags / risk_level / bm25_score / cosine_score，并在 `retrieval` 里说明本次用的 `dense_backend`
+  - 融合配置：`bear.tool.search.fusion-mode`（默认 `weighted`）、`bear.tool.search.dense-weight`（默认 `0.7`）、`bear.tool.search.rrf-k`（默认 `60`）
+  - 稠密层：`bear.tool.search.embedding-provider` = `none`（仅词法）/ `hashing`（离线确定性，默认）/ `openai`（OpenAI 兼容 `/embeddings`）
+  - 语义层配置：`BEAR_TOOL_EMBEDDING_BASE_URL`、`BEAR_TOOL_EMBEDDING_API_KEY`、`BEAR_TOOL_EMBEDDING_MODEL`、`BEAR_TOOL_EMBEDDING_TIMEOUT_MS`；词面完全没命中时用 `BEAR_TOOL_EMBEDDING_MIN_SCORE`（默认 0.2）挡住向量噪声
+  - 失败策略：无 Key、超时、非 2xx 时自动回退词频余弦，`retrieval.embedding_fallback=true`；hashing 是词法特征的定长表示，不做同义词泛化，语义召回需要切 `openai`
 - `call_tool`：按名称调用其他已授权工具
 
 业务工具（对接 Python Agent `/api/mcp/*`）：

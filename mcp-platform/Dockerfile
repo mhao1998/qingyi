@@ -31,12 +31,14 @@ RUN apk add --no-cache \
         sed \
         coreutils \
     && addgroup -S bear \
-    && adduser -S bear -G bear
+    && adduser -S bear -G bear \
+    && mkdir -p /app/data \
+    && chown -R bear:bear /app/data
 
 COPY --from=backend-builder /workspace/target/bear-mcp-single.jar /app/bear-mcp-single.jar
 
 USER bear
 
-EXPOSE 8090
+EXPOSE 8190
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/bear-mcp-single.jar"]

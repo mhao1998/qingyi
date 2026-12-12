@@ -2,6 +2,9 @@ package com.bear.mcp.single.core.tools;
 
 import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
+import com.bear.mcp.single.core.tools.retrieval.EmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.HashingEmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.OpenAiEmbeddingProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -92,6 +95,87 @@ class ToolCatalogToolsTest {
         Map<?, ?> retrieval = (Map<?, ?>) result.get("retrieval");
         assertEquals("weighted", retrieval.get("mode"));
         assertEquals(0.7, ((Number) retrieval.get("dense_weight")).doubleValue());
+        assertEquals("tf-cosine", retrieval.get("dense_backend"));
+        assertEquals("none", retrieval.get("embedding_provider"));
+    }
+
+    @Test
+    void hashingEmbeddingBecomesTheDenseBackend() {
+        ToolCatalogTools embedded = new ToolCatalogTools("weighted", 0.7, 60, new HashingEmbeddingProvider());
+
+        Map<String, Object> result = embedded.searchTools("查一下竞品价格和评分", null, 5);
+
+        assertEquals("competitor_snapshot", firstName(result));
+        Map<?, ?> retrieval = (Map<?, ?>) result.get("retrieval");
+        assertEquals("hashing", retrieval.get("dense_backend"));
+        assertEquals("hashing", retrieval.get("embedding_provider"));
+        assertEquals("hashing-256d", retrieval.get("embedding_model"));
+        assertEquals(false, retrieval.get("embedding_fallback"));
+        assertTrue(((Number) toolsOf(result).get(0).get("cosine_score")).doubleValue() > 0,
+                "embedding 余弦应作为稠密分回显");
+    }
+
+    @Test
+    void embeddingNoiseIsFilteredWhenNoTermMatches() {
+        ToolCatalogTools embedded = new ToolCatalogTools("weighted", 0.7, 60, new HashingEmbeddingProvider());
+
+        assertEquals(0, resultCount(embedded.searchTools("量子纠缠引力波", null, 5)));
+    }
+
+    @Test
+    void embeddingKeepsDomainAndScopeFilters() {
+        ToolCatalogTools embedded = new ToolCatalogTools("weighted", 0.7, 60, new HashingEmbeddingProvider());
+        setPermissions(Set.of("domain:market"));
+
+        List<Map<String, Object>> tools = toolsOf(embedded.searchTools("竞品", null, 10));
+
+        assertTrue(tools.isEmpty(), "catalog 域不在 Token scope 内，向量检索也不能越权召回");
+    }
+
+    @Test
+    void failsBackToLexicalWhenEmbeddingUnavailable() {
+        ToolCatalogTools degraded = new ToolCatalogTools("weighted", 0.7, 60,
+                new OpenAiEmbeddingProvider("https://api.example.com/v1", "", "m", 500));
+
+        Map<String, Object> result = degraded.searchTools("竞品价格", null, 3);
+
+        assertEquals("competitor_snapshot", firstName(result));
+        Map<?, ?> retrieval = (Map<?, ?>) result.get("retrieval");
+        assertEquals("tf-cosine", retrieval.get("dense_backend"));
+        assertEquals("openai", retrieval.get("embedding_provider"));
+        assertEquals(true, retrieval.get("embedding_fallback"));
+    }
+
+    @Test
+    void semanticEmbeddingCanRecallWithoutLexicalOverlap() {
+        // 语义层允许“词面不重合但向量相近”的召回；词法的 hashing 层不允许，所以用 stub 区分
+        EmbeddingProvider semanticStub = new EmbeddingProvider() {
+            @Override
+            public String id() {
+                return "stub";
+            }
+
+            @Override
+            public boolean semantic() {
+                return true;
+            }
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public float[] embed(String text) {
+                return new float[]{1f, 0f};
+            }
+        };
+        ToolCatalogTools semantic = new ToolCatalogTools("weighted", 0.7, 60, semanticStub);
+
+        Map<String, Object> result = semantic.searchTools("量子纠缠引力波", null, 5);
+
+        assertEquals(5, resultCount(result));
+        assertEquals("stub", ((Map<?, ?>) result.get("retrieval")).get("dense_backend"));
     }
 
     @Test

@@ -20,14 +20,17 @@
 
 ### 本地运行
 
-前置：Python 3.11、Node 18+、JDK17 + Maven、MySQL 8（只跑前后端时可不启 MCP 中台，工具调用走本地兜底）。完整步骤见 [快速开始](#快速开始) 与 [MCP 平台说明](mcp-platform/README-YF.md)。
+前置：Python 3.11、Node 18+、JDK17 + Maven、MySQL 8（只跑前后端时可不启 MCP 中台，工具调用走本地兜底）。
 
 ```powershell
-py -3.11 -m pip install -r backend/requirements.txt
-cd frontend; npm install; cd ..\mcp-platform\admin-web; npm install; cd ..\..
-# MySQL 建库 + 演示记录（可选），见 mcp-platform/README-YF.md「前置条件」
-.\scripts\dev.ps1 start
+.\scripts\bootstrap.ps1 -Start   # 一条命令：探测工具链 → 装依赖 → 建库导演示数据 → 启动四个服务
+# 之后日常操作
+.\scripts\dev.ps1 status
+.\scripts\dev.ps1 restart -Only backend,frontend
+.\scripts\dev.ps1 stop
 ```
+
+脚本不再绑定固定安装路径：Python 依次取 `YF_PYTHON` → `py -3.11` → `python`；JDK17 / Maven / mysql 客户端依次取环境变量与常见安装目录，最后回退系统 PATH。MySQL 只在库为空或显式 `-Reset` 时导入 SQL，重复执行是幂等的。完整步骤见 [快速开始](#快速开始) 与 [MCP 平台说明](mcp-platform/README-YF.md)。
 
 - 工作台 http://127.0.0.1:5173 ，MCP 管理台 http://127.0.0.1:5174（`demo-admin / admin123`）
 - `.\scripts\dev.ps1 status` 看端口与健康；日志在 `data/logs/`
@@ -53,15 +56,15 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 | FastAPI + LangGraph | Gate、断点恢复、失败重试、可单测 | 状态机与契约维护成本更高 |
 | SQLite 本地库 | clone 即跑，演示记录可整套入库 | 多实例写并发有限，生产换 MySQL/PG |
 | MCP 中台统一治理 | 鉴权、审计、限流、截断只做一次 | 多一跳网络与运维成本 |
-| BM25 + 词频余弦 | 无 Key/无向量库也能检索 | 非语义检索，后续可换 Embedding |
+| 混合检索 + 可替换向量层 | BM25 之外默认 hashing 离线向量，零 Key 可跑；配 Key 切 OpenAI 兼容 embedding | 语义召回质量依赖外部 embedding 服务 |
 | 本地存储 + 可切 TOS | 离线可演示，素材随仓库提供 | 多实例需共享存储 |
 | 内存锁默认、Redis 可选 | 单机零依赖，多实例一个开关 | 需要运维保障 Redis |
 
 ### 已完成 / 未完成
 
-**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流。
+**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、可替换工具检索层（hashing / OpenAI 兼容 embedding）。
 
-**未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库与 Embedding、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、治理 Job 定时任务、配置发布审批、配额与成本统计。
+**未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、治理 Job 定时任务、配置发布审批、配额与成本统计。
 
 ### 文档索引
 
@@ -239,7 +242,8 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 ## MCP 工具台
 
-5174 的深色管理台是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据；当前 demo 没初始化，所以显示“没有公开 API”。
+5174 的深色管理台是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据。
+`scripts\bootstrap.ps1` 或 `docker compose` 会自动建库并导入演示记录；库没初始化时页面显示“没有公开 API”。
 
 主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 11 个工具（6 个业务工具），带业务域、Scope、风险级别和标签。
 
@@ -310,7 +314,11 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 ### 方式一：本地脚本（推荐开发用）
 
 ```powershell
-# 全部服务：后端 8010 + 前端 5173 + MCP 平台 8190 + MCP 管理台 5174
+# 首次（clone 后）：探测工具链 + 装依赖 + 建库 + 恢复演示数据 + 启动全部服务
+.\scripts\bootstrap.ps1 -Start
+# 想重建 MCP 数据库（会清空 yf_listing_mcp）：.\scripts\bootstrap.ps1 -Reset
+
+# 日常：全部服务 后端 8010 + 前端 5173 + MCP 平台 8190 + MCP 管理台 5174
 .\scripts\dev.ps1 start
 
 # 只看状态 / 只重启后端和前端 / 全部停止
@@ -320,7 +328,7 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 ```
 
 脚本用 WMI 拉起独立进程，日志固定在 `data/logs/{服务名}.out.log`，关掉终端也不会退出；
-已在运行的端口会自动跳过。注意：MCP 平台（8190）需要本机有 Maven + JDK17，缺 Maven 时该服务会启动失败，其余服务不受影响。
+已在运行的端口会自动跳过。MCP 平台需要 JDK17 + Maven，缺失时只跳过该服务并提示，其余服务照常启动。
 
 `status` 的健康列口径：后端 / 前端 / 管理台要求 2xx；MCP 平台根路径返回 404 属正常，
 拿到任意 HTTP 响应即视为可达（显示为 `404（可达）`），与 `/api/mcp-platform/status` 一致。
@@ -335,15 +343,19 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 
 多实例/Redis：MCP 平台设 `BEAR_CLUSTER_BACKEND=redis`，后端设 `YF_LOCK_BACKEND=redis`，会话需粘滞路由；单机可跑 `scripts/multi_instance_demo.ps1` 起第二套实例，配合 `scripts/nginx_sticky_demo.ps1` 验证粘滞，详见 [多实例部署](docs/12_多实例部署.md)。
 
-### 方式二：Docker（一条命令）
+### 方式二：Docker 全栈（一条命令）
 
 ```powershell
 docker compose up --build
-# 前端 http://127.0.0.1:5173  → nginx 托管静态产物并把 /api 反代到后端容器
-# 后端 http://127.0.0.1:8010
+# 前端 5173 / 后端 8010 / MCP 平台 8190 / MySQL 3307 / Redis 6380
 ```
 
-数据落在宿主机 `./data`，容器重建不丢；生产部署务必覆盖 `YF_AUTH_SECRET` 与 `YF_AUTH_DEFAULT_PASSWORD`。
+- MySQL 容器首次启动自动建库并导入 `mysql-init.sql` + `mysql-demo-records.sql`，不再手工执行 SQL；
+- MySQL / Redis 端口错开到 3307 / 6380，避免和本机已有实例冲突（容器内仍走服务名 3306 / 6379）；
+- MCP 平台内置 Vue 管理台，直接开 http://127.0.0.1:8190/ ；
+- 业务数据落在宿主机 `./data`，MySQL / Redis / MCP 本地对象存储走命名卷，容器重建不丢；
+- 重置数据库：`docker compose down -v` 后再 `up`；
+- 生产部署务必覆盖 `MYSQL_ROOT_PASSWORD`、`YF_AUTH_SECRET` 与 `YF_AUTH_DEFAULT_PASSWORD`。
 
 ### 方式三：容器里只跑后端
 
@@ -480,7 +492,15 @@ BEAR_CLUSTER_BACKEND=memory     # memory | redis（多实例锁与共享限流�
 BEAR_REDIS_HOST=127.0.0.1
 BEAR_REDIS_PORT=6379
 BEAR_TOOL_RESULT_MAX_CHARS=8000 # 工具结果截断
+# search_tools 的稠密检索层：none（仅词法）| hashing（离线确定性，默认）| openai（兼容 /embeddings）
+BEAR_TOOL_EMBEDDING_PROVIDER=hashing
+BEAR_TOOL_EMBEDDING_BASE_URL=https://api.openai.com/v1
+BEAR_TOOL_EMBEDDING_MODEL=text-embedding-3-small
+BEAR_TOOL_EMBEDDING_API_KEY=
 ```
+
+`search_tools` 的返回里带 `retrieval.dense_backend`（本次实际使用的稠密层）与 `embedding_fallback`；
+embedding 服务不可用时自动退回词频余弦，不会让检索整体失败。
 
 多实例切换与 Redis key 约定见 [多实例部署](docs/12_多实例部署.md)。
 

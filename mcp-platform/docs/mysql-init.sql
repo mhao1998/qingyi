@@ -1,4 +1,6 @@
 DROP TABLE IF EXISTS mcp_audit_log;
+DROP TABLE IF EXISTS mcp_config_version;
+DROP TABLE IF EXISTS mcp_upstream_api;
 DROP TABLE IF EXISTS mcp_community_like;
 DROP TABLE IF EXISTS mcp_user_resource_selection;
 DROP TABLE IF EXISTS mcp_user_prompt_selection;

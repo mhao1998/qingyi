@@ -2,8 +2,13 @@ package com.bear.mcp.single.core.tools;
 
 import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
+import com.bear.mcp.single.core.tools.retrieval.EmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.NoopEmbeddingProvider;
+import com.bear.mcp.single.core.tools.retrieval.TextTokenizer;
+import com.bear.mcp.single.core.tools.retrieval.VectorMath;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,8 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Tool Discovery：按自然语言检索当前 Token 可见的业务工具。
@@ -24,9 +28,10 @@ import java.util.regex.Pattern;
  * <p>工具数量增长后，Agent 不应一次性拉取全部 Schema。
  * 先通过 search_tools 找到 TopN，再按需获取 Schema 并调用。</p>
  *
- * <p>排序复用后端 RAG 的本地混合检索思路：BM25 稀疏分 + 词频余弦分，
- * 支持 weighted / rrf / wrrf 三种融合。这里的“余弦”仍是词法向量，
- * 不是语义 embedding；将来接向量库时替换打分这一层即可。</p>
+ * <p>排序是混合检索：BM25 稀疏分 + 稠密分，支持 weighted / rrf / wrrf 三种融合。
+ * 稠密分由 {@link EmbeddingProvider} 提供，是独立的可替换层：默认 hashing
+ * （离线确定性向量），可切 OpenAI 兼容 embedding；未配置或调用失败时回退到
+ * 词频余弦，保证没有 Key、没有网络时检索仍然可用。</p>
  */
 @Component
 public class ToolCatalogTools {
@@ -94,19 +99,36 @@ public class ToolCatalogTools {
     /** 名称与标签在文档里重复几次，等价于字段加权，比额外加常量更稳定。 */
     private static final int NAME_REPEAT = 3;
     private static final int TAG_REPEAT = 2;
-    private static final Pattern LATIN = Pattern.compile("[a-z0-9_]+");
-    private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]+");
+    private static final double DEFAULT_EMBEDDING_MIN_SCORE = 0.2;
 
     private final String fusionMode;
     private final double denseWeight;
     private final int rrfK;
+    private final double embeddingMinScore;
+    private final EmbeddingProvider embeddingProvider;
+    /** 工具目录是静态的，文档向量算一次即可；OpenAI 模式下避免每次检索都发 13 次请求。 */
+    private final Map<String, float[]> documentEmbeddings = new ConcurrentHashMap<>();
 
+    /** 单测与纯词法场景：等价于 embedding-provider=none。 */
+    public ToolCatalogTools(String fusionMode, double denseWeight, int rrfK) {
+        this(fusionMode, denseWeight, rrfK, DEFAULT_EMBEDDING_MIN_SCORE, NoopEmbeddingProvider.INSTANCE);
+    }
+
+    public ToolCatalogTools(String fusionMode, double denseWeight, int rrfK, EmbeddingProvider embeddingProvider) {
+        this(fusionMode, denseWeight, rrfK, DEFAULT_EMBEDDING_MIN_SCORE, embeddingProvider);
+    }
+
+    @Autowired
     public ToolCatalogTools(@Value("${bear.tool.search.fusion-mode:weighted}") String fusionMode,
                             @Value("${bear.tool.search.dense-weight:0.7}") double denseWeight,
-                            @Value("${bear.tool.search.rrf-k:60}") int rrfK) {
+                            @Value("${bear.tool.search.rrf-k:60}") int rrfK,
+                            @Value("${bear.tool.search.embedding-min-score:0.2}") double embeddingMinScore,
+                            EmbeddingProvider embeddingProvider) {
         this.fusionMode = normalizeMode(fusionMode);
         this.denseWeight = Math.max(0, Math.min(1, denseWeight));
         this.rrfK = Math.max(1, rrfK);
+        this.embeddingMinScore = Math.max(0, Math.min(1, embeddingMinScore));
+        this.embeddingProvider = embeddingProvider == null ? NoopEmbeddingProvider.INSTANCE : embeddingProvider;
     }
 
     @Tool(name = "search_tools",
@@ -130,7 +152,7 @@ public class ToolCatalogTools {
             pool = pool.stream().filter(meta -> context.allowsDomain(meta.domain())).toList();
         }
 
-        List<String> queryTokens = tokenize(query);
+        List<String> queryTokens = TextTokenizer.tokenize(query);
         List<List<String>> documents = new ArrayList<>();
         Map<String, Integer> documentFrequency = new HashMap<>();
         int totalLength = 0;
@@ -149,8 +171,31 @@ public class ToolCatalogTools {
         List<Double> denseRaw = new ArrayList<>();
         for (int i = 0; i < documentCount; i++) {
             sparseRaw.add(bm25(documents.get(i), queryTokens, documentFrequency, documentCount, averageLength));
-            denseRaw.add(cosine(queryTokens, documents.get(i)));
         }
+
+        // 稠密层：优先 embedding；取不到向量就整体回退到词频余弦，避免一半向量一半词法
+        boolean embeddingEnabled = embeddingProvider.available();
+        float[] queryVector = embeddingEnabled ? embedSafely(query) : null;
+        boolean denseFromEmbedding = false;
+        if (queryVector != null) {
+            for (ToolMeta meta : pool) {
+                float[] documentVector = documentEmbedding(meta);
+                if (documentVector == null) {
+                    denseRaw.clear();
+                    break;
+                }
+                // 余弦可能为负，排序上按 0 处理，避免语义不相关反而扣分
+                denseRaw.add(Math.max(0, VectorMath.cosine(queryVector, documentVector)));
+            }
+            denseFromEmbedding = denseRaw.size() == documentCount;
+        }
+        if (!denseFromEmbedding) {
+            denseRaw.clear();
+            for (int i = 0; i < documentCount; i++) {
+                denseRaw.add(cosine(queryTokens, documents.get(i)));
+            }
+        }
+
         List<Double> sparseNormalized = maxNormalize(sparseRaw);
         int[] denseRanks = ranks(denseRaw);
         int[] sparseRanks = ranks(sparseRaw);
@@ -162,7 +207,10 @@ public class ToolCatalogTools {
                 fused.add(1.0);
                 continue;
             }
-            if (sparseRaw.get(i) <= 0 && denseRaw.get(i) <= 0) {
+            // 词面完全没命中时，只有语义向量层可以凭分数召回，且要过门槛，避免噪声带出无关工具
+            boolean semanticHit = denseFromEmbedding && embeddingProvider.semantic()
+                    && denseRaw.get(i) >= embeddingMinScore;
+            if (sparseRaw.get(i) <= 0 && !semanticHit) {
                 fused.add(0.0);
                 continue;
             }
@@ -200,6 +248,14 @@ public class ToolCatalogTools {
         retrieval.put("mode", fusionMode);
         retrieval.put("dense_weight", denseWeight);
         retrieval.put("rrf_k", rrfK);
+        retrieval.put("dense_backend", denseFromEmbedding ? embeddingProvider.id() : "tf-cosine");
+        retrieval.put("embedding_provider", embeddingProvider.id());
+        if (!embeddingProvider.model().isBlank()) {
+            retrieval.put("embedding_model", embeddingProvider.model());
+        }
+        boolean embeddingRequested = !"none".equals(embeddingProvider.id());
+        retrieval.put("embedding_fallback", embeddingRequested && !queryTokens.isEmpty() && !denseFromEmbedding);
+        retrieval.put("embedding_min_score", embeddingMinScore);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
@@ -207,8 +263,34 @@ public class ToolCatalogTools {
         result.put("retrieval", retrieval);
         result.put("count", top.size());
         result.put("tools", top);
-        result.put("note", "Tool Discovery：BM25 + 词频余弦混合排序；调用时用 call_tool(toolName, arguments)。");
+        result.put("note", "Tool Discovery：BM25 + 稠密向量混合排序（稠密层可替换，见 retrieval.dense_backend）；"
+                + "调用时用 call_tool(toolName, arguments)。");
         return result;
+    }
+
+    /** 工具文档向量：名称、标签、域、描述拼成一段文本；失败返回 null 触发回退。 */
+    private float[] documentEmbedding(ToolMeta meta) {
+        float[] cached = documentEmbeddings.get(meta.name());
+        if (cached != null) {
+            return cached;
+        }
+        String text = String.join(" ", meta.name().replace('_', ' '), String.join(" ", meta.tags()),
+                meta.domain(), meta.description());
+        float[] vector = embedSafely(text);
+        if (vector == null) {
+            return null;
+        }
+        documentEmbeddings.put(meta.name(), vector);
+        return vector;
+    }
+
+    /** 外部 embedding 是边界依赖，异常统一吞掉并回退，不让检索整体失败。 */
+    private float[] embedSafely(String text) {
+        try {
+            return embeddingProvider.embed(text);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private double fuse(double dense, double sparse, int denseRank, int sparseRank) {
@@ -231,46 +313,19 @@ public class ToolCatalogTools {
         };
     }
 
-    /** 中英混合分词：英文按词切分，中文按二元组切分，避免无空格中文查询召回为 0。 */
-    private static List<String> tokenize(String text) {
-        if (text == null || text.isBlank()) {
-            return List.of();
-        }
-        String lower = text.toLowerCase(Locale.ROOT);
-        LinkedHashSet<String> tokens = new LinkedHashSet<>();
-        Matcher latin = LATIN.matcher(lower);
-        while (latin.find()) {
-            if (latin.group().length() >= 2) {
-                tokens.add(latin.group());
-            }
-        }
-        Matcher cjk = CJK.matcher(lower);
-        while (cjk.find()) {
-            String run = cjk.group();
-            if (run.length() == 1) {
-                tokens.add(run);
-                continue;
-            }
-            for (int i = 0; i + 1 < run.length(); i++) {
-                tokens.add(run.substring(i, i + 2));
-            }
-        }
-        return new ArrayList<>(tokens);
-    }
-
     /** 名称/标签重复计入文档，让精确命中在 BM25 与余弦里同时占优。 */
     private static List<String> documentTokens(ToolMeta meta) {
         List<String> tokens = new ArrayList<>();
-        List<String> nameTokens = tokenize(meta.name().replace('_', ' '));
-        List<String> tagTokens = tokenize(String.join(" ", meta.tags()));
+        List<String> nameTokens = TextTokenizer.tokenize(meta.name().replace('_', ' '));
+        List<String> tagTokens = TextTokenizer.tokenize(String.join(" ", meta.tags()));
         for (int i = 0; i < NAME_REPEAT; i++) {
             tokens.addAll(nameTokens);
         }
         for (int i = 0; i < TAG_REPEAT; i++) {
             tokens.addAll(tagTokens);
         }
-        tokens.addAll(tokenize(meta.domain()));
-        tokens.addAll(tokenize(meta.description()));
+        tokens.addAll(TextTokenizer.tokenize(meta.domain()));
+        tokens.addAll(TextTokenizer.tokenize(meta.description()));
         return tokens;
     }
 

@@ -19,16 +19,103 @@ $ErrorActionPreference = 'Stop'
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $Root = Split-Path -Parent $PSScriptRoot
 $LogDir = Join-Path $Root 'data\logs'
-$Python = 'C:\Users\admin\AppData\Local\Programs\Python\Python313\python.exe'
+
+# 工具链位置不再写死：环境变量优先，其次常见安装目录，最后回退到系统 PATH。
+# 路径含空格时返回 & '...' 形式，直接拼进启动命令。
+function Resolve-PythonCommand {
+  if ($env:YF_PYTHON -and (Test-Path $env:YF_PYTHON)) { return "& '$env:YF_PYTHON'" }
+  $py = Get-Command py -ErrorAction SilentlyContinue
+  if ($py) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+      & py -3.11 --version *> $null
+      $pyOk = $LASTEXITCODE -eq 0
+    } catch {
+      $pyOk = $false
+    } finally {
+      $ErrorActionPreference = $previous
+    }
+    if ($pyOk) { return 'py -3.11' }
+  }
+  $python = Get-Command python -ErrorAction SilentlyContinue
+  if ($python) { return "& '$($python.Source)'" }
+  return 'python'
+}
+
+function Resolve-JavaHome {
+  $candidates = @()
+  if ($env:JAVA_HOME) { $candidates += $env:JAVA_HOME }
+  $candidates += @('D:\develop\Java\jdk-17', 'C:\Program Files\Java\jdk-17')
+  foreach ($pattern in @('C:\Program Files\Java\jdk-17*', 'C:\Program Files\Eclipse Adoptium\jdk-17*',
+      'C:\Program Files\Microsoft\jdk-17*', 'D:\develop\Java\jdk-*')) {
+    $candidates += @(Get-Item $pattern -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+  }
+  foreach ($path in $candidates) {
+    if ($path -and (Test-Path (Join-Path $path 'bin\java.exe'))) { return $path }
+  }
+  # 系统 PATH 里有 java 时，按 bin 目录反推 JAVA_HOME；转发器（javapath）反推不到就问 JVM
+  $java = Get-Command java -ErrorAction SilentlyContinue
+  if ($java) {
+    $home = Split-Path -Parent (Split-Path -Parent $java.Source)
+    if (Test-Path (Join-Path $home 'bin\java.exe')) { return $home }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+      $settings = (& $java.Source -XshowSettings:properties -version 2>&1 | Out-String)
+      if ($settings -match 'java\.home = ([^\r\n]+)') {
+        $runtimeHome = $matches[1].Trim()
+        if (Test-Path (Join-Path $runtimeHome 'bin\java.exe')) { return $runtimeHome }
+      }
+    } finally {
+      $ErrorActionPreference = $previous
+    }
+  }
+  return ''
+}
+
+function Resolve-MavenBin {
+  $candidates = @()
+  if ($env:MAVEN_HOME) { $candidates += (Join-Path $env:MAVEN_HOME 'bin') }
+  if ($env:M2_HOME) { $candidates += (Join-Path $env:M2_HOME 'bin') }
+  $candidates += @('D:\develop\apache-maven-3.8.8\bin')
+  foreach ($pattern in @('C:\Program Files\apache-maven-*', 'D:\develop\apache-maven-*')) {
+    $candidates += @(Get-Item $pattern -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin' })
+  }
+  foreach ($path in $candidates) {
+    if ($path -and (Test-Path (Join-Path $path 'mvn.cmd'))) { return $path }
+  }
+  return ''
+}
+
+$PythonCommand = Resolve-PythonCommand
+$JavaHome = Resolve-JavaHome
+$MavenBin = Resolve-MavenBin
+$MavenReady = [bool]$MavenBin -or [bool](Get-Command mvn -ErrorAction SilentlyContinue)
 
 if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Force -Path $LogDir | Out-Null }
+
+$McpEnv = @{
+  BEAR_MYSQL_PASSWORD  = $(if ($env:BEAR_MYSQL_PASSWORD) { $env:BEAR_MYSQL_PASSWORD } else { 'root' })
+  BEAR_CLUSTER_BACKEND = $(if ($env:BEAR_CLUSTER_BACKEND) { $env:BEAR_CLUSTER_BACKEND } else { 'memory' })
+  BEAR_REDIS_HOST      = $(if ($env:BEAR_REDIS_HOST) { $env:BEAR_REDIS_HOST } else { '127.0.0.1' })
+  BEAR_REDIS_PORT      = $(if ($env:BEAR_REDIS_PORT) { $env:BEAR_REDIS_PORT } else { '6379' })
+  BEAR_TOOL_EMBEDDING_PROVIDER = $(if ($env:BEAR_TOOL_EMBEDDING_PROVIDER) { $env:BEAR_TOOL_EMBEDDING_PROVIDER } else { 'hashing' })
+}
+$ToolchainPath = @()
+if ($MavenBin) { $ToolchainPath += $MavenBin }
+if ($JavaHome) {
+  $McpEnv['JAVA_HOME'] = $JavaHome
+  $ToolchainPath += (Join-Path $JavaHome 'bin')
+}
+if ($ToolchainPath.Count -gt 0) { $McpEnv['PATH_PREPEND'] = ($ToolchainPath -join ';') }
 
 $Services = @(
   @{
     Name    = 'backend'
     Port    = 8010
     WorkDir = Join-Path $Root 'backend'
-    Command = "& '$Python' -m uvicorn app.main:app --host 127.0.0.1 --port 8010"
+    Command = "$PythonCommand -m uvicorn app.main:app --host 127.0.0.1 --port 8010"
     Health  = 'http://127.0.0.1:8010/health'
     # 多实例：YF_LOCK_BACKEND=redis 时任务锁走 Redis；默认 memory 不依赖 Redis
     Env     = @{
@@ -52,16 +139,9 @@ $Services = @(
     # Spring 根路径返回 404 属正常：拿到任意 HTTP 响应就说明进程在服务
     HealthMode  = 'any'
     WaitSeconds = 150
-    # Maven / JDK 不依赖系统 PATH，直接用 D:\develop 下的本机安装；
-    # MySQL 口令默认取本机演示值 root，可用环境变量 BEAR_MYSQL_PASSWORD 覆盖
-    Env         = @{
-      JAVA_HOME           = 'D:\develop\Java\jdk-17'
-      PATH_PREPEND        = 'D:\develop\apache-maven-3.8.8\bin;D:\develop\Java\jdk-17\bin'
-      BEAR_MYSQL_PASSWORD = $(if ($env:BEAR_MYSQL_PASSWORD) { $env:BEAR_MYSQL_PASSWORD } else { 'root' })
-      BEAR_CLUSTER_BACKEND = $(if ($env:BEAR_CLUSTER_BACKEND) { $env:BEAR_CLUSTER_BACKEND } else { 'memory' })
-      BEAR_REDIS_HOST      = $(if ($env:BEAR_REDIS_HOST) { $env:BEAR_REDIS_HOST } else { '127.0.0.1' })
-      BEAR_REDIS_PORT      = $(if ($env:BEAR_REDIS_PORT) { $env:BEAR_REDIS_PORT } else { '6379' })
-    }
+    # MySQL 口令默认取本机演示值 root，可用环境变量 BEAR_MYSQL_PASSWORD 覆盖；
+    # JAVA_HOME / Maven 由上面的解析函数定位，找不到时跳过该服务并给出提示
+    Env         = $McpEnv
   },
   @{
     Name    = 'mcp-admin'
@@ -135,6 +215,10 @@ function Show-Status {
 function Start-Service2($svc) {
   if (Get-PortOwner $svc.Port) {
     Write-Output ("{0,-13} 已在运行，跳过" -f $svc.Name)
+    return
+  }
+  if ($svc.Name -eq 'mcp-platform' -and -not $MavenReady) {
+    Write-Output ("{0,-13} 未找到 Maven，跳过；先运行 scripts\bootstrap.ps1 或安装 Maven" -f $svc.Name)
     return
   }
   if ($svc.Name -eq 'backend') { Restore-DemoRecords }
