@@ -9,6 +9,8 @@ import java.util.Date;
 public class McpUpstreamApiEntity {
     /** 主键。 */
     private Long id;
+    /** 项目/环境标识，默认 default；同一项目内 providerKey 唯一。 */
+    private String projectKey;
     /** 上游唯一标识，例如 zhixia。 */
     private String providerKey;
     /** 展示名称。 */

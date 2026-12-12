@@ -11,6 +11,8 @@ public class McpUserTokenEntity {
     private Long id;
     /** Token 所属用户 ID。 */
     private Long userId;
+    /** Token 绑定的项目/环境标识，默认 default。 */
+    private String projectKey;
     /** Token 名称。 */
     private String tokenName;
     /** Token 的 SHA-256 哈希值。 */

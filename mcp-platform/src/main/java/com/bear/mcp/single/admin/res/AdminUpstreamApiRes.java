@@ -8,6 +8,8 @@ import java.util.Date;
 @Data
 public class AdminUpstreamApiRes {
     private Long id;
+    /** 项目/环境标识。 */
+    private String projectKey;
     private String providerKey;
     private String name;
     private String protocol;

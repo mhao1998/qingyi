@@ -1,12 +1,17 @@
 package com.bear.mcp.single.admin.req;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /** 上游 API 保存请求。 */
 @Data
 public class AdminUpstreamApiSaveReq {
+    /** 项目/环境标识，创建后不可修改；留空表示 default。 */
+    @Pattern(regexp = "^$|^[A-Za-z0-9_-]{1,64}$", message = "项目标识只能是字母、数字、下划线或短横线")
+    private String projectKey;
+
     /** 上游标识，创建后不可修改。 */
     @NotBlank(message = "上游标识不能为空")
     @Size(max = 64, message = "上游标识长度不能超过 64")

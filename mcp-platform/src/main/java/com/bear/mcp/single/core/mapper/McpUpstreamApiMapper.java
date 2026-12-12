@@ -9,7 +9,8 @@ import java.util.List;
 public interface McpUpstreamApiMapper {
     McpUpstreamApiEntity findById(@Param("id") Long id);
 
-    McpUpstreamApiEntity findByProviderKey(@Param("providerKey") String providerKey);
+    McpUpstreamApiEntity findByProjectAndProvider(@Param("projectKey") String projectKey,
+                                                  @Param("providerKey") String providerKey);
 
     List<McpUpstreamApiEntity> findAll();
 

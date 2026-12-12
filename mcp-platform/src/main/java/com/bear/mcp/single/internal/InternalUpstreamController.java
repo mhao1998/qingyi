@@ -27,17 +27,19 @@ public class InternalUpstreamController {
 
     @GetMapping("/{providerKey}")
     public Map<String, Object> get(@PathVariable String providerKey,
+                                   @RequestParam(defaultValue = "default") String project,
                                    @RequestHeader(value = "X-Internal-Token", required = false) String token) {
         if (token == null || !token.equals(internalToken)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "无效的内部访问令牌");
         }
         McpUpstreamApiEntity entity;
         try {
-            entity = service.active(providerKey);
+            entity = service.active(providerKey, project);
         } catch (BusinessException e) {
             throw new ResponseStatusException(HttpStatus.valueOf(e.getCode()), e.getMessage());
         }
         Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("projectKey", entity.getProjectKey());
         payload.put("providerKey", entity.getProviderKey());
         payload.put("protocol", entity.getProtocol());
         payload.put("baseUrl", entity.getBaseUrl());

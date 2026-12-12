@@ -14,6 +14,9 @@ public class AdminTokenSaveReq {
     @NotNull(message = "用户ID不能为空")
     private Long userId;
 
+    /** 绑定的项目/环境标识；留空表示 default。 */
+    private String projectKey;
+
     /** Token 名称。 */
     @NotBlank(message = "Token名称不能为空")
     private String tokenName;

@@ -82,7 +82,9 @@ class ChatTest(unittest.TestCase):
 class ProfileTest(unittest.TestCase):
     def _patch(self, configs: dict[str, upstream.UpstreamConfig]):
         return mock.patch.object(
-            llm.upstream, "current", side_effect=lambda key, force=False: configs.get(key, _empty())
+            llm.upstream,
+            "current",
+            side_effect=lambda key, project=None, force=False: configs.get(key, _empty()),
         )
 
     def test_专属配置覆盖默认(self) -> None:
@@ -136,6 +138,14 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 2800)
         self.assertEqual(usage["total_tokens"], 200)
 
+    def test_按项目读取配置(self) -> None:
+        with mock.patch.object(settings, "model_mode", "live"), mock.patch.object(
+            settings, "project", "demo2"
+        ), mock.patch.object(llm.upstream, "current", return_value=_platform()) as current:
+            llm.describe()
+        self.assertEqual(current.call_args.args[0], "model")
+        self.assertEqual(current.call_args.kwargs["project"], "demo2")
+
     def test_chat_按_profile_选模型与地址(self) -> None:
         response = mock.Mock(status_code=200)
         response.json.return_value = {
@@ -179,6 +189,19 @@ class UpstreamFetchTest(unittest.TestCase):
         self.assertEqual(config.source, "env")
         self.assertEqual(config.base_url, settings.model_base_url)
         self.assertEqual(config.model, settings.model_name)
+
+    def test_按项目读取并区分缓存(self) -> None:
+        response = mock.Mock(status_code=200)
+        response.json.return_value = {"baseUrl": "https://x/v1", "apiKey": "sk-x", "modelName": "m"}
+        with mock.patch.object(upstream.httpx, "get", return_value=response) as get:
+            upstream.current("model", project="demo2")
+            upstream.current("model", project="demo2")
+            upstream.current("model", project="demo3")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(
+            [call.kwargs["params"]["project"] for call in get.call_args_list],
+            ["demo2", "demo3"],
+        )
 
 
 if __name__ == "__main__":

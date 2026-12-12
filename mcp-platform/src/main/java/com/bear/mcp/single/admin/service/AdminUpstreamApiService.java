@@ -56,8 +56,8 @@ public class AdminUpstreamApiService {
     @Transactional
     public AdminUpstreamApiRes create(AdminUpstreamApiSaveReq req, Long operatorId) {
         normalize(req);
-        if (mapper.findByProviderKey(req.getProviderKey()) != null) {
-            throw new BusinessException(400, "上游标识已存在: " + req.getProviderKey());
+        if (mapper.findByProjectAndProvider(req.getProjectKey(), req.getProviderKey()) != null) {
+            throw new BusinessException(400, "同一项目下上游标识已存在: " + req.getProviderKey());
         }
         // OPENAI 且地址留空 = 跟随默认 model，不需要单独的 Key
         boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
@@ -88,6 +88,9 @@ public class AdminUpstreamApiService {
         normalize(req);
         if (!old.getProviderKey().equals(req.getProviderKey())) {
             throw new BusinessException(400, "上游标识创建后不能修改");
+        }
+        if (!old.getProjectKey().equals(req.getProjectKey())) {
+            throw new BusinessException(400, "项目标识创建后不能修改");
         }
         boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
         Map<String, Object> before = snapshotOf(old);
@@ -150,9 +153,13 @@ public class AdminUpstreamApiService {
         probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol(), req.getModelName());
     }
 
-    /** 供内部服务拉取当前生效配置。 */
-    public McpUpstreamApiEntity active(String providerKey) {
-        McpUpstreamApiEntity entity = mapper.findByProviderKey(providerKey);
+    /** 供内部服务拉取当前生效配置：项目内找不到时回退 default 项目。 */
+    public McpUpstreamApiEntity active(String providerKey, String projectKey) {
+        String project = projectKey == null || projectKey.isBlank() ? "default" : projectKey.trim();
+        McpUpstreamApiEntity entity = mapper.findByProjectAndProvider(project, providerKey);
+        if (entity == null && !"default".equals(project)) {
+            entity = mapper.findByProjectAndProvider("default", providerKey);
+        }
         if (entity == null) {
             throw new BusinessException(404, "上游配置不存在: " + providerKey);
         }
@@ -428,6 +435,7 @@ public class AdminUpstreamApiService {
 
     private McpUpstreamApiEntity toEntity(AdminUpstreamApiSaveReq req) {
         McpUpstreamApiEntity entity = new McpUpstreamApiEntity();
+        entity.setProjectKey(req.getProjectKey());
         entity.setProviderKey(req.getProviderKey());
         entity.setName(req.getName());
         entity.setProtocol(req.getProtocol());
@@ -441,6 +449,7 @@ public class AdminUpstreamApiService {
     private AdminUpstreamApiRes toRes(McpUpstreamApiEntity entity) {
         AdminUpstreamApiRes res = new AdminUpstreamApiRes();
         res.setId(entity.getId());
+        res.setProjectKey(entity.getProjectKey());
         res.setProviderKey(entity.getProviderKey());
         res.setName(entity.getName());
         res.setProtocol(entity.getProtocol());
@@ -457,6 +466,14 @@ public class AdminUpstreamApiService {
     }
 
     private void normalize(AdminUpstreamApiSaveReq req) {
+        String projectKey = req.getProjectKey() == null ? "" : req.getProjectKey().trim();
+        if (projectKey.isEmpty()) {
+            projectKey = "default";
+        }
+        if (!projectKey.matches("[A-Za-z0-9_-]{1,64}")) {
+            throw new BusinessException(400, "项目标识只能是字母、数字、下划线或短横线");
+        }
+        req.setProjectKey(projectKey);
         req.setProviderKey(required(req.getProviderKey(), "上游标识不能为空"));
         req.setName(required(req.getName(), "名称不能为空"));
         req.setBaseUrl(req.getBaseUrl() == null ? "" : req.getBaseUrl().trim());

@@ -65,13 +65,14 @@ def _env_model(provider: str) -> str:
     return settings.model_name if provider == "model" else ""
 
 
-def _fetch(provider: str) -> UpstreamConfig:
+def _fetch(provider: str, project: str = "default") -> UpstreamConfig:
     """从 MCP 管理台拉取；Key 为空时继续沿用 .env 的 Key。"""
 
     url = f"{settings.mcp_admin_url.rstrip('/')}/api/internal/upstream/{provider}"
     try:
         response = httpx.get(
             url,
+            params={"project": project or "default"},
             headers={"X-Internal-Token": settings.mcp_admin_internal_token},
             timeout=3.0,
         )
@@ -97,15 +98,17 @@ def _fetch(provider: str) -> UpstreamConfig:
         return _env_config(provider)
 
 
-def current(provider: str = "zhixia", force: bool = False) -> UpstreamConfig:
+def current(provider: str = "zhixia", project: str | None = None, force: bool = False) -> UpstreamConfig:
+    project_key = (project or "default").strip() or "default"
+    cache_key = f"{project_key}:{provider}"
     now = time.time()
     with _lock:
-        cached = _cache.get(provider)
+        cached = _cache.get(cache_key)
         if not force and cached and now - cached[0] < settings.upstream_sync_seconds:
             return cached[1]
-    config = _fetch(provider)
+    config = _fetch(provider, project_key)
     with _lock:
-        _cache[provider] = (config.synced_at, config)
+        _cache[cache_key] = (config.synced_at, config)
     return config
 
 
@@ -114,4 +117,5 @@ def invalidate(provider: str | None = None) -> None:
         if provider is None:
             _cache.clear()
         else:
-            _cache.pop(provider, None)
+            for key in [key for key in _cache if key.endswith(f":{provider}")]:
+                _cache.pop(key, None)

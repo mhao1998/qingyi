@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.bear.mcp.single.core.mapper.McpUpstreamApiMapper">
     <sql id="BaseColumns">
-        id, provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
+        id, project_key, provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
         is_enabled, description, last_operator_id, create_time, update_time
     </sql>
 
@@ -13,27 +13,27 @@
         LIMIT 1
     </select>
 
-    <select id="findByProviderKey" resultType="com.bear.mcp.single.core.entity.McpUpstreamApiEntity">
+    <select id="findByProjectAndProvider" resultType="com.bear.mcp.single.core.entity.McpUpstreamApiEntity">
         SELECT <include refid="BaseColumns" />
         FROM mcp_upstream_api
-        WHERE provider_key = #{providerKey}
+        WHERE project_key = #{projectKey} AND provider_key = #{providerKey}
         LIMIT 1
     </select>
 
     <select id="findAll" resultType="com.bear.mcp.single.core.entity.McpUpstreamApiEntity">
         SELECT <include refid="BaseColumns" />
         FROM mcp_upstream_api
-        ORDER BY id ASC
+        ORDER BY project_key ASC, id ASC
     </select>
 
     <insert id="insert" parameterType="com.bear.mcp.single.core.entity.McpUpstreamApiEntity"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO mcp_upstream_api (
-            provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
+            project_key, provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
             is_enabled, description, last_operator_id
         )
         VALUES (
-            #{providerKey}, #{name}, #{protocol}, #{baseUrl}, #{modelName}, #{apiKeyEncrypted}, #{apiKeyHint},
+            #{projectKey}, #{providerKey}, #{name}, #{protocol}, #{baseUrl}, #{modelName}, #{apiKeyEncrypted}, #{apiKeyHint},
             #{isEnabled}, #{description}, #{lastOperatorId}
         )
     </insert>

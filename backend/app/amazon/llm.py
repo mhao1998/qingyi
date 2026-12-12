@@ -34,10 +34,10 @@ def _config(profile: str = "default") -> dict[str, str]:
     """当前生效的模型配置：专属配置 → 默认 model → .env，逐级回退。"""
 
     key = _provider_key(profile)
-    resolved = upstream.current(key)
+    resolved = upstream.current(key, project=settings.project)
     inherited = False
     if key != "model" and not resolved.base_url:
-        resolved = upstream.current("model")
+        resolved = upstream.current("model", project=settings.project)
         inherited = True
     return {
         "profile": profile or "default",

@@ -539,10 +539,10 @@ const userOptions = computed(() => users.value.map(user => ({
 })))
 const columns = computed(() => ({
  users:[['username','用户名'],['displayName','展示名称'],['roleCodes','角色'],['isEnabled','状态']],
- tokens:[['tokenName','Token 名称'],['userId','所属用户'],['permissions','访问范围'],['tokenPrefix','展示前缀'],['isActive','状态'],['expireTime','过期时间']],
+ tokens:[['tokenName','Token 名称'],['userId','所属用户'],['projectKey','项目'],['permissions','访问范围'],['tokenPrefix','展示前缀'],['isActive','状态'],['expireTime','过期时间']],
  requests:[['requestId','接口 ID'],['configKey','配置 Key'],['name','名称'],['type','协议'],['publishStatus','发布'],['isEnabled','状态']],
  dataSources:[['name','名称'],['datasourceKey','数据源 Key'],['dbType','类型'],['jdbcUrl','JDBC URL'],['username','用户名'],['passwordSet','密码'],['publishStatus','发布']],
- upstreamApis:[['name','名称'],['providerKey','上游标识'],['protocol','协议'],['baseUrl','服务地址'],['modelName','模型'],['apiKeyHint','API Key'],['isEnabled','状态'],['updateTime','更新时间']],
+ upstreamApis:[['name','名称'],['projectKey','项目'],['providerKey','上游标识'],['protocol','协议'],['baseUrl','服务地址'],['modelName','模型'],['apiKeyHint','API Key'],['isEnabled','状态'],['updateTime','更新时间']],
  resources:[['resourceUri','Resource URI'],['name','名称'],['description','描述'],['mimeType','MIME 类型'],['publishStatus','发布'],['enabled','状态']],
  tools:[['toolName','工具名'],['toolDescription','工具描述'],['linkedRequestKeys','API 白名单'],['linkedDataSourceIds','数据源白名单'],['publishStatus','发布'],['inputSchema','入参 Schema'],['groovyScript','脚本摘要'],['enabled','状态']],
  audits:[['createTime','调用时间'],['userName','用户'],['capabilityType','类型'],['capabilityName','名称/标识'],['capabilityAction','动作'],['status','状态'],['durationMs','耗时(ms)']],
@@ -1263,7 +1263,7 @@ function syncPageFromLocation() {
 function emptyModel() {
   if (page.value === 'users') return { username:'', displayName:'', password:'', isEnabled:1 }
   if (page.value === 'roles') return { roleCode:'', roleName:'', description:'', isEnabled:1 }
-  if (page.value === 'tokens') return { userId: users.value[0]?.id, tokenName:'新建 Token', permissions:'["mcp:tools:read","mcp:tools:call"]', isActive:1 }
+  if (page.value === 'tokens') return { userId: users.value[0]?.id, projectKey:'default', tokenName:'新建 Token', permissions:'["mcp:tools:read","mcp:tools:call"]', isActive:1 }
   if (page.value === 'shareTokens') return { tokenName:'新建 Token', permissions:'["mcp:tools:read","mcp:tools:call"]', isActive:1 }
   if (page.value === 'requests' || page.value === 'studioApis' || page.value === 'studioApiEdit') return emptyApiModel()
   if (page.value === 'dataSources') return emptyDataSourceModel()
@@ -1281,7 +1281,7 @@ function emptyDataSourceModel() {
   return { name:'', datasourceKey:'', dbType:'MYSQL', jdbcUrl:'jdbc:mysql://localhost:3306/demo?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai', username:'', password:'', extraJdbcProps:'{}', description:'', publishStatus:0 }
 }
 function emptyUpstreamModel() {
-  return { providerKey:'', name:'', protocol:'MCP_HTTP', baseUrl:'', modelName:'', apiKey:'', isEnabled:1, description:'' }
+  return { projectKey:'default', providerKey:'', name:'', protocol:'MCP_HTTP', baseUrl:'', modelName:'', apiKey:'', isEnabled:1, description:'' }
 }
 function emptySkillModel() {
   return {
@@ -4654,6 +4654,10 @@ function loginSuccess() {
           />
         </a-form-item>
 
+        <a-form-item v-if="page === 'tokens'" label="项目 Key">
+          <a-input v-model:value="model.projectKey" size="large" placeholder="default；不同项目/环境用不同 Key" />
+        </a-form-item>
+
         <a-form-item label="Token 名称">
           <a-input v-model:value="model.tokenName" size="large" placeholder="例如：本地演示 Token" />
         </a-form-item>
@@ -4966,17 +4970,22 @@ function loginSuccess() {
         </div>
 
         <a-row :gutter="12">
-          <a-col :span="10">
+          <a-col :span="8">
             <a-form-item label="展示名称">
               <a-input v-model:value="model.name" size="large" placeholder="例如：知虾 Shopee 数据源" />
             </a-form-item>
           </a-col>
-          <a-col :span="7">
+          <a-col :span="6">
             <a-form-item label="上游标识">
               <a-input v-model:value="model.providerKey" size="large" :disabled="Boolean(model.id)" placeholder="例如：zhixia" />
             </a-form-item>
           </a-col>
-          <a-col :span="7">
+          <a-col :span="5">
+            <a-form-item label="项目 Key">
+              <a-input v-model:value="model.projectKey" size="large" :disabled="Boolean(model.id)" placeholder="default" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="5">
             <a-form-item label="协议">
               <a-select v-model:value="model.protocol" size="large" :options="upstreamProtocolOptions" />
             </a-form-item>

@@ -308,6 +308,8 @@ public class AdminTokenService {
             throw new BusinessException(400, "Token名称不能为空");
         }
         entity.setTokenName(entity.getTokenName().trim());
+        String projectKey = entity.getProjectKey() == null ? "" : entity.getProjectKey().trim();
+        entity.setProjectKey(projectKey.isEmpty() ? "default" : projectKey);
         if (entity.getIsActive() == null) {
             entity.setIsActive(1);
         }
@@ -319,6 +321,7 @@ public class AdminTokenService {
     private McpUserTokenEntity toTokenEntity(AdminTokenSaveReq req) {
         McpUserTokenEntity entity = new McpUserTokenEntity();
         entity.setUserId(req.getUserId());
+        entity.setProjectKey(req.getProjectKey());
         entity.setTokenName(req.getTokenName());
         entity.setPermissions(req.getPermissions());
         entity.setExpireTime(req.getExpireTime());
@@ -330,6 +333,7 @@ public class AdminTokenService {
         AdminTokenRes res = new AdminTokenRes();
         res.setId(entity.getId());
         res.setUserId(entity.getUserId());
+        res.setProjectKey(entity.getProjectKey());
         res.setTokenName(entity.getTokenName());
         res.setTokenPrefix(entity.getTokenPrefix());
         res.setPermissions(entity.getPermissions());

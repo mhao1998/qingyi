@@ -14,6 +14,9 @@ public class AdminTokenRes {
     /** Token 所属用户 ID。 */
     private Long userId;
 
+    /** 绑定的项目/环境标识。 */
+    private String projectKey;
+
     /** Token 名称。 */
     private String tokenName;
 

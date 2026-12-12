@@ -75,6 +75,7 @@ CREATE TABLE mcp_role_resource (
 CREATE TABLE mcp_user_token (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT 'Token 主键',
     user_id BIGINT NOT NULL COMMENT '用户 ID',
+    project_key VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '绑定的项目/环境标识',
     token_name VARCHAR(64) NOT NULL COMMENT 'Token 名称',
     token_hash CHAR(64) NOT NULL COMMENT 'Token 的 SHA-256 哈希值，用于鉴权查询',
     token_encrypted TEXT NULL COMMENT 'AES 加密后的 Token，仅管理后台需要时使用',
@@ -244,6 +245,7 @@ CREATE TABLE mcp_data_source (
 
 CREATE TABLE mcp_upstream_api (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+    project_key VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '项目/环境标识',
     provider_key VARCHAR(64) NOT NULL COMMENT '上游唯一标识，例如 zhixia',
     name VARCHAR(128) NOT NULL COMMENT '展示名称',
     protocol VARCHAR(32) NOT NULL DEFAULT 'MCP_HTTP' COMMENT '协议类型',
@@ -256,25 +258,25 @@ CREATE TABLE mcp_upstream_api (
     last_operator_id BIGINT NULL COMMENT '最近操作人用户 ID',
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    UNIQUE KEY uk_mcp_upstream_provider (provider_key)
+    UNIQUE KEY uk_upstream_project_provider (project_key, provider_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='上游 MCP 数据源配置表';
 
 INSERT INTO mcp_upstream_api
-    (provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint, is_enabled, description)
+    (project_key, provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint, is_enabled, description)
 VALUES
-    ('zhixia', '知虾 Shopee 数据源', 'MCP_HTTP',
+    ('default', 'zhixia', '知虾 Shopee 数据源', 'MCP_HTTP',
      'https://api.menglar.com/gateway/ai/mcp/shopee-service/mcp', '', '', '', 1,
      'Shopee 市场数据上游；Key 留空时回退到后端 .env'),
-    ('model', 'Agent 模型（OpenAI 兼容）', 'OPENAI',
+    ('default', 'model', 'Agent 模型（OpenAI 兼容）', 'OPENAI',
      'https://api.deepseek.com/v1', 'deepseek-chat', '', '', 1,
      'Agent 建议与工具决策使用的默认模型；换供应商/Key/模型改这里，30 秒内生效'),
-    ('model_listing', 'Agent 模型 · Listing 创作', 'OPENAI', '', '', '', '', 1,
+    ('default', 'model_listing', 'Agent 模型 · Listing 创作', 'OPENAI', '', '', '', '', 1,
      'Listing 自查工具决策；地址留空表示跟随默认 model'),
-    ('model_material', 'Agent 模型 · 素材匹配', 'OPENAI', '', '', '', '', 1,
+    ('default', 'model_material', 'Agent 模型 · 素材匹配', 'OPENAI', '', '', '', '', 1,
      '检索失败后的查询/占位图决策；地址留空跟随默认 model'),
-    ('model_compliance', 'Agent 模型 · 合规审核', 'OPENAI', '', '', '', '', 1,
+    ('default', 'model_compliance', 'Agent 模型 · 合规审核', 'OPENAI', '', '', '', '', 1,
      '审核收尾的问题排查/升级人工决策；地址留空跟随默认 model'),
-    ('model_advice', 'Agent 模型 · 建议层（G1-G4 / 选片）', 'OPENAI', '', '', '', '', 1,
+    ('default', 'model_advice', 'Agent 模型 · 建议层（G1-G4 / 选片）', 'OPENAI', '', '', '', '', 1,
      'Gate 建议与选片建议；地址留空跟随默认 model');
 
 CREATE TABLE mcp_config_version (
@@ -353,10 +355,11 @@ INSERT INTO mcp_role_tool (role_code, tool_name) VALUES
 
 -- 原始 Token yf_mcp_dev_token 只用于本地 curl/Agent 演示，数据库只保存它的 SHA-256 哈希。
 INSERT INTO mcp_user_token (
-    id, user_id, token_name, token_hash, token_encrypted, token_prefix, permissions, is_active
+    id, user_id, project_key, token_name, token_hash, token_encrypted, token_prefix, permissions, is_active
 ) VALUES (
     1,
     10001,
+    'default',
     'qingyi 本地演示 Token',
     'fcecf3f0cb0c58e014cee5b3343b0cbda69a5c3e8adc28a9814737f80573a3db',
     NULL,

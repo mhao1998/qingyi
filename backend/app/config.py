@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     model_api_key: str = ""
     model_name: str = ""
 
+    # 项目/环境标识：MCP 管理台按 project_key 区分上游与模型配置，环境变量 YF_PROJECT
+    project: str = "default"
+
     # 检索：local 用 SQLite FTS5 + 本地向量；milvus 走 Milvus。
     retrieval_backend: Literal["local", "milvus"] = "local"
     milvus_uri: str = "http://127.0.0.1:19530"
