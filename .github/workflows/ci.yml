@@ -46,3 +46,38 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  platform:
+    name: MCP platform build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      # 只做编译与打包：平台单测依赖本地 MySQL，CI 不跑
+      - name: Package
+        run: mvn -B -q -DskipTests package
+
+  mcp-admin-web:
+    name: MCP admin web build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-platform/admin-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: mcp-platform/admin-web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build

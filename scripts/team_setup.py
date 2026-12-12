@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -174,25 +175,46 @@ def ensure_users(admin: Admin) -> dict[str, int]:
     return user_ids
 
 
-def ensure_tokens(admin: Admin, user_ids: dict[str, int]) -> dict[str, int]:
+def _deactivate(admin: Admin, row: dict[str, Any]) -> None:
+    body = {
+        "userId": row["userId"],
+        "tokenName": row["tokenName"],
+        "permissions": row.get("permissions") or TOKEN_PERMISSIONS,
+        "isActive": 0,
+    }
+    if row.get("expireTime"):
+        body["expireTime"] = row["expireTime"]
+    admin.put(f"/api/admin/tokens/{row['id']}", body)
+
+
+def ensure_tokens(admin: Admin, user_ids: dict[str, int], rotate: bool = False) -> dict[str, int]:
     tokens = admin.get("/api/admin/tokens") or []
     token_ids: dict[str, int] = {}
     for module, spec in MODULES.items():
         user_id = user_ids[module]
-        existing = next(
-            (row for row in tokens if row.get("userId") == user_id and row.get("tokenName") == spec["token"]),
-            None,
-        )
-        if existing:
-            print(f"  = Token {spec['token']} 已存在（id={existing['id']}，明文不再展示）")
-            token_ids[module] = existing["id"]
+        existing = [
+            row
+            for row in tokens
+            if row.get("userId") == user_id
+            and str(row.get("tokenName") or "").startswith(spec["token"])
+            and int(row.get("isActive") or 0) == 1
+        ]
+        if existing and not rotate:
+            current = existing[-1]
+            print(f"  = Token {current['tokenName']} 已存在（id={current['id']}，明文不再展示）")
+            token_ids[module] = current["id"]
             continue
-        print(f"  + Token {spec['token']}")
+        if existing:
+            for row in existing:
+                _deactivate(admin, row)
+                print(f"  - 停用旧 Token {row['tokenName']}（id={row['id']}）")
+        name = spec["token"] if not rotate else f"{spec['token']}-r{datetime.now():%Y%m%d%H%M}"
+        print(f"  + Token {name}")
         created = admin.post(
             "/api/admin/tokens",
             {
                 "userId": user_id,
-                "tokenName": spec["token"],
+                "tokenName": name,
                 "permissions": TOKEN_PERMISSIONS,
                 "isActive": 1,
             },
@@ -222,6 +244,7 @@ def apply_tool_selections(admin: Admin, token_ids: dict[str, int]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="MCP 团队治理初始化")
     parser.add_argument("--dry-run", action="store_true", help="只打印计划，不写入")
+    parser.add_argument("--rotate", action="store_true", help="停用旧 Token 并重新签发（明文只打印一次）")
     args = parser.parse_args()
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -238,7 +261,7 @@ def main() -> int:
     user_ids = ensure_users(admin)
 
     print("\n3) 模块 Token")
-    token_ids = ensure_tokens(admin, user_ids)
+    token_ids = ensure_tokens(admin, user_ids, rotate=args.rotate)
 
     print("\n4) Token 工具选择")
     apply_tool_selections(admin, token_ids)
