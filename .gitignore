@@ -11,6 +11,7 @@ data/*.db-*
 # 测试/临时任务生成物不入库；已提交的 demo 素材不受影响
 data/objects/generated/task_*/
 data/logs/
+data/nginx/
 data/reports/
 data/exports/
 data/backend.pid
