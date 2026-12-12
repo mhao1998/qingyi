@@ -39,11 +39,19 @@ $Services = @(
     Health  = 'http://127.0.0.1:5173/'
   },
   @{
-    Name    = 'mcp-platform'
-    Port    = 8190
-    WorkDir = Join-Path $Root 'mcp-platform'
-    Command = 'mvn -q spring-boot:run'
-    Health  = 'http://127.0.0.1:8190/'
+    Name        = 'mcp-platform'
+    Port        = 8190
+    WorkDir     = Join-Path $Root 'mcp-platform'
+    Command     = 'mvn -q spring-boot:run'
+    Health      = 'http://127.0.0.1:8190/'
+    WaitSeconds = 150
+    # Maven / JDK 不依赖系统 PATH，直接用 D:\develop 下的本机安装；
+    # MySQL 口令默认取本机演示值 root，可用环境变量 BEAR_MYSQL_PASSWORD 覆盖
+    Env         = @{
+      JAVA_HOME           = 'D:\develop\Java\jdk-17'
+      PATH_PREPEND        = 'D:\develop\apache-maven-3.8.8\bin;D:\develop\Java\jdk-17\bin'
+      BEAR_MYSQL_PASSWORD = $(if ($env:BEAR_MYSQL_PASSWORD) { $env:BEAR_MYSQL_PASSWORD } else { 'root' })
+    }
   },
   @{
     Name    = 'mcp-admin'
@@ -91,7 +99,17 @@ function Start-Service2($svc) {
     return
   }
   $logFile = Join-Path $LogDir ("{0}.out.log" -f $svc.Name)
-  $inner = "Set-Location '$($svc.WorkDir)'; $($svc.Command) *>&1 | Out-File -FilePath '$logFile' -Append"
+  $envPrefix = ''
+  if ($svc.Env) {
+    foreach ($key in $svc.Env.Keys) {
+      if ($key -eq 'PATH_PREPEND') { continue }
+      $envPrefix += "`$env:$key='$($svc.Env[$key])'; "
+    }
+    if ($svc.Env['PATH_PREPEND']) {
+      $envPrefix += "`$env:PATH='$($svc.Env['PATH_PREPEND']);'+`$env:PATH; "
+    }
+  }
+  $inner = "Set-Location '$($svc.WorkDir)'; $envPrefix$($svc.Command) *>&1 | Out-File -FilePath '$logFile' -Append"
   $commandLine = "powershell -NoProfile -Command `"$inner`""
   $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
     CommandLine      = $commandLine
@@ -101,7 +119,8 @@ function Start-Service2($svc) {
     Write-Output ("{0,-13} 启动失败，WMI 返回 {1}" -f $svc.Name, $created.ReturnValue)
     return
   }
-  for ($i = 0; $i -lt 40; $i++) {
+  $waitSeconds = if ($svc.WaitSeconds) { $svc.WaitSeconds } else { 20 }
+  for ($i = 0; $i -lt ($waitSeconds * 2); $i++) {
     Start-Sleep -Milliseconds 500
     if (Get-PortOwner $svc.Port) { break }
   }
@@ -109,7 +128,7 @@ function Start-Service2($svc) {
   if ($owner) {
     Write-Output ("{0,-13} 已启动 pid {1}，日志 {2}" -f $svc.Name, $owner, $logFile)
   } else {
-    Write-Output ("{0,-13} 20 秒内未监听 {1}，请看日志 {2}" -f $svc.Name, $svc.Port, $logFile)
+    Write-Output ("{0,-13} {1} 秒内未监听 {2}，请看日志 {3}" -f $svc.Name, $waitSeconds, $svc.Port, $logFile)
   }
 }
 
