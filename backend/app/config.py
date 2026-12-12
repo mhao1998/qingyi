@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     mcp_admin_url: str = "http://127.0.0.1:8190"
     # MCP 管理台前端页面：打开前先探活，避免点出空白标签页
     mcp_console_url: str = "http://127.0.0.1:5174"
+    # 探活地址：本地与浏览器地址一致时留空；容器内需要用服务名探测，浏览器仍打开上面的地址
+    mcp_console_probe_url: str = ""
     mcp_admin_internal_token: str = "yf_internal_dev"
     upstream_sync_seconds: float = 30.0
 

@@ -101,6 +101,10 @@ services:
       # 容器内走服务名，不经过宿主机 127.0.0.1
       YF_MCP_PLATFORM_URL: http://mcp-platform:8190/mcp
       YF_MCP_PLATFORM_TOKEN: ${BEAR_MCP_DEMO_TOKEN:-yf_mcp_dev_token}
+      YF_MCP_ADMIN_URL: http://mcp-platform:8190
+      # 浏览器打开 127.0.0.1:8190；服务端探活走容器网络
+      YF_MCP_CONSOLE_URL: http://127.0.0.1:8190
+      YF_MCP_CONSOLE_PROBE_URL: http://mcp-platform:8190
       YF_INTERNAL_TOKEN: ${YF_INTERNAL_TOKEN:-yf_internal_dev}
       YF_LOCK_BACKEND: ${YF_LOCK_BACKEND:-redis}
       YF_REDIS_URL: redis://redis:6379/0

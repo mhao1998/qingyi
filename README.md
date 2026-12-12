@@ -379,6 +379,7 @@ docker compose up --build
 - MySQL 容器首次启动自动建库并导入 `mysql-init.sql` + `mysql-demo-records.sql`，不再手工执行 SQL；
 - MySQL / Redis 端口错开到 3307 / 6380，避免和本机已有实例冲突（容器内仍走服务名 3306 / 6379）；
 - MCP 平台内置 Vue 管理台，直接开 http://127.0.0.1:8190/ ；
+- 后端探活管理台走容器网络（`YF_MCP_CONSOLE_PROBE_URL=http://mcp-platform:8190`），浏览器仍打开 `127.0.0.1:8190`；
 - 业务数据落在宿主机 `./data`，MySQL / Redis / MCP 本地对象存储走命名卷，容器重建不丢；
 - 重置数据库：`docker compose down -v` 后再 `up`；
 - 国内网络下官方 PyPI 偶发返回空索引，可覆盖后端 pip 源：`$env:PIP_INDEX_URL='https://mirrors.aliyun.com/pypi/simple/'; docker compose build backend`；

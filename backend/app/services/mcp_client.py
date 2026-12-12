@@ -106,6 +106,10 @@ class McpClientError(RuntimeError):
     """MCP 调用失败，向上层暴露可读原因。"""
 
 
+class McpSessionExpired(McpClientError):
+    """MCP 实例重启后旧 session 失效，需要重新 initialize 再重试。"""
+
+
 class McpHttpClient:
     """最小可用的 MCP Streamable HTTP 客户端。"""
 
@@ -149,6 +153,11 @@ class McpHttpClient:
 
         if response.status_code == 202 or not response.text.strip():
             return None
+        if response.status_code == 404 and "session not found" in response.text.lower():
+            # 平台重启/扩缩容后旧会话失效：清掉本地缓存，由 _run 重建一次
+            self._session_id = None
+            self._initialized = False
+            raise McpSessionExpired("MCP 会话已失效，正在重建会话")
         if response.status_code in (401, 403):
             raise McpClientError(
                 f"MCP 鉴权失败（HTTP {response.status_code}），请检查 Token 是否已授权该工具"
@@ -218,30 +227,48 @@ class McpHttpClient:
             return result
 
     def list_tools(self) -> list[dict[str, Any]]:
-        self.initialize()
-        result = self._rpc("tools/list", {})
-        return list(result.get("tools") or [])
+        def operation() -> list[dict[str, Any]]:
+            self.initialize()
+            result = self._rpc("tools/list", {})
+            return list(result.get("tools") or [])
+
+        return self._run_with_session_retry(operation)
 
     def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-        self.initialize()
-        result = self._rpc("tools/call", {"name": name, "arguments": arguments or {}})
+        def operation() -> dict[str, Any]:
+            self.initialize()
+            result = self._rpc("tools/call", {"name": name, "arguments": arguments or {}})
 
-        text_parts = [
-            item.get("text") or ""
-            for item in result.get("content") or []
-            if item.get("type") == "text"
-        ]
-        text = "\n".join(part for part in text_parts if part)
-        if result.get("isError"):
-            raise McpClientError(text or f"工具 {name} 调用失败")
+            text_parts = [
+                item.get("text") or ""
+                for item in result.get("content") or []
+                if item.get("type") == "text"
+            ]
+            text = "\n".join(part for part in text_parts if part)
+            if result.get("isError"):
+                raise McpClientError(text or f"工具 {name} 调用失败")
 
-        data: Any = text
-        if text:
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError:
-                data = text
-        return {"tool": name, "is_error": False, "data": data}
+            data: Any = text
+            if text:
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError:
+                    data = text
+            return {"tool": name, "is_error": False, "data": data}
+
+        return self._run_with_session_retry(operation)
+
+    def _run_with_session_retry(self, operation):
+        """会话失效时重建一次；其他错误原样抛出，避免掩盖真实故障。"""
+
+        try:
+            return operation()
+        except McpSessionExpired:
+            with self._lock:
+                self._session_id = None
+                self._initialized = False
+            self.initialize()
+            return operation()
 
 
 class McpToolProvider:

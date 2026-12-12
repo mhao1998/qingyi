@@ -44,8 +44,9 @@ public class CrossBorderTools {
     @Tool(name = "product_search", description = "按关键词搜索跨境商品，返回商品 ID、名称、类目、品牌和属性。")
     public Map<String, Object> productSearch(
             @ToolParam(description = "商品关键词，例如 storage box") String query,
-            @ToolParam(description = "返回条数，默认 5") int limit) {
-        return get("/api/mcp/products?query={query}&limit={limit}", query, limit);
+            @ToolParam(required = false, description = "返回条数，默认 5，最大 20") Integer limit) {
+        int size = limit == null || limit <= 0 ? 5 : Math.min(limit, 20);
+        return get("/api/mcp/products?query={query}&limit={limit}", query, size);
     }
 
     @Tool(name = "competitor_snapshot", description = "查询指定商品的竞品快照：价格、评分、评论数、BSR 和卖点。")
@@ -57,8 +58,9 @@ public class CrossBorderTools {
     @Tool(name = "review_sample", description = "查询指定商品的评论样本，用于差评归因和卖点提炼。")
     public Map<String, Object> reviewSample(
             @ToolParam(description = "商品 ID，例如 prod_box_001") String productId,
-            @ToolParam(description = "返回条数，默认 20") int limit) {
-        return get("/api/mcp/reviews?product_id={productId}&limit={limit}", productId, limit);
+            @ToolParam(required = false, description = "返回条数，默认 20，最大 50") Integer limit) {
+        int size = limit == null || limit <= 0 ? 20 : Math.min(limit, 50);
+        return get("/api/mcp/reviews?product_id={productId}&limit={limit}", productId, size);
     }
 
     @Tool(name = "supplier_quote", description = "查询供应商报价：价格、MOQ、交期、运费和信任分。")
@@ -70,8 +72,10 @@ public class CrossBorderTools {
     @Tool(name = "platform_rule_search", description = "查询平台规则：字符限制、禁词、认证、类目门槛等。")
     public Map<String, Object> platformRuleSearch(
             @ToolParam(description = "平台，例如 amazon、tiktok_shop") String platform,
-            @ToolParam(description = "规则类型，例如 max_length、forbidden、gating；空字符串表示全部") String ruleType) {
-        return get("/api/mcp/platform-rules?platform={platform}&rule_type={ruleType}", platform, ruleType);
+            @ToolParam(required = false, description = "规则类型，例如 max_length、forbidden、gating；不填表示全部")
+            String ruleType) {
+        String type = ruleType == null ? "" : ruleType;
+        return get("/api/mcp/platform-rules?platform={platform}&rule_type={ruleType}", platform, type);
     }
 
     @Tool(name = "listing_validate", description = "校验 Listing 标题、五点和 Search Terms 是否符合平台硬规则。")
@@ -108,8 +112,8 @@ public class CrossBorderTools {
             description = "按关键词搜索 Amazon 在售商品，返回 ASIN、标题、价格、评分、评论数、图片和链接。数据来自 Canopy 数据源。")
     public Map<String, Object> amazonProductSearch(
             @ToolParam(description = "搜索关键词，例如 wireless earbuds") String keyword,
-            @ToolParam(description = "返回条数，默认 5，最大 10") int limit) {
-        int size = limit <= 0 ? 5 : Math.min(limit, 10);
+            @ToolParam(required = false, description = "返回条数，默认 5，最大 10") Integer limit) {
+        int size = limit == null || limit <= 0 ? 5 : Math.min(limit, 10);
         return get("/api/amazon/market/search?keyword={keyword}&limit={limit}", keyword, size);
     }
 

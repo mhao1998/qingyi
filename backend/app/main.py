@@ -2479,7 +2479,8 @@ def mcp_platform_status() -> dict:
     """MCP 平台 / 管理台可用性：前端打开管理台前先探一次，避免点出空白标签页。"""
 
     api_ready, api_detail = _probe(settings.mcp_admin_url, require_ok=False)
-    console_ready, console_detail = _probe(settings.mcp_console_url, require_ok=True)
+    console_probe_url = settings.mcp_console_probe_url or settings.mcp_console_url
+    console_ready, console_detail = _probe(console_probe_url, require_ok=True)
     checks = [
         {
             "name": "api",
