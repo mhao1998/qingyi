@@ -7,7 +7,7 @@ import {
   ScanOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
-import { Button, Input, Modal, Segmented, Select, message } from 'antd';
+import { App, Button, Input, Modal, Segmented, Select } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHead } from '../ui';
@@ -32,6 +32,7 @@ const STORE = window.YF_STORE;
 const API = window.YF_API;
 
 export default function MockMaterialsPage() {
+  const { message } = App.useApp();
   const [extra, setExtra] = useState<any[]>([]);
   const [tick, setTick] = useState(0);
   const [productId, setProductId] = useState<string>(() => {

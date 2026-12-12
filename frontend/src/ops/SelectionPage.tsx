@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Descriptions,
@@ -19,7 +20,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +33,7 @@ const DATA = window.YF_DATA;
 const STORE = window.YF_STORE;
 
 export default function SelectionPage() {
+  const { message } = App.useApp();
   const { setProduct } = useProduct();
   const navigate = useNavigate();
   const [creatingId, setCreatingId] = useState<string>();

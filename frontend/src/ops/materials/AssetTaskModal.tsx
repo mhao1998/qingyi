@@ -1,4 +1,4 @@
-import { Input, Modal, Select, message } from 'antd';
+import { App, Input, Modal, Select } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -13,6 +13,7 @@ export default function AssetTaskModal({
   defaults: { name?: string; site?: string; category?: string };
   onClose: () => void;
 }) {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', site: 'US', category: 'home' });
   const [creating, setCreating] = useState(false);

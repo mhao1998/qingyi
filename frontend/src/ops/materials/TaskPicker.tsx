@@ -1,10 +1,11 @@
-import { Table, Tag, message } from 'antd';
+import { App, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { PageHead } from '../ui';
 
 export default function TaskPicker() {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

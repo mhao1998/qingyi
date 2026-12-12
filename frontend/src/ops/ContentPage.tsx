@@ -5,6 +5,7 @@ import {
 } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Col,
@@ -18,7 +19,6 @@ import {
   Tabs,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -53,6 +53,7 @@ function stripForbidden(text: string) {
 }
 
 function MockContentPage() {
+  const { message } = App.useApp();
   const [params] = useSearchParams();
   const [productId, setProductId] = useState(params.get('product') || 'p1');
   const [tab, setTab] = useState('keywords');
@@ -362,6 +363,7 @@ export default function ContentPage() {
 }
 
 function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -454,6 +456,7 @@ function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
 }
 
 function TaskContentPage({ taskId }: { taskId: string }) {
+  const { message } = App.useApp();
   const [task, setTask] = useState<any>(null);
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(true);

@@ -1,5 +1,5 @@
 import { AppstoreOutlined, CloseOutlined, SwapOutlined } from '@ant-design/icons';
-import { Dropdown, message } from 'antd';
+import { App, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -46,6 +46,7 @@ function taskName(task: Task) {
 }
 
 export default function ProductBar() {
+  const { message } = App.useApp();
   const { product, setProduct } = useProduct();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tasksLoaded, setTasksLoaded] = useState(false);

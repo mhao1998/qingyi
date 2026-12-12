@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Checkbox,
@@ -16,7 +17,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -93,6 +93,7 @@ const CHAIN: Array<[string, string, string]> = [
 ];
 
 export default function AgentsPage() {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [agentFilter, setAgentFilter] = useState('ALL');
   const [intent, setIntent] = useState('content');

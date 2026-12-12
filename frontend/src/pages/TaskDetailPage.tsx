@@ -1,6 +1,7 @@
 import { DownloadOutlined, PlayCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Form,
@@ -11,7 +12,6 @@ import {
   Tabs,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -52,6 +52,7 @@ import { errorText } from '../error-text';
 const { Text, Title } = Typography;
 
 export default function TaskDetailPage() {
+  const { message } = App.useApp();
   const { taskId = '' } = useParams();
   const navigate = useNavigate();
   const [task, setTask] = useState<Task>();

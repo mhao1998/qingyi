@@ -1,5 +1,5 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Form, Input, Typography, message } from 'antd';
+import { App, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import { errorText } from '../error-text';
@@ -7,6 +7,7 @@ import { errorText } from '../error-text';
 const { Text, Title } = Typography;
 
 export default function LoginPage() {
+  const { message } = App.useApp();
   const { login } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 

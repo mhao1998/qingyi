@@ -6,6 +6,7 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 import {
+  App,
   Button,
   Card,
   Col,
@@ -20,7 +21,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
@@ -32,6 +32,7 @@ import { errorText } from '../error-text';
 const { Text, Title } = Typography;
 
 export default function EvalPage() {
+  const { message } = App.useApp();
   const [params] = useSearchParams();
   const [summary, setSummary] = useState<Record<string, any>>();
   const [review, setReview] = useState<Record<string, any>>();

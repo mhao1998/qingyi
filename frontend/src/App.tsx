@@ -13,7 +13,7 @@ import {
   ShopOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
-import { message, Spin, Dropdown } from 'antd';
+import { App as AntdApp, Spin, Dropdown } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProductBar from './ProductBar';
@@ -128,6 +128,7 @@ function NavList({ items, activeKey }: { items: NavItem[]; activeKey: string }) 
 }
 
 function Shell() {
+  const { message } = AntdApp.useApp();
   const location = useLocation();
   const { user, checking, logout } = useAuth();
   const activeKey = ['/tasks', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/rules', '/agents', '/content']

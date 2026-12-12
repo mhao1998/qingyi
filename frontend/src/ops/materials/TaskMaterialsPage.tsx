@@ -1,5 +1,5 @@
 import { InboxOutlined, PictureOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Button, Input, Modal, Segmented, Spin, message } from 'antd';
+import { App, Button, Input, Modal, Segmented, Spin } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -12,6 +12,7 @@ import { errorText } from '../../error-text';
 /* ---------- 任务模式：真实 need + 匹配结果 ---------- */
 
 export default function TaskMaterialsPage({ taskId }: { taskId: string }) {
+  const { message } = App.useApp();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'match' | 'assets'>('match');

@@ -1,5 +1,5 @@
 import { ApiOutlined, SafetyCertificateOutlined, ToolOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Alert, App, Button, Card, Input, Space, Switch, Table, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { errorText } from '../error-text';
@@ -13,6 +13,7 @@ const RISK_COLOR: Record<string, string> = {
 };
 
 export default function McpPage() {
+  const { message } = App.useApp();
   const [data, setData] = useState<any>({ tools: [] });
   const [keyword, setKeyword] = useState('');
   const [businessOnly, setBusinessOnly] = useState(false);

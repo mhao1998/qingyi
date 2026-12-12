@@ -397,12 +397,13 @@ export function SupplierComparisonCard({
 }) {
   const quotes = comparison?.quotes || [];
   const recommended = comparison?.recommended_supplier_id;
+  const recommendedName = quotes.find((quote) => quote.supplier_id === recommended)?.name;
   if (!quotes.length) return null;
   return (
     <Card
       size="small"
       title="供应商比价"
-      extra={<Tag color="green">推荐 {recommended || '—'}</Tag>}
+      extra={<Tag color="green">推荐 {recommendedName || recommended || '—'}</Tag>}
     >
       <Table
         size="small"

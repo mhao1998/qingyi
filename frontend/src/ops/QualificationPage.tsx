@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Descriptions,
@@ -17,7 +18,6 @@ import {
   Space,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -58,6 +58,7 @@ function queueLabel(row: any) {
 }
 
 export default function QualificationPage() {
+  const { message } = App.useApp();
   const { product, setProduct } = useProduct();
   const navigate = useNavigate();
   const [params] = useSearchParams();

@@ -1,6 +1,7 @@
 import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   Input,
@@ -9,7 +10,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -47,6 +47,7 @@ const MAPPING = [
 ];
 
 export default function RulesPage() {
+  const { message } = App.useApp();
   const [params] = useSearchParams();
   const taskId = params.get('task') || '';
   const [activeKey, setActiveKey] = useState('amazon');

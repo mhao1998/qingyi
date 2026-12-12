@@ -1,6 +1,7 @@
 import { ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Card,
   DatePicker,
@@ -11,7 +12,6 @@ import {
   Tabs,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
@@ -53,6 +53,7 @@ const compact = (value: number) => {
 const thb = (value: number) => `฿${Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 export default function MarketPage() {
+  const { message } = App.useApp();
   const [site, setSite] = useState('th');
   const [date, setDate] = useState<Dayjs>(dayjs().subtract(1, 'day'));
   const [categories, setCategories] = useState<any[]>([]);

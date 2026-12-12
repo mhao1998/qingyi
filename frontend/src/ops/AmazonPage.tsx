@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import {
   Alert,
+  App,
   AutoComplete,
   Button,
   Card,
@@ -24,7 +25,6 @@ import {
   Tabs,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -69,6 +69,7 @@ const STORE = window.YF_STORE;
 /* 常量与纯函数已抽到 ./amazon/constants.ts 与 ./amazon/helpers.ts */
 
 export default function AmazonPage() {
+  const { message } = App.useApp();
   const [params] = useSearchParams();
   const taskId = params.get('task') || '';
   const [form, setForm] = useState<FormState>(FALLBACK);

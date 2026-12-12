@@ -319,10 +319,17 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/app/data" qingyi-backend
 ## 测试
 
 ```powershell
+scripts\test.ps1                 # 后端单测 + 前端 typecheck/test/build
+scripts\test.ps1 -Only backend   # 只跑后端
+```
+
+等价的手动命令：
+
+```powershell
 cd backend
 python -m unittest discover -s tests -t .     # 111 条，约 6 秒；-t . 让测试库走临时目录
 cd ..\frontend
-npm run typecheck; npm run build
+npm run typecheck; npm test; npm run build
 ```
 
 测试覆盖：口令哈希与 JWT 校验、鉴权中间件与角色越权、任务主链路（建任务 → G1 → G2 → 内容编辑 → 审核过期 → 重新审核）、重复 Gate 提交冲突、任务级并发锁、列表分页。CI 见 `.github/workflows/ci.yml`，依赖用 `backend/requirements.lock.txt` 锁定。
