@@ -1755,6 +1755,15 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
     """人工修改产品方案：校验后写回图状态，版本 +1，仍由 G2 确认放行。"""
 
     user = getattr(request.state, "user", None)
+    if settings.auth_enabled:
+        if user is None:
+            raise HTTPException(status_code=401, detail="未登录或登录已过期")
+        allowed = GATE_ROLES["G2"]
+        if user["role"] not in allowed:
+            raise HTTPException(
+                status_code=403,
+                detail=f"修改产品方案需要 {'/'.join(allowed)} 角色，当前角色 {user['role']}",
+            )
     operator = (user or {}).get("display_name") or (user or {}).get("username") or "workbench"
 
     with task_lock(task_id, "方案编辑"):

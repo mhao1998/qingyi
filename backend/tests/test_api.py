@@ -183,6 +183,16 @@ class GateRoleTest(unittest.TestCase):
         response = self.reviewer.post(f"/api/tasks/{self.task_id}/gates/G1/resume", json=self._g1_body("冒充"))
         self.assertEqual(response.status_code, 403)
 
+    def test_reviewer_cannot_edit_brief(self) -> None:
+        approved = self.admin.post(
+            f"/api/tasks/{self.task_id}/gates/G1/resume", json=self._g1_body("admin")
+        )
+        self.assertEqual(approved.status_code, 200)
+        denied = self.reviewer.put(f"/api/tasks/{self.task_id}/brief", json={"target_price": 30.0})
+        self.assertEqual(denied.status_code, 403)
+        allowed = self.admin.put(f"/api/tasks/{self.task_id}/brief", json={"target_price": 30.0})
+        self.assertEqual(allowed.status_code, 200)
+
     def test_operator_identity_is_not_spoofable(self) -> None:
         # 请求体里写别人的名字也没用，落库的是登录账号
         response = self.admin.post(
