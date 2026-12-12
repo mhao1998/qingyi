@@ -78,7 +78,8 @@ class Settings(BaseSettings):
     amazon_enabled: bool = True
 
     model_config = SettingsConfigDict(
-        env_file=ROOT_DIR / "backend" / ".env",
+        # 后加载的文件覆盖前面的：.env 由管理员维护，.env.local 给个人本地调试用
+        env_file=(ROOT_DIR / "backend" / ".env", ROOT_DIR / "backend" / ".env.local"),
         env_prefix="YF_",
         extra="ignore",
     )
