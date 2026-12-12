@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>合格判定中心 · YF-LISTING</title>
+  <link rel="stylesheet" href="styles.css?v=20261208" />
+</head>
+<body data-page="qualification">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>QUALIFICATION GATE</p>
+          <h1>合格判定中心</h1>
+          <p class="page-sub">选品准入 → 素材合格 → 上架合规，三关全部通过才允许上架。任何一关阻断都会退回对应环节。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" type="button" id="export-btn"><span id="export-icon"></span>导出报告（MD）</button>
+          <button class="btn btn-primary" type="button" id="refresh-btn"><span id="refresh-icon"></span>刷新队列</button>
+        </div>
+      </header>
+
+      <section class="stat-grid">
+        <article class="stat-card">
+          <div class="stat-label">队列商品</div>
+          <div class="stat-value" id="stat-total">—<small>个</small></div>
+          <div class="stat-meta">来自选品池与素材匹配</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">待判定</div>
+          <div class="stat-value" id="stat-pending">—<small>个</small></div>
+          <div class="stat-meta">尚未人工确认或仍需补项</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">不合格</div>
+          <div class="stat-value" id="stat-fail">—<small>个</small></div>
+          <div class="stat-meta">被准入或合规硬规则拦截</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">已通过</div>
+          <div class="stat-value" id="stat-pass">—<small>个</small></div>
+          <div class="stat-meta">三关通过并完成人工确认</div>
+        </article>
+      </section>
+
+      <div class="qual-layout">
+        <aside class="panel queue-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title"><span id="queue-icon"></span>准入队列</div>
+              <div class="panel-sub">点击切换商品查看三关</div>
+            </div>
+            <span class="tag" id="queue-count">0</span>
+          </div>
+          <div class="queue-list" id="queue-list"></div>
+        </aside>
+
+        <section class="panel qual-detail" id="qual-detail"></section>
+      </div>
+
+      <footer class="page-foot">
+        <span>判定规则为演示 Mock，正式版由规则库 + 图像审核 + IP 初筛共同驱动</span>
+        <span class="links">
+          <a href="index.html">← 选品采集池</a>
+          <a href="materials.html">素材库与匹配 →</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modal"></div>
+  <div class="toast-root" id="toast-root"></div>
+
+  <script src="shell.js?v=20261208"></script>
+  <script src="mock.js?v=20261208"></script>
+  <script src="api.js?v=20261208"></script>
+  <script src="qualification.js?v=20261208"></script>
+</body>
+</html>

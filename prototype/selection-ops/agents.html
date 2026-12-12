@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent 编排与 Skill 路由 · YF-LISTING</title>
+  <link rel="stylesheet" href="styles.css?v=20261208" />
+</head>
+<body data-page="agents">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>AGENT ORCHESTRATION</p>
+          <h1>Agent 编排与 Skill 路由</h1>
+          <p class="page-sub">这是系统的调度与调试视图，不是日常运营页。日常主线只需选品、内容、素材、合格四页；这里解释 Agent 为什么这样执行、为什么被拦、失败重试哪里。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="/admin/" target="_blank" rel="noreferrer">打开 MCP 管理台</a>
+          <a class="btn btn-primary" href="#route-demo">运行路由演示</a>
+        </div>
+      </header>
+
+      <section class="stat-grid">
+        <article class="stat-card">
+          <div class="stat-label">业务 Agent</div>
+          <div class="stat-value">4<small>个</small></div>
+          <div class="stat-meta">选品 / 内容 / 素材 / 合规</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">注册 Skill</div>
+          <div class="stat-value">28<small>个</small></div>
+          <div class="stat-meta">ready 与 planned 分状态管理</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">人工 Gate</div>
+          <div class="stat-value">4<small>个</small></div>
+          <div class="stat-meta">G1 立项 / G2 成本 / G3 素材 / G4 上架</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">MCP 业务工具</div>
+          <div class="stat-value">6<small>个</small></div>
+          <div class="stat-meta">独立 Spring Boot 平台，端口 8190</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">为什么需要 Agent 编排</div>
+            <div class="panel-sub">不是多几个聊天机器人，而是把分工、门禁、回退和审计固定下来</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="agent-grid">
+            <div class="agent-card is-static">
+              <span class="agent-icon" id="why-1"></span>
+              <strong>角色分工</strong>
+              <small>选品、内容、素材、合规各自负责，输出契约明确，避免一个 Prompt 全包导致不可控。</small>
+            </div>
+            <div class="agent-card is-static">
+              <span class="agent-icon" id="why-2"></span>
+              <strong>人工门禁</strong>
+              <small>G1-G4 在关键节点停下来让人确认，自动流程不会一路跑到上架。</small>
+            </div>
+            <div class="agent-card is-static">
+              <span class="agent-icon" id="why-3"></span>
+              <strong>失败可定位</strong>
+              <small>只重试当前 Skill 或单个 need，不重跑整条链路，成本和排错范围都可控。</small>
+            </div>
+            <div class="agent-card is-static">
+              <span class="agent-icon" id="why-4"></span>
+              <strong>决策可解释</strong>
+              <small>为什么调这个 Skill、缺什么输入、为什么阻断，都有 route_id 与审计记录。</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">主链路</div>
+            <div class="panel-sub">只有素材匹配是独立 RAG 子图，其余 3 个 Agent 是父图节点</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="flow-map" id="flow-map"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Agent 与 Skill 注册表</div>
+            <div class="panel-sub">点击 Agent 过滤其 Skill；planned 表示已注册但未实现</div>
+          </div>
+          <button class="btn btn-sm" type="button" id="agent-reset">查看全部</button>
+        </div>
+        <div class="panel-body">
+          <div class="agent-grid" id="agent-grid"></div>
+        </div>
+        <div class="table-wrap" style="max-height:380px;overflow-y:auto">
+          <table class="table" style="min-width:820px">
+            <thead>
+              <tr><th>Skill</th><th>所属 Agent</th><th>状态</th><th>输入</th><th>输出</th></tr>
+            </thead>
+            <tbody id="skill-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="route-demo">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Skill 路由判定</div>
+            <div class="panel-sub">演示：意图 + 数据可用性 → 选择 Skill 链、置信度与回退方案</div>
+          </div>
+          <span class="tag blue">规则 + 能力匹配</span>
+        </div>
+        <div class="panel-body">
+          <div class="route-panel">
+            <div class="route-form">
+              <div class="field"><label>任务意图</label>
+                <select class="select" id="route-intent">
+                  <option value="selection">选品分析</option>
+                  <option value="content" selected>Listing 创作</option>
+                  <option value="material">素材匹配</option>
+                  <option value="compliance">合规审核</option>
+                </select>
+              </div>
+              <div class="field"><label>平台 / 站点</label>
+                <select class="select" id="route-platform">
+                  <option value="amazon">Amazon US</option>
+                  <option value="shopee">Shopee SG</option>
+                  <option value="tiktok_shop">TikTok Shop MY</option>
+                </select>
+              </div>
+              <div>
+                <label class="hint" style="display:block;margin-bottom:7px">可用输入</label>
+                <label class="check-line"><input type="checkbox" data-input="product" checked />商品事实 / ProductBrief</label>
+                <label class="check-line" style="margin-top:7px"><input type="checkbox" data-input="keywords" checked />关键词库</label>
+                <label class="check-line" style="margin-top:7px"><input type="checkbox" data-input="materials" checked />素材库</label>
+                <label class="check-line" style="margin-top:7px"><input type="checkbox" data-input="rules" checked />平台规则包</label>
+                <label class="check-line" style="margin-top:7px"><input type="checkbox" data-input="draft" checked />Listing 草稿</label>
+              </div>
+              <button class="btn btn-primary" type="button" id="route-run">运行路由</button>
+            </div>
+            <div class="route-result" id="route-result">
+              <div class="empty">点击「运行路由」查看 Skill 选择过程</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">MCP 工具层</div>
+            <div class="panel-sub">MCP 平台是已完成的独立服务，不是本原型的页面；Agent 通过 ToolProvider 调用</div>
+          </div>
+          <a class="btn btn-sm" href="/admin/" target="_blank" rel="noreferrer">工具授权 →</a>
+        </div>
+        <div class="panel-body">
+          <div class="mcp-tools" id="mcp-tools"></div>
+          <p class="hint" style="margin-top:12px">链路：Agent → ToolProvider → MCP 平台（端口 8190）→ Python <span class="mono">/api/mcp/*</span>。Token 与角色授权在管理台维护。</p>
+        </div>
+      </section>
+
+      <footer class="page-foot">
+        <span>Skill 注册表与门禁口径对齐 docs/00_项目计划书_步骤书.md</span>
+        <span class="links">
+          <a href="index.html">← 选品采集池</a>
+          <a href="qualification.html">合格判定 →</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast-root" id="toast-root"></div>
+
+  <script src="shell.js?v=20261208"></script>
+  <script src="mock.js?v=20261208"></script>
+  <script src="api.js?v=20261208"></script>
+  <script src="agents.js?v=20261208"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "amazon": {
+    "default_title_limit": 200,
+    "title_limits": [
+      { "match": "Pet Supplies", "limit": 200 },
+      { "match": "Home & Kitchen", "limit": 200 },
+      { "match": "Electronics", "limit": 150 },
+      { "match": "Beauty & Personal Care", "limit": 200 },
+      { "match": "Toys & Games", "limit": 200 }
+    ],
+    "bullet_limit": 500,
+    "description_limit": 2000,
+    "search_terms_bytes": 250,
+    "recommended_images": 6,
+    "required_fields": [
+      "SKU",
+      "Item Name",
+      "Brand Name",
+      "Manufacturer",
+      "Product Description",
+      "Standard Price",
+      "Quantity",
+      "Item Weight",
+      "Country of Origin",
+      "External Product ID",
+      "Main Image URL"
+    ]
+  },
+  "shopee": {
+    "title_limit": 120,
+    "description_limit": 3000,
+    "max_images": 9,
+    "min_images": 1,
+    "recommended_images": 6,
+    "default_stock": 100,
+    "default_dts": 2
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "count": 101,
+  "version": 1,
+  "snapshot_id": "snap_20261211T101239Z_44179a",
+  "source": "Priceza + 知虾",
+  "updated_at": "2026-12-11T10:12:39+00:00",
+  "fetched_at": "2026-12-11T10:12:39+00:00",
+  "categories": [
+    "保健",
+    "家居家具",
+    "家居收纳",
+    "居家生活"
+  ],
+  "price_min": 1.0,
+  "price_max": 11900.0,
+  "path": "data\\candidates\\th_home_storage.jsonl",
+  "dedup_key": "itemid",
+  "last_batch": {
+    "snapshot_id": "snap_20261211T101239Z_44179a",
+    "label": "shopee_category:100636",
+    "added": 0,
+    "updated": 10,
+    "deduped": 10,
+    "input": 10,
+    "source_counts": {
+      "priceza_public": 81,
+      "zhixia_shopee": 20
+    },
+    "confidence_counts": {
+      "B": 20,
+      "C": 81
+    },
+    "created_at": "2026-12-11T10:12:39+00:00"
+  }
+}

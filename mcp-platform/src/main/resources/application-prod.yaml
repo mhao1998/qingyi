@@ -1,0 +1,67 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${BEAR_MYSQL_URL}
+    username: ${BEAR_MYSQL_USERNAME}
+    password: ${BEAR_MYSQL_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: bear-mcp-single-prod
+      minimum-idle: ${BEAR_DB_MIN_IDLE:5}
+      maximum-pool-size: ${BEAR_DB_MAX_POOL_SIZE:20}
+      connection-timeout: ${BEAR_DB_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${BEAR_DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${BEAR_DB_MAX_LIFETIME:1800000}
+  sql:
+    init:
+      mode: never
+
+bear:
+  admin:
+    jwt-secret: ${BEAR_ADMIN_JWT_SECRET}
+    jwt-expire-seconds: ${BEAR_ADMIN_JWT_EXPIRE_SECONDS:7200}
+  mcp:
+    demo-token: ${BEAR_MCP_DEMO_TOKEN}
+  storage:
+    tos:
+      endpoint: ${BEAR_TOS_ENDPOINT}
+      public-endpoint: ${BEAR_TOS_PUBLIC_ENDPOINT:}
+      region: ${BEAR_TOS_REGION}
+      bucket: ${BEAR_TOS_BUCKET}
+      access-key: ${BEAR_TOS_ACCESS_KEY}
+      secret-key: ${BEAR_TOS_SECRET_KEY}
+      upload-expire-seconds: ${BEAR_TOS_UPLOAD_EXPIRE_SECONDS:600}
+  repository-command:
+    root: ${BEAR_REPOSITORY_ROOT:/data/repositories}
+    repositories:
+      qingyi-admin: ${BEAR_QINGYI_ADMIN_REPOSITORY_DIRECTORY:qingyi-admin}
+    timeout-seconds: ${BEAR_REPOSITORY_COMMAND_TIMEOUT_SECONDS:5}
+    max-output-lines: ${BEAR_REPOSITORY_COMMAND_MAX_OUTPUT_LINES:300}
+    max-output-bytes: ${BEAR_REPOSITORY_COMMAND_MAX_OUTPUT_BYTES:20000}
+
+qingyi:
+  admin:
+    base-url: ${QINGYI_ADMIN_BASE_URL:http://qingyi-admin:8080}
+    shared-secret: ${QINGYI_BEAR_MCP_SHARED_SECRET}
+
+feishu:
+  app-id: ${FEISHU_APP_ID}
+  app-secret: ${FEISHU_APP_SECRET}
+  token:
+    tenant-url: ${FEISHU_TENANT_TOKEN_URL:https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal}
+  mcp:
+    url: ${FEISHU_MCP_URL:https://mcp.feishu.cn/mcp}
+    credential-type: ${FEISHU_MCP_CREDENTIAL_TYPE:TAT}
+
+logging:
+  level:
+    root: INFO
+    com.bear.mcp.single: INFO
+    com.bear.mcp.single.core.mapper: WARN
+    org.mybatis: WARN
+    org.springframework.ai.mcp: INFO

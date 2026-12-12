@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>平台规则库 · YF-LISTING</title>
+  <link rel="stylesheet" href="styles.css?v=20261208" />
+</head>
+<body data-page="rules">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>RULE PACKS</p>
+          <h1>平台规则库</h1>
+          <p class="page-sub">规则按平台 + 站点 + 类目版本化管理。字符、禁词、图片、类目门槛由程序判定；模型只做语义解释，不决定硬规则。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" type="button" id="export-btn"><span id="export-icon"></span>导出规则包</button>
+          <button class="btn btn-primary" type="button" id="refresh-btn"><span id="refresh-icon"></span>刷新规则</button>
+        </div>
+      </header>
+
+      <section class="stat-grid">
+        <article class="stat-card">
+          <div class="stat-label">生效规则包</div>
+          <div class="stat-value" id="stat-packs">—<small>个</small></div>
+          <div class="stat-meta" id="stat-packs-meta">—</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">规则条目</div>
+          <div class="stat-value" id="stat-rules">—<small>条</small></div>
+          <div class="stat-meta">字符 / 禁词 / 图片 / 类目 / 披露</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">最近校验</div>
+          <div class="stat-value" id="stat-verified">—</div>
+          <div class="stat-meta">规则带 verified_at 与 version</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">待接入站点</div>
+          <div class="stat-value" id="stat-pending">—<small>个</small></div>
+          <div class="stat-meta">Shopee 站点规则仍需补</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">规则包</div>
+            <div class="panel-sub">点击切换；虚线卡片为待接入</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="pack-grid" id="pack-grid"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="active-pack-title">规则明细</div>
+            <div class="panel-sub" id="active-pack-meta">—</div>
+          </div>
+          <span class="hint" id="rule-count">—</span>
+        </div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <div class="toolbar-row between">
+              <div class="chips" id="type-chips"></div>
+              <div class="search-box">
+                <span id="search-icon"></span>
+                <input class="input" id="rule-search" type="search" placeholder="搜索规则 ID / 说明 / 值" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" style="min-width:900px">
+            <thead>
+              <tr><th>规则 ID</th><th>类型</th><th>要求值</th><th>说明</th><th>校验时间</th><th>版本</th></tr>
+            </thead>
+            <tbody id="rule-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">规则 → 判定位置</div>
+            <div class="panel-sub">同一条规则会在对应关卡被程序调用，不靠模型自检</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" style="min-width:720px">
+            <thead>
+              <tr><th>规则类型</th><th>判定关卡</th><th>执行 Skill / 模块</th><th>级别</th></tr>
+            </thead>
+            <tbody id="mapping"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">最近命中记录</div>
+            <div class="panel-sub">演示数据；真实系统写入 review_issue / run_event</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" style="min-width:860px">
+            <thead>
+              <tr><th>商品</th><th>规则</th><th>结果</th><th>关卡</th><th>时间</th><th>操作</th></tr>
+            </thead>
+            <tbody id="hit-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="page-foot">
+        <span>规则为演示快照，不替代平台官方规则；上架前需复核 verified_at 与类目要求</span>
+        <span class="links">
+          <a href="qualification.html">合格判定 →</a>
+          <a href="agents.html">Agent 编排 →</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast-root" id="toast-root"></div>
+
+  <script src="shell.js?v=20261208"></script>
+  <script src="mock.js?v=20261208"></script>
+  <script src="api.js?v=20261208"></script>
+  <script src="rules.js?v=20261208"></script>
+</body>
+</html>

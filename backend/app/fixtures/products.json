@@ -1,0 +1,50 @@
+[
+  {
+    "id": "prod_box_001",
+    "name": "Foldable Storage Box 60L",
+    "category": "Home & Kitchen > Storage & Organization",
+    "brand": "HomeNest",
+    "platform": "amazon",
+    "attributes": {
+      "capacity_l": 60,
+      "material": "600D Oxford fabric",
+      "color": "Beige",
+      "foldable": true,
+      "stackable": true
+    },
+    "facts": [
+      {"fact_type": "OWN_FACT", "name": "capacity", "value": "60", "unit": "L", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "material", "value": "600D Oxford fabric", "unit": "", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "dimensions", "value": "50 x 40 x 30", "unit": "cm", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "weight", "value": "0.9", "unit": "kg", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "package_content", "value": "storage box x1, user manual x1", "unit": "", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "warranty", "value": "12 months", "unit": "", "source": "supplier_agreement_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "certification", "value": "Prop 65 warning not required for general storage use", "unit": "", "source": "compliance_review_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "fold_time", "value": "3", "unit": "seconds", "source": "product_spec_sheet_v1", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "folded_thickness", "value": "5", "unit": "cm", "source": "product_spec_sheet_v1", "version": 1}
+    ]
+  },
+  {
+    "id": "prod_organizer_002",
+    "name": "Foldable 3-Tier Closet Organizer",
+    "category": "Home & Kitchen > Closet Storage",
+    "brand": "HomeNest",
+    "platform": "amazon",
+    "attributes": {
+      "tiers": 3,
+      "load_per_tier_kg": 5,
+      "material": "Bamboo and steel",
+      "color": "Natural",
+      "foldable": true
+    },
+    "facts": [
+      {"fact_type": "OWN_FACT", "name": "tiers", "value": "3", "unit": "", "source": "product_spec_sheet_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "load_per_tier", "value": "5", "unit": "kg", "source": "product_spec_sheet_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "material", "value": "Bamboo and steel", "unit": "", "source": "product_spec_sheet_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "dimensions", "value": "60 x 30 x 90", "unit": "cm", "source": "product_spec_sheet_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "package_content", "value": "organizer x1, screw kit x1, user manual x1", "unit": "", "source": "product_spec_sheet_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "warranty", "value": "6 months", "unit": "", "source": "supplier_agreement_v2", "version": 1},
+      {"fact_type": "OWN_FACT", "name": "assembly_time", "value": "15", "unit": "minutes", "source": "product_spec_sheet_v2", "version": 1}
+    ]
+  }
+]

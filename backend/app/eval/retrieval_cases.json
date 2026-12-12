@@ -1,0 +1,22 @@
+[
+  {"id": "q01", "product_id": "prod_box_001", "query": "white background front view product photo", "expected_ids": ["mat_box_white_001"]},
+  {"id": "q02", "product_id": "prod_box_001", "query": "closet scene small apartment lifestyle", "expected_ids": ["mat_box_scene_001"]},
+  {"id": "q03", "product_id": "prod_box_001", "query": "specification dimensions 60L 50x40x30cm", "expected_ids": ["mat_box_spec_001"]},
+  {"id": "q04", "product_id": "prod_box_001", "query": "detail reinforced handle 600D oxford close up", "expected_ids": ["mat_box_detail_001"]},
+  {"id": "q05", "product_id": "prod_box_001", "query": "video fold in 3 seconds demo vertical", "expected_ids": ["mat_box_video_001"]},
+  {"id": "q06", "product_id": "prod_box_001", "query": "video closet before after organization", "expected_ids": ["mat_box_video_002"]},
+  {"id": "q07", "product_id": "prod_box_001", "query": "60L capacity blanket storage", "expected_ids": ["mat_box_spec_001", "mat_box_white_001"]},
+  {"id": "q08", "product_id": "prod_box_001", "query": "stackable storage bins window", "expected_ids": ["mat_box_white_001", "mat_box_detail_001"]},
+  {"id": "q09", "product_id": "prod_box_001", "query": "600D oxford fabric material detail", "expected_ids": ["mat_box_detail_001"]},
+  {"id": "q10", "product_id": "prod_box_001", "query": "foldable storage box front white", "expected_ids": ["mat_box_white_001"]},
+  {"id": "q11", "product_id": "prod_organizer_002", "query": "white background 3-tier organizer front view", "expected_ids": ["mat_org_white_001"]},
+  {"id": "q12", "product_id": "prod_organizer_002", "query": "closet scene small space organizer", "expected_ids": ["mat_org_scene_001"]},
+  {"id": "q13", "product_id": "prod_organizer_002", "query": "bamboo shelf organizer lifestyle", "expected_ids": ["mat_org_scene_001"]},
+  {"id": "q14", "product_id": "prod_organizer_002", "query": "3 tier organizer product photo", "expected_ids": ["mat_org_white_001"]},
+  {"id": "q15", "product_id": "prod_organizer_002", "query": "small space storage rack scene", "expected_ids": ["mat_org_scene_001"]},
+  {"id": "q16", "product_id": "prod_organizer_002", "query": "entryway organizer lifestyle", "expected_ids": ["mat_org_scene_001"]},
+  {"id": "q17", "product_id": "prod_organizer_002", "query": "dorm closet organizer product", "expected_ids": ["mat_org_white_001"]},
+  {"id": "q18", "product_id": "prod_organizer_002", "query": "bamboo steel frame organizer", "expected_ids": ["mat_org_white_001"]},
+  {"id": "q19", "product_id": "prod_organizer_002", "query": "closet storage rack white background", "expected_ids": ["mat_org_white_001"]},
+  {"id": "q20", "product_id": "prod_organizer_002", "query": "foldable closet organizer front view", "expected_ids": ["mat_org_white_001"]}
+]

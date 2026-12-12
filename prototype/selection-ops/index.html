@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>选品采集池 · YF-LISTING</title>
+  <link rel="stylesheet" href="styles.css?v=20261208" />
+</head>
+<body data-page="selection">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>SELECTION INTAKE</p>
+          <h1>选品采集池</h1>
+          <p class="page-sub">从 Shopee 知虾 MCP 采集候选商品，清洗数据并完成准入初筛。通过准入的商品进入素材与合格链路。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" type="button" id="export-btn">
+            <span id="export-icon"></span>导出 CSV
+          </button>
+          <button class="btn btn-accent" type="button" id="collect-btn">
+            <span id="collect-icon"></span>采集新商品
+          </button>
+        </div>
+      </header>
+
+      <section class="stat-grid">
+        <article class="stat-card">
+          <div class="stat-label">候选商品</div>
+          <div class="stat-value" id="stat-total">—<small>个</small></div>
+          <div class="stat-meta">覆盖 <span class="up">6</span> 个 Shopee 站点</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">待准入</div>
+          <div class="stat-value" id="stat-pending">—<small>个</small></div>
+          <div class="stat-meta">需在合格判定中心完成三关</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">今日采集</div>
+          <div class="stat-value">24<small>个</small></div>
+          <div class="stat-meta"><span class="up">+12</span> 较昨日，采集成功率 96%</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">准入通过率</div>
+          <div class="stat-value">62<small>%</small></div>
+          <div class="stat-meta"><span class="up">+8%</span> 较上周，主要卡在素材与合规</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="source-bar">
+          <div class="left">
+            <span class="source-tag"><span class="source-dot"></span>知虾 Shopee MCP</span>
+            <span class="source-meta">最近同步 2 分钟前 · 商品 / 销量 / 评分 / 关键词 四类字段</span>
+          </div>
+          <span class="source-meta">准入线：月销 ≥ 300 · 评分 ≥ 4.5 · 价格带匹配</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="toolbar">
+            <div class="toolbar-row between">
+              <div class="chips" id="site-chips"></div>
+              <span class="hint" id="filter-summary">全部站点</span>
+            </div>
+            <div class="toolbar-row">
+              <div class="search-box">
+                <span id="search-icon"></span>
+                <input class="input" id="keyword" type="search" placeholder="搜索商品 / 店铺 / 关键词" />
+              </div>
+              <select class="select" id="category">
+                <option value="ALL">全部类目</option>
+              </select>
+              <select class="select" id="price">
+                <option value="ALL">全部价格带</option>
+                <option value="0-5">$0 - $5</option>
+                <option value="5-10">$5 - $10</option>
+                <option value="10-20">$10 - $20</option>
+                <option value="20-100">$20 以上</option>
+              </select>
+              <select class="select" id="sales">
+                <option value="ALL">全部月销</option>
+                <option value="1000">月销 ≥ 1,000</option>
+                <option value="3000">月销 ≥ 3,000</option>
+                <option value="5000">月销 ≥ 5,000</option>
+              </select>
+              <select class="select" id="sort">
+                <option value="score">按准入分排序</option>
+                <option value="sales">按月销排序</option>
+                <option value="rating">按评分排序</option>
+                <option value="price">按价格排序</option>
+              </select>
+              <button class="btn btn-ghost" type="button" id="reset-btn">重置</button>
+              <div class="toolbar-row hidden" id="batch-bar" style="margin-left:auto">
+                <span class="hint" id="batch-count">已选 0 个</span>
+                <button class="btn btn-primary btn-sm" type="button" id="batch-btn">加入准入队列</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="batch-clear">清空</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="check-col"><span class="check-box" id="check-all" role="checkbox" aria-label="全选"></span></th>
+                <th>商品</th>
+                <th>站点</th>
+                <th>类目</th>
+                <th>价格</th>
+                <th>月销</th>
+                <th>评分</th>
+                <th>7 日趋势</th>
+                <th>准入分</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="product-rows"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="page-info">—</span>
+          <div class="page-btns" id="page-btns"></div>
+        </div>
+      </section>
+
+      <footer class="page-foot">
+        <span>数据为演示 Mock，字段按知虾 Shopee MCP 结构设计</span>
+        <span class="links">
+          <a href="materials.html">查看素材库 →</a>
+          <a href="qualification.html">进入合格判定 →</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="商品详情"></aside>
+  <div class="modal-backdrop" id="modal"></div>
+  <div class="toast-root" id="toast-root"></div>
+
+  <script src="shell.js?v=20261208"></script>
+  <script src="mock.js?v=20261208"></script>
+  <script src="api.js?v=20261208"></script>
+  <script src="selection.js?v=20261208"></script>
+</body>
+</html>

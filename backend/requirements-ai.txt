@@ -1,0 +1,7 @@
+# Phase 4+ 检索 / 素材依赖
+# LangGraph 与 SQLite Checkpointer 已放到 requirements.txt。
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+pymilvus>=2.5.0,<3.0
+pillow>=10.0
+imageio-ffmpeg>=0.5

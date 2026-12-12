@@ -1,0 +1,52 @@
+[
+  {
+    "id": "ip_tm_001",
+    "type": "TRADEMARK",
+    "name": "HomeNest",
+    "owner": "SELF",
+    "status": "OWNED",
+    "risk_level": "LOW",
+    "keywords": ["homenest"],
+    "note": "自有品牌，允许使用"
+  },
+  {
+    "id": "ip_tm_002",
+    "type": "TRADEMARK",
+    "name": "StoragePro",
+    "owner": "COMPETITOR",
+    "status": "REGISTERED",
+    "risk_level": "HIGH",
+    "keywords": ["storagepro"],
+    "note": "竞品商标，不得出现在自有 Listing"
+  },
+  {
+    "id": "ip_tm_003",
+    "type": "TRADEMARK",
+    "name": "BambooHome",
+    "owner": "COMPETITOR",
+    "status": "REGISTERED",
+    "risk_level": "HIGH",
+    "keywords": ["bamboohome"],
+    "note": "竞品商标，不得出现在自有 Listing"
+  },
+  {
+    "id": "ip_patent_001",
+    "type": "PATENT",
+    "name": "Collapsible storage box with reinforced frame",
+    "owner": "THIRD_PARTY",
+    "status": "ACTIVE",
+    "risk_level": "MEDIUM",
+    "keywords": ["collapsible storage box", "reinforced frame"],
+    "note": "公开专利，需律师复核是否落入权利要求"
+  },
+  {
+    "id": "ip_design_001",
+    "type": "DESIGN",
+    "name": "3-tier bamboo closet organizer",
+    "owner": "THIRD_PARTY",
+    "status": "ACTIVE",
+    "risk_level": "MEDIUM",
+    "keywords": ["3-tier bamboo closet organizer"],
+    "note": "外观专利，需律师复核"
+  }
+]

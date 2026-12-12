@@ -1,0 +1,602 @@
+[
+  {
+    "id": "rev_001",
+    "competitor_id": "comp_box_001",
+    "rating": 5,
+    "title": "Perfect for dorm - StoragePro box",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_002",
+    "competitor_id": "comp_box_001",
+    "rating": 4,
+    "title": "Great value - StoragePro box",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_003",
+    "competitor_id": "comp_box_001",
+    "rating": 5,
+    "title": "Easy to assemble - StoragePro box",
+    "body": "It pops open in seconds and folds flat when not in use. No tools needed. Exactly what I wanted.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_004",
+    "competitor_id": "comp_box_001",
+    "rating": 3,
+    "title": "Smaller than expected - StoragePro box",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_005",
+    "competitor_id": "comp_box_001",
+    "rating": 2,
+    "title": "Too flimsy - StoragePro box",
+    "body": "The sides cave in when I stack another box on top. It is fine for light clothes but not for heavy items.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_006",
+    "competitor_id": "comp_box_001",
+    "rating": 4,
+    "title": "Perfect for dorm - StoragePro box",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_007",
+    "competitor_id": "comp_box_001",
+    "rating": 5,
+    "title": "Great value - StoragePro box",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_008",
+    "competitor_id": "comp_box_001",
+    "rating": 1,
+    "title": "Smaller than expected - StoragePro box",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_009",
+    "competitor_id": "comp_box_001",
+    "rating": 3,
+    "title": "Strong chemical smell - StoragePro box",
+    "body": "It had a strong plastic smell out of the box. I had to air it out for three days before using it.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_010",
+    "competitor_id": "comp_box_001",
+    "rating": 4,
+    "title": "Holds a lot - StoragePro box",
+    "body": "I packed two queen-size comforters and still had room. The 60L capacity is accurate.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_011",
+    "competitor_id": "comp_box_002",
+    "rating": 5,
+    "title": "Perfect for dorm - ClearNest box",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_012",
+    "competitor_id": "comp_box_002",
+    "rating": 4,
+    "title": "Great value - ClearNest box",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_013",
+    "competitor_id": "comp_box_002",
+    "rating": 5,
+    "title": "Easy to assemble - ClearNest box",
+    "body": "It pops open in seconds and folds flat when not in use. No tools needed. Exactly what I wanted.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_014",
+    "competitor_id": "comp_box_002",
+    "rating": 3,
+    "title": "Smaller than expected - ClearNest box",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_015",
+    "competitor_id": "comp_box_002",
+    "rating": 2,
+    "title": "Too flimsy - ClearNest box",
+    "body": "The sides cave in when I stack another box on top. It is fine for light clothes but not for heavy items.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_016",
+    "competitor_id": "comp_box_002",
+    "rating": 4,
+    "title": "Perfect for dorm - ClearNest box",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_017",
+    "competitor_id": "comp_box_002",
+    "rating": 5,
+    "title": "Great value - ClearNest box",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_018",
+    "competitor_id": "comp_box_002",
+    "rating": 1,
+    "title": "Smaller than expected - ClearNest box",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_019",
+    "competitor_id": "comp_box_002",
+    "rating": 3,
+    "title": "Strong chemical smell - ClearNest box",
+    "body": "It had a strong plastic smell out of the box. I had to air it out for three days before using it.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_020",
+    "competitor_id": "comp_box_002",
+    "rating": 4,
+    "title": "Holds a lot - ClearNest box",
+    "body": "I packed two queen-size comforters and still had room. The 60L capacity is accurate.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_021",
+    "competitor_id": "comp_box_003",
+    "rating": 5,
+    "title": "Perfect for dorm - BudgetBin bag",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_022",
+    "competitor_id": "comp_box_003",
+    "rating": 4,
+    "title": "Great value - BudgetBin bag",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_023",
+    "competitor_id": "comp_box_003",
+    "rating": 5,
+    "title": "Easy to assemble - BudgetBin bag",
+    "body": "It pops open in seconds and folds flat when not in use. No tools needed. Exactly what I wanted.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_024",
+    "competitor_id": "comp_box_003",
+    "rating": 3,
+    "title": "Smaller than expected - BudgetBin bag",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_025",
+    "competitor_id": "comp_box_003",
+    "rating": 2,
+    "title": "Too flimsy - BudgetBin bag",
+    "body": "The sides cave in when I stack another box on top. It is fine for light clothes but not for heavy items.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_026",
+    "competitor_id": "comp_box_003",
+    "rating": 4,
+    "title": "Perfect for dorm - BudgetBin bag",
+    "body": "Bought two for my dorm room. They fit under the bed and hold all my blankets. The foldable design is actually useful.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_027",
+    "competitor_id": "comp_box_003",
+    "rating": 5,
+    "title": "Great value - BudgetBin bag",
+    "body": "For the price, this is a solid storage box. The fabric feels thicker than expected and the handles are reinforced.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_028",
+    "competitor_id": "comp_box_003",
+    "rating": 1,
+    "title": "Smaller than expected - BudgetBin bag",
+    "body": "The 60L number looks good on paper, but the actual usable space is smaller because the lid takes up room.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_029",
+    "competitor_id": "comp_box_003",
+    "rating": 3,
+    "title": "Strong chemical smell - BudgetBin bag",
+    "body": "It had a strong plastic smell out of the box. I had to air it out for three days before using it.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_030",
+    "competitor_id": "comp_box_003",
+    "rating": 4,
+    "title": "Holds a lot - BudgetBin bag",
+    "body": "I packed two queen-size comforters and still had room. The 60L capacity is accurate.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_031",
+    "competitor_id": "comp_org_001",
+    "rating": 5,
+    "title": "Sturdy for books - BambooHome organizer",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_032",
+    "competitor_id": "comp_org_001",
+    "rating": 4,
+    "title": "Good for small spaces - BambooHome organizer",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_033",
+    "competitor_id": "comp_org_001",
+    "rating": 5,
+    "title": "Looks premium - BambooHome organizer",
+    "body": "The natural bamboo finish matches my room. It feels much more expensive than it was.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_034",
+    "competitor_id": "comp_org_001",
+    "rating": 3,
+    "title": "Paint chipped - BambooHome organizer",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_035",
+    "competitor_id": "comp_org_001",
+    "rating": 2,
+    "title": "Wobbly on carpet - BambooHome organizer",
+    "body": "It is stable on hard floor but wobbles on carpet. The feet are too small.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_036",
+    "competitor_id": "comp_org_001",
+    "rating": 4,
+    "title": "Sturdy for books - BambooHome organizer",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_037",
+    "competitor_id": "comp_org_001",
+    "rating": 5,
+    "title": "Good for small spaces - BambooHome organizer",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_038",
+    "competitor_id": "comp_org_001",
+    "rating": 1,
+    "title": "Paint chipped - BambooHome organizer",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_039",
+    "competitor_id": "comp_org_001",
+    "rating": 3,
+    "title": "Not solid bamboo - BambooHome organizer",
+    "body": "The shelves look like bamboo but the frame is thin metal. It is fine, just not what I expected.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_040",
+    "competitor_id": "comp_org_001",
+    "rating": 4,
+    "title": "Holds heavy items - BambooHome organizer",
+    "body": "I put shoes and folded jeans on it. No bending or wobble so far.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_041",
+    "competitor_id": "comp_org_002",
+    "rating": 5,
+    "title": "Sturdy for books - SteelSpace organizer",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_042",
+    "competitor_id": "comp_org_002",
+    "rating": 4,
+    "title": "Good for small spaces - SteelSpace organizer",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_043",
+    "competitor_id": "comp_org_002",
+    "rating": 5,
+    "title": "Looks premium - SteelSpace organizer",
+    "body": "The natural bamboo finish matches my room. It feels much more expensive than it was.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_044",
+    "competitor_id": "comp_org_002",
+    "rating": 3,
+    "title": "Paint chipped - SteelSpace organizer",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_045",
+    "competitor_id": "comp_org_002",
+    "rating": 2,
+    "title": "Wobbly on carpet - SteelSpace organizer",
+    "body": "It is stable on hard floor but wobbles on carpet. The feet are too small.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_046",
+    "competitor_id": "comp_org_002",
+    "rating": 4,
+    "title": "Sturdy for books - SteelSpace organizer",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_047",
+    "competitor_id": "comp_org_002",
+    "rating": 5,
+    "title": "Good for small spaces - SteelSpace organizer",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_048",
+    "competitor_id": "comp_org_002",
+    "rating": 1,
+    "title": "Paint chipped - SteelSpace organizer",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_049",
+    "competitor_id": "comp_org_002",
+    "rating": 3,
+    "title": "Not solid bamboo - SteelSpace organizer",
+    "body": "The shelves look like bamboo but the frame is thin metal. It is fine, just not what I expected.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_050",
+    "competitor_id": "comp_org_002",
+    "rating": 4,
+    "title": "Holds heavy items - SteelSpace organizer",
+    "body": "I put shoes and folded jeans on it. No bending or wobble so far.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_051",
+    "competitor_id": "comp_org_003",
+    "rating": 5,
+    "title": "Sturdy for books - SpaceMate shelf",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-09-01",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_052",
+    "competitor_id": "comp_org_003",
+    "rating": 4,
+    "title": "Good for small spaces - SpaceMate shelf",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-10-04",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_053",
+    "competitor_id": "comp_org_003",
+    "rating": 5,
+    "title": "Looks premium - SpaceMate shelf",
+    "body": "The natural bamboo finish matches my room. It feels much more expensive than it was.",
+    "review_date": "2026-11-07",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_054",
+    "competitor_id": "comp_org_003",
+    "rating": 3,
+    "title": "Paint chipped - SpaceMate shelf",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-09-10",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_055",
+    "competitor_id": "comp_org_003",
+    "rating": 2,
+    "title": "Wobbly on carpet - SpaceMate shelf",
+    "body": "It is stable on hard floor but wobbles on carpet. The feet are too small.",
+    "review_date": "2026-10-13",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_056",
+    "competitor_id": "comp_org_003",
+    "rating": 4,
+    "title": "Sturdy for books - SpaceMate shelf",
+    "body": "I use it for textbooks and it holds them without wobbling. The bamboo shelves look much nicer than plastic.",
+    "review_date": "2026-11-16",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_057",
+    "competitor_id": "comp_org_003",
+    "rating": 5,
+    "title": "Good for small spaces - SpaceMate shelf",
+    "body": "Fits perfectly in my closet and doubles the usable shelf space. Assembly took about 15 minutes.",
+    "review_date": "2026-09-19",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_058",
+    "competitor_id": "comp_org_003",
+    "rating": 1,
+    "title": "Paint chipped - SpaceMate shelf",
+    "body": "A corner arrived chipped and the paint is already coming off after one week.",
+    "review_date": "2026-10-22",
+    "verified": false,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_059",
+    "competitor_id": "comp_org_003",
+    "rating": 3,
+    "title": "Not solid bamboo - SpaceMate shelf",
+    "body": "The shelves look like bamboo but the frame is thin metal. It is fine, just not what I expected.",
+    "review_date": "2026-11-25",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  },
+  {
+    "id": "rev_060",
+    "competitor_id": "comp_org_003",
+    "rating": 4,
+    "title": "Holds heavy items - SpaceMate shelf",
+    "body": "I put shoes and folded jeans on it. No bending or wobble so far.",
+    "review_date": "2026-09-28",
+    "verified": true,
+    "source": "fixture_amazon_reviews"
+  }
+]

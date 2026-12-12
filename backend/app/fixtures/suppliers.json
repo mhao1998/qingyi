@@ -1,0 +1,59 @@
+[
+  {
+    "id": "sup_001",
+    "name": "义乌恒达日用品厂",
+    "platform": "1688",
+    "location": "浙江义乌",
+    "verified": true,
+    "trust_score": 0.86,
+    "tags": ["源头工厂", "支持打样", "10 年经验"],
+    "quotes": [
+      {
+        "product_name": "Foldable Storage Box 60L",
+        "price": 18.5,
+        "currency": "CNY",
+        "moq": 200,
+        "lead_time_days": 15,
+        "shipping_cost": 2.8
+      }
+    ]
+  },
+  {
+    "id": "sup_002",
+    "name": "宁波家优塑业",
+    "platform": "1688",
+    "location": "浙江宁波",
+    "verified": true,
+    "trust_score": 0.78,
+    "tags": ["支持定制", "交期稳定"],
+    "quotes": [
+      {
+        "product_name": "Foldable Storage Box 60L",
+        "price": 21.0,
+        "currency": "CNY",
+        "moq": 100,
+        "lead_time_days": 10,
+        "shipping_cost": 3.5
+      }
+    ]
+  },
+  {
+    "id": "sup_003",
+    "name": "台州顺发家居",
+    "platform": "1688",
+    "location": "浙江台州",
+    "verified": false,
+    "trust_score": 0.62,
+    "tags": ["低价", "起订量高"],
+    "quotes": [
+      {
+        "product_name": "Foldable Storage Box 60L",
+        "price": 15.8,
+        "currency": "CNY",
+        "moq": 500,
+        "lead_time_days": 25,
+        "shipping_cost": 2.0
+      }
+    ]
+  }
+]

@@ -1,0 +1,164 @@
+[
+  {
+    "id": "comp_box_001",
+    "product_id": "prod_box_001",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO1001",
+    "brand": "StoragePro",
+    "title": "StoragePro Foldable Storage Bins with Lids, 60L Large Capacity",
+    "url": "https://www.amazon.com/dp/B0DEMO1001",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 27.99,
+        "rating": 4.3,
+        "review_count": 1280,
+        "bsr": 1520,
+        "bullets": [
+          "60L large capacity",
+          "Foldable design",
+          "Reinforced handles",
+          "Stackable",
+          "Lid included"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  },
+  {
+    "id": "comp_box_002",
+    "product_id": "prod_box_001",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO1002",
+    "brand": "ClearNest",
+    "title": "ClearNest Clear Storage Box, Foldable Organizer with Window",
+    "url": "https://www.amazon.com/dp/B0DEMO1002",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 32.5,
+        "rating": 4.1,
+        "review_count": 860,
+        "bsr": 2210,
+        "bullets": [
+          "Clear window",
+          "Foldable frame",
+          "Dust-proof lid",
+          "Carry handles",
+          "For clothes and blankets"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  },
+  {
+    "id": "comp_box_003",
+    "product_id": "prod_box_001",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO1003",
+    "brand": "BudgetBin",
+    "title": "BudgetBin 2-Pack Foldable Storage Bags, 55L Each",
+    "url": "https://www.amazon.com/dp/B0DEMO1003",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 19.99,
+        "rating": 3.9,
+        "review_count": 2400,
+        "bsr": 980,
+        "bullets": [
+          "2-pack value",
+          "55L each",
+          "Soft fabric",
+          "Zipper closure",
+          "Low price"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  },
+  {
+    "id": "comp_org_001",
+    "product_id": "prod_organizer_002",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO2001",
+    "brand": "BambooHome",
+    "title": "BambooHome 3-Tier Closet Organizer, Bamboo Shelf Rack",
+    "url": "https://www.amazon.com/dp/B0DEMO2001",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 42.99,
+        "rating": 4.4,
+        "review_count": 640,
+        "bsr": 3100,
+        "bullets": [
+          "100% bamboo",
+          "3 tiers",
+          "Easy assembly",
+          "Natural finish",
+          "For closet and entryway"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  },
+  {
+    "id": "comp_org_002",
+    "product_id": "prod_organizer_002",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO2002",
+    "brand": "SteelSpace",
+    "title": "SteelSpace Foldable Metal Closet Organizer, 3-Tier",
+    "url": "https://www.amazon.com/dp/B0DEMO2002",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 36.99,
+        "rating": 4.0,
+        "review_count": 1120,
+        "bsr": 2650,
+        "bullets": [
+          "Steel frame",
+          "Foldable",
+          "3 tiers",
+          "Rust-resistant coating",
+          "No tools assembly"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  },
+  {
+    "id": "comp_org_003",
+    "product_id": "prod_organizer_002",
+    "platform": "amazon",
+    "site": "US",
+    "asin": "B0DEMO2003",
+    "brand": "SpaceMate",
+    "title": "SpaceMate 4-Tier Closet Shelf, Adjustable Organizer",
+    "url": "https://www.amazon.com/dp/B0DEMO2003",
+    "snapshots": [
+      {
+        "snapshot_date": "2026-11-30",
+        "price": 45.99,
+        "rating": 3.8,
+        "review_count": 430,
+        "bsr": 4200,
+        "bullets": [
+          "4 tiers",
+          "Adjustable height",
+          "Metal frame",
+          "For small spaces",
+          "Tool-free setup"
+        ],
+        "source": "fixture_amazon_snapshot"
+      }
+    ]
+  }
+]

@@ -1,0 +1,349 @@
+# qingyi
+
+跨境商品开发与 Listing 运营多 Agent 平台。
+
+> 独立重做版：复用工程骨架，重写电商业务层。  
+> 目标：覆盖市场机会 → 选品立项 → 产品方案 → 供应商/打样 → Listing/素材 → IP/合规 → 上架 → 在售复盘。
+
+## 当前状态
+
+- [x] 参考项目下载与分析（8 个）
+- [x] JD 覆盖矩阵
+- [x] 项目计划书与实施步骤
+- [x] Phase 1：FastAPI + SQLite + `/health` + 一键启动
+- [x] Phase 2：领域模型 + 离线 fixtures（2 商品、6 竞品、60 评论、2 套平台规则、3 供应商、8 素材）
+- [x] Phase 3：LangGraph 父图 + 4 Gate + SQLite Checkpointer（已验证全链路、重启恢复、重复恢复、非法 ID 拦截）
+- [x] Phase 4：选品洞察 + 产品策略 + 供应链比价（market_research / competitor_analysis / review_insight / product_strategy）
+- [x] Phase 5：Evidence Ledger + Listing 创作 + title_lint / spec_consistency（Listing 不再是占位文案）
+- [x] Phase 6：素材匹配 RAG 子图（本地混合检索 Top20 → Top5 → 0.75 → 兜底，单 need 重试）
+- [x] Phase 6.5：Weighted / RRF / WRRF + MMR/Dedup + 20 条检索评测（Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95）
+- [x] Phase 7：素材资产化 8 步（步骤状态/产物/错误、失败步骤续跑、索引幂等）
+- [x] Phase 8：合规/IP + G4 + 内容包导出（问题清单、局部重写 ≤3 轮、G4 拦截 ERROR、JSON/Markdown 导出）
+- [x] Phase 9：前端工作台（任务列表、详情时间线、4 个 Gate、Listing、素材、审核、证据、内容包导出）
+- [x] Phase 10：评测看板 + 评论归因 + 广告诊断（检索指标、差评归因、ACoS/ROAS 动作）
+- [x] Phase 11：MCP 平台复制 + 6 个业务工具接入 + Agent ToolProvider（Spring Boot + MySQL + Vue 管理台）
+- [x] Phase 11.5：运营主线工作台 React 落地（选品采集 / 内容创作 / 三关合格判定 / 规则库 / Agent 路由）+ 本地 Shopee 快照兜底 + MCP Tool Discovery P0
+- [ ] Phase 12：真实化改造（进行中；单位经济 + 真实候选/合格判定已完成，见 `docs/06` 第 11–12 节）
+- [x] Phase 12.1：Amazon 单品上架包 MVP（Listing / 合规 / 关键词 / 评论 / 广告 / 评测，`/amazon`）
+- [ ] Phase 13：真实 Connector / Milvus / TOS（可选）
+
+## Amazon 单品上架包（最小闭环）
+
+面向 Amazon FBA 岗位的「选品之后」工具：输入商品、卖点、规格、关键词、评论和广告数据，
+一次生成 Listing、合规结论、关键词覆盖、差评归因、广告动作和评测指标，人工审核后导出上架包。
+
+- 页面：http://localhost:5173/amazon
+- API：`POST /api/amazon/build`；示例输入：`GET /api/amazon/sample`
+- CSV 导入：评论 / 广告 / 库存报表直接上传，支持中英文表头，多行广告自动汇总
+- 库存补货：覆盖天数 / 补货点 / 建议补货量 / 断货日期
+- 运行记录：每次生成落 `amazon_run`，支持回看与人工审核留痕
+- 大模型 A/B：DeepSeek 生成两版 Listing，对比合规/关键词覆盖/Token；Key 放 `backend/.env`（已 gitignore）
+- RAG 知识库：10 条政策/SOP，生成时带出处，可在「知识库」tab 查看
+- 图片合规：主图上传检查尺寸、比例、白底、主体占比、格式；文字/Logo 标为人工确认
+- 图片素材库：本地上传 / 淘宝抖音 URL 导入，记录来源与哈希；demo 默认可用，不做授权拦截
+- 命令行：`cd backend && py -3.11 scripts/amazon_demo.py`
+- 产物：`data/reports/amazon_package_YYYYMMDD.json/.md`
+- 当前是模板生成 + 规则校验；输入可替换为 SP-API / 领星 / 积加导出
+
+![Amazon 单品上架包](./docs/screenshots/amazon_listing.png)
+
+![评论 / 广告 CSV 导入](./docs/screenshots/amazon_csv.png)
+
+![库存补货与审核历史](./docs/screenshots/amazon_inventory.png)
+
+![审核历史](./docs/screenshots/amazon_history.png)
+
+![图片合规](./docs/screenshots/amazon_image.png)
+
+![图片素材库](./docs/screenshots/amazon_image_library.png)
+
+详见 [Amazon 上架包 MVP](docs/10_Amazon上架包MVP.md)。
+
+## 使用顺序
+
+导航已按这个顺序排：**任务 → 选品 → 上架 → 复盘 → 系统**，默认落地任务中心。
+
+0. **任务中心（商品任务）**：总控/收件箱，看运行中、待确认、已完成，也是新建任务入口。
+1. **选品采集**：Priceza 候选池，挑出值得做的品。
+2. **合格判定**：三关校验（价格带/品牌/IP/Listing 结构），决定做不做。
+3. **Amazon 上架**：Listing、合规、评论、广告、库存，生成并审核上架包。
+4. **评测与诊断**：看指标、复盘，决定下一轮改什么。
+
+`系统` 只保留规则库 / Agent 编排 / MCP 工具台；商品任务和素材库归到「上架」，评测与诊断归到「复盘」。
+
+![导航顺序](./docs/screenshots/nav.png)
+
+## 文档
+
+- [项目计划书与实施步骤](docs/00_项目计划书_步骤书.md)
+- [JD 覆盖矩阵](docs/01_JD覆盖矩阵.md)
+- [参考项目分析](docs/02_参考项目分析.md)
+- [演示脚本](docs/03_演示脚本.md)
+- [功能清单](docs/04_功能清单.md)
+- [RAG 参考与改造清单](docs/05_RAG参考与改造清单.md)
+- [真实化改造方案（4 周）](docs/06_真实化改造方案.md)
+- [技能与插件选型](docs/07_技能与插件选型.md)
+- [东南亚数据源调研](docs/08_数据源调研.md)
+- [插件短名单（含核实记录）](docs/09_插件短名单.md)
+- [Amazon 上架包 MVP](docs/10_Amazon上架包MVP.md)
+- [参考项目清单](references/README.md)
+
+## 单位经济（Phase 12 第一块，已完成）
+
+```powershell
+cd backend
+py -3.11 -m unittest discover -s tests -v   # 15 个单测
+py -3.11 scripts/cost_report.py             # 生成 Markdown + JSON + SVG 成本瀑布
+```
+
+- 画像：`data/profiles/TH.json`（费率/税/汇率/物流/假设，每个数字带来源与置信度）
+- 引擎：`backend/app/pricing/landed_cost.py`（计费重、到岸成本、毛利、盈亏价、敏感性）
+- 报告：`data/reports/cost_report_YYYYMMDD.md` + `cost_waterfall_YYYYMMDD.svg`
+- API：`GET /api/cost/estimate?product_cost_cny=48&weight_g=2800&volume_cm3=20000&selling_price_local=790`、`GET /api/cost/demo`
+
+## 前端设计（5180 原型 → React，已完成）
+
+React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个前端现在是同一套视觉语言：
+
+- `frontend/src/design.css`：原型 tokens、侧栏/顶栏、卡片、表格、标签、抽屉、动效
+- `frontend/src/design-overrides.css`：AntD 对齐（按钮、表格、Alert、Steps、Tabs、输入框）
+- `frontend/src/App.tsx`：原型侧栏/顶栏（品牌、WORKBENCH/SYSTEM 分组、状态胶囊、头像、来源卡）
+- `frontend/src/ops/ui.tsx`：`PageHead` 改为原型 `.page-head / .eyebrow / .page-sub`
+
+访问 `5173` 和 `5180` 现在看起来是同一套设计；React 版已包含 `/materials`（素材库与匹配），`5180` 的 `materials.html` 仅作为设计参考冻结保留，不再加新功能。
+
+![React 工作台：5180 设计层已移植](./docs/screenshots/react_tasks.png)
+
+![素材库：React 移植版](./docs/screenshots/react_materials.png)
+
+## 真实候选与合格判定（Phase 12 第二块，已完成）
+
+- 数据：**81 条 Priceza 泰国公开商品**（价格、标题、店铺、商品链接），原始 HTML 在 `data/raw/priceza/`，结构化数据在 `data/candidates/th_home_storage.jsonl`，每条带 `source_url / fetched_at / content_hash / confidence`
+- 采集：`cd backend && py -3.11 scripts/collect_priceza.py`（公开页、低频、只采 4 个类目页；不登录、不绕验证码）
+- 候选 API：`GET /api/candidates?site=TH&limit=100`、`GET /api/candidates/meta`
+- 合格判定：`GET /api/qualification/{candidate_id}`，三关（选品准入 / 素材合格 / 上架合规）由后端确定性计算；月销、评分未采集时标 `pending`，不假装通过
+- 人工判定：`POST /api/qualification/{candidate_id}/decision`（approved / rejected）落 `candidate_decision` 表；`DELETE` 可撤销
+- 前端：`选品采集` 页读真实候选（月销/评分显示「—」），`合格判定` 页调后端；`mock.js` 只保留给内容创作页做演示
+- 图片：候选缩略图走后端代理 `GET /api/candidates/{id}/image`，避免 Priceza 防盗链；选品表和合格判定队列都能看到真实商品图
+- 素材库：卡片用候选图做演示映射；它还不是正式素材资产库，授权/来源仍以 Amazon 图片库为准
+- 合格判定 Demo：真实模式下队列为空时自动放入 3 个 Priceza 示例候选，方便直接看三关内容；正式使用应手动从选品页「准入」
+
+![选品采集：真实候选缩略图](./docs/screenshots/selection_images.png)
+
+![合格判定：三关内容](./docs/screenshots/qualification_content.png)
+
+## 任务详情页布局
+
+- 顶部只保留任务标题、状态、进度 `3/10` 和操作按钮
+- 内容收进 6 个 tab：**概览与 Gate / Listing / 素材 / 审核 / 证据与事件 / 内容包**
+- Steps 和 Gate 不再单独占首屏，而是放进「概览与 Gate」
+- 内容包从 Modal 改成独立 tab，可加载 JSON/Markdown、下载
+- 「审核」tab 显示机器审核摘要、改写字段和审核流程；0 问题表示 PASSED，不是没做；人工内容审核在 G4
+- 「概览与 Gate」新增 **Agent 协作（本任务）**：节点 → Agent → 技能 → 状态 → 最近事件
+- 新增 **Agent 决策（人工只看结果）**：选品/方案/Listing/素材/合规各自产出什么、依据、人工只需点哪个 Gate
+
+![Agent 决策](<D:/workspace/yf-listing-agent/docs/screenshots/agent_decisions.png>)
+- 新增 **中断与恢复（Checkpoint）**：线程 ID、当前 Gate、恢复次数、GATE_WAITING → RESUME_REQUESTED → RESUMED 时间线
+
+![任务详情：中断与恢复](<D:/workspace/yf-listing-agent/docs/screenshots/task_resume.png>)
+
+![任务详情：Agent 协作](<D:/workspace/yf-listing-agent/docs/screenshots/task_agents.png>)
+
+![任务详情：审核 tab](<D:/workspace/yf-listing-agent/docs/screenshots/task_review_tab.png>)
+
+![任务详情：六个 tab](<D:/workspace/yf-listing-agent/docs/screenshots/task_detail_tabs.png>)
+
+## 评测与人工确认
+
+**评测**不再是一打开就刷一堆数字：
+
+1. 先在「评测与诊断」选择要评的任务；
+2. 点「运行评测」；
+3. 返回评测对象、评测时间、口径和逐项检查（证据链 / Listing 结构 / Lint / 合规 / Gate）。
+
+检索指标是全局 20 条 query；评论归因和广告诊断目前是示例商品 `prod_box_001`，页面上已标注。
+
+![评测：先选对象再运行](<D:/workspace/yf-listing-agent/docs/screenshots/eval_scope.png>)
+
+**人工确认**有三个入口：
+
+- 任务列表顶部「有 N 个任务在等你确认」
+- Agent 编排页「人工确认点（HITL）」：G1-G4 各自确认什么 + 当前待确认任务
+- 任务详情「概览与 Gate」：具体确认按钮
+
+![Agent 编排：HITL 与待确认任务](<D:/workspace/yf-listing-agent/docs/screenshots/agents_hitl.png>)
+
+## MCP 工具台
+
+5174 的深色管理台是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据；当前 demo 没初始化，所以显示“没有公开 API”。
+
+主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 11 个工具（6 个业务工具），带业务域、Scope、风险级别和标签。
+
+![MCP 工具目录](<D:/workspace/yf-listing-agent/docs/screenshots/mcp_tools.png>)
+
+## RAG 子图（LangGraph）
+
+素材匹配不是独立 RAG 平台，而是父图里的一个 LangGraph 子图：
+
+```text
+START → analyze_material_needs → match_materials → finalize_materials → END
+```
+
+内部检索：need 分析 → BM25 + 词频余弦混合召回 Top20 → weighted / RRF / WRRF → 精排 Top5 → 阈值 0.75 → 兜底图。
+
+任务详情「素材」tab 直接展示子图节点和状态；这不是 Microsoft GraphRAG，没有实体关系图/社区摘要。
+
+![RAG 子图](<D:/workspace/yf-listing-agent/docs/screenshots/rag_graph.png>)
+
+## 候选驱动任务（不再固定 fixture）
+
+选品页每一行新增「建任务」：
+
+```text
+选品候选 → POST /api/tasks (candidate_id)
+         → selection_insight 用候选生成机会卡
+         → product_brief / listing_creation 用候选字段
+         → G1 → G2 → G3 → G4 → 内容包
+```
+
+任务详情会显示：
+
+- `候选任务` 标签
+- `候选来源：suning_public_search · sn_xxx`
+- 机会卡标题/价格来自候选，不再固定 HomeNest
+
+![候选驱动任务](<D:/workspace/yf-listing-agent/docs/screenshots/candidate_task.png>)
+
+旧任务保留 fixture 行为；新建任务才走候选。候选 Listing 目前是草稿，卖点/规格仍需人工补充。
+
+## 国内宠物候选池
+
+为了不再受 Amazon/Chewy 反爬限制，补了一份**真实国内宠物候选**：
+
+- 来源：苏宁公开搜索页（宠物梳子 / 狗狗梳子 / 宠物用品）
+- 数量：24 条
+- 字段：标题、品牌、类目、人民币价格、店铺、评论数、图片、商品链接
+- 数据集：`data/candidates/cn_pet_suning.jsonl` / `.csv`
+- 页面：`选品采集` 同一个候选池按**站点分类**（泰国 81 / 中国 24），宠物只是类目，不是独立池
+- 独立页 `/cn-pet` 已移除，旧链接重定向到 `/selection`
+
+![选品采集：站点分类](<D:/workspace/yf-listing-agent/docs/screenshots/selection_sites.png>)
+
+注意：这份数据只做选品/供应链参考；三关判定仍按 Priceza 泰国价格带（THB）建模，**没有接人民币成本和国内平台规则**。
+
+## 架构一句话
+
+FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务 Agent 和 4 个 Gate；只有素材匹配是独立 RAG 子图；SQLite 存业务数据和 Checkpoint；前端用 React + AntD 做工作台；MCP 平台用 Spring Boot 做工具治理，通过 `/api/mcp/*` 调用 Python 业务服务。
+
+```text
+选品洞察 → G1 选题确认 → 产品方案/成本 → G2 方案确认
+→ Listing 创作 → 素材匹配 RAG 子图 → G3 素材任务
+→ 合规审核 → G4 内容审核 → 内容包导出
+```
+
+## 快速开始
+
+```powershell
+# 终端 1：后端
+cd D:\workspace\yf-listing-agent
+.\start.ps1
+
+# 终端 2：前端
+cd D:\workspace\yf-listing-agent
+.\start-web.ps1
+
+# 终端 3：MCP 平台（需先初始化 MySQL 数据库 yf_listing_mcp）
+cd D:\workspace\yf-listing-agent
+.\start-mcp.ps1
+
+# 终端 4：5180 统一网关（静态原型 + /admin 管理台 + /api 代理）
+cd D:\workspace\yf-listing-agent
+.\start-gateway.ps1
+```
+
+打开：
+
+- 任务工作台：http://127.0.0.1:5173/tasks
+- 选品采集：http://127.0.0.1:5173/selection
+- 内容创作：http://127.0.0.1:5173/content
+- 合格判定：http://127.0.0.1:5173/qualification
+- 规则库：http://127.0.0.1:5173/rules
+- Agent 编排：http://127.0.0.1:5173/agents
+- 评测页：http://127.0.0.1:5173/eval
+- 健康检查：http://127.0.0.1:8010/health
+- 接口文档：http://127.0.0.1:8010/docs
+- MCP Server：http://127.0.0.1:8190/mcp
+- MCP 工具台：http://127.0.0.1:5173/mcp（FastAPI 工具目录，11 个工具 / 6 个业务工具）
+- 独立 Vue 管理台：http://127.0.0.1:5174（MySQL `yf_listing_mcp` 已初始化；写入 2 个公开 HTTP API：候选池元信息、模型状态；本地 demo 账号 `demo-admin / admin123`）
+- 统一网关入口：http://localhost:5180/agents.html
+  - MCP 管理台（同端口）：http://localhost:5180/admin/
+  - `/api/*` 由网关转发到 MCP 平台 8190
+
+> 素材库页面已按反馈移除；素材数据仍用于合格判定第二关，数据引擎与管理台能力保留。
+
+MCP 初始化、Token 和工具说明见 [mcp-platform/README-YF.md](mcp-platform/README-YF.md)。
+
+Agent 已通过 `app/services/mcp_client.py` 接入 MCP ToolProvider：
+
+```text
+GET  /api/mcp-platform/tools                 # Agent 视角的工具目录（6 个业务工具 business=true）
+POST /api/mcp-platform/tools/{name}/call     # 调用指定工具，body: {"arguments": {...}}
+GET  /api/mcp-platform/demo                  # 6 个工具端到端演示
+GET  /api/mcp-platform/tools/search?q=竞品价格&limit=5  # Tool Discovery TopN
+```
+
+工具目录带 `domain / scopes / tags / risk_level` 元数据，MCP 平台提供 `search_tools` 工具；当工具数量增长时先检索 TopN，再按需获取 Schema 调用。
+
+默认 `YF_MODEL_MODE=mock`，不需要 API Key，也不会请求外网。端口用 8010 是为了避开本机已有的 8000 服务。
+
+## 选品数据源
+
+React 选品/内容/素材/合格页面当前读取 `frontend/public/ops/mock.js` 的本地 Shopee 快照，字段按知虾结构预留：itemid、价格、月销、历史销量、评分、评价数、店铺、站点、类目、关键词、7 日趋势、`image`。
+
+知虾 MCP 授权完成后，把真实商品图 URL 和字段写入同一结构，页面会自动优先展示 `product.image`，无需改 UI。
+
+## 环境变量
+
+复制 `backend/.env.example` 为 `backend/.env`，按需修改：
+
+```ini
+YF_MODEL_MODE=mock              # mock | live
+YF_MODEL_BASE_URL=              # OpenAI 兼容地址，如 MiMo/Qwen
+YF_MODEL_API_KEY=
+YF_MODEL_NAME=
+YF_RETRIEVAL_BACKEND=local      # local | milvus
+YF_MILVUS_URI=http://127.0.0.1:19530
+YF_OBJECT_STORE=local           # local | tos
+YF_MCP_PLATFORM_URL=http://127.0.0.1:8190/mcp
+YF_MCP_PLATFORM_TOKEN=yf_mcp_dev_token
+YF_MCP_PLATFORM_TIMEOUT=20
+```
+
+## 目录
+
+```text
+backend/        FastAPI + LangGraph + SQLite
+frontend/       React + AntD 工作台
+mcp-platform/   Spring Boot MCP + MySQL + Vue 管理台
+docs/           计划书、JD 矩阵、参考分析
+references/     已下载的参考项目
+data/           数据库、对象存储、fixtures
+```
+
+## 参考项目
+
+见 [references/README.md](references/README.md)。重点：
+
+- `AI-Cross-Border-Ecommerce-Agent-Toolkit`：7 个 Agent SOP + 确定性脚本 + ProductBrief 契约。
+- `nexscope-ai/Amazon-Skills` / `eCommerce-Skills`：Amazon 与跨平台业务规则。
+- `anthropics/commerce-agents`：Gate、staged change、HITL 写操作。
+- `amzn/selling-partner-agentic-toolkit`：官方 Listing 合规 Gate（只参考）。
+- `wimoor-erp`：ERP 领域模型。
+- `kangise/ecommerce-ai-skills`：电商 Ontology 与平台约束。
+- `1688-cli`：供应商调研与审批边界。
+
+## 合规说明
+
+- 本项目只做合法合规的运营提效，不实现刷单、诱导评价、虚假举报、参数虚标等灰产动作。
+- 示例数据均为合成数据，不包含真实店铺、账号、买家信息或未授权品牌词。
+- 平台规则会变化，规则表带 `verified` 日期，发布前需复核。

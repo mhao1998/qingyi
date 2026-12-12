@@ -1,0 +1,601 @@
+import {
+  InboxOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Drawer,
+  Input,
+  Modal,
+  Progress,
+  Segmented,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api/client';
+import { useProduct } from '../product-context';
+import { money, PageHead, ProductThumb, siteName, StatGrid, StatusTag } from './ui';
+import './ops.css';
+
+const DATA = window.YF_DATA;
+const STORE = window.YF_STORE;
+const API = window.YF_API;
+
+export default function SelectionPage() {
+  const { setProduct } = useProduct();
+  const [creatingId, setCreatingId] = useState<string>();
+  const [cnProducts, setCnProducts] = useState<any[]>([]);
+  const pricezaProducts: any[] = window.YF_DATA.realProducts || [];
+  const combined = useMemo(() => {
+    const seen = new Set<string>();
+    return [...pricezaProducts, ...cnProducts].filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [pricezaProducts, cnProducts]);
+  const isReal = combined.length > 0;
+  const baseProducts: any[] = isReal ? combined : DATA.products;
+  const categories: string[] = Array.from(new Set(baseProducts.map((item: any) => item.category)));
+  const sites: any[] = Array.from(
+    new Map(baseProducts.map((item: any) => [item.site, { code: item.site, label: siteName(item.site) }])).values(),
+  );
+  const [extra, setExtra] = useState<any[]>([]);
+  const [governance, setGovernance] = useState<any>(window.YF_DATA.realMeta || {});
+  const [site, setSite] = useState('ALL');
+  const [category, setCategory] = useState('ALL');
+  const [keyword, setKeyword] = useState('');
+  const [sales, setSales] = useState('ALL');
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [active, setActive] = useState<any>(null);
+  const [collectOpen, setCollectOpen] = useState(false);
+  const [collectSite, setCollectSite] = useState(isReal ? 'TH' : 'SG');
+  const [collectKeyword, setCollectKeyword] = useState(isReal ? 'กล่องเก็บของ' : 'storage box');
+  const [collectSource, setCollectSource] = useState<'shopee' | 'priceza'>('shopee');
+  const [collectCategory, setCollectCategory] = useState('家居收纳');
+  const [shopeeCategories, setShopeeCategories] = useState<any[]>([]);
+  const [collectShopeeCategoryId, setCollectShopeeCategoryId] = useState<number>();
+  const [collecting, setCollecting] = useState(false);
+
+  useEffect(() => {
+    api.getCnCandidates()
+      .then((data) => setCnProducts(data.products || []))
+      .catch(() => setCnProducts([]));
+  }, []);
+
+  useEffect(() => {
+    if (!collectOpen || shopeeCategories.length) return;
+    api.shopeeCategories('th', 'zh-CN')
+      .then((data) => {
+        const rows = data.data || [];
+        setShopeeCategories(rows);
+        if (rows.length) setCollectShopeeCategoryId((current) => current || Number(rows[0].categoryId));
+      })
+      .catch(() => setShopeeCategories([]));
+  }, [collectOpen, shopeeCategories.length]);
+
+  const products = useMemo(() => baseProducts.concat(extra), [baseProducts, extra]);
+
+  const statusOf = (product: any) => {
+    const decision = STORE.getDecisions()[product.id];
+    if (decision?.status === 'approved') return '已通过';
+    if (decision?.status === 'rejected') return '已驳回';
+    if (STORE.getQueue().some((entry: any) => entry.productId === product.id)) return '准入中';
+    return product.status;
+  };
+
+  const filtered = useMemo(() => {
+    return products.filter((product: any) => {
+      if (site !== 'ALL' && product.site !== site) return false;
+      if (category !== 'ALL' && product.category !== category) return false;
+      if (sales !== 'ALL' && (product.monthly_sales ?? 0) < Number(sales)) return false;
+      if (keyword) {
+        const key = keyword.toLowerCase();
+        return `${product.title} ${product.shop} ${(product.keywords || []).join(' ')}`
+          .toLowerCase()
+          .includes(key);
+      }
+      return true;
+    });
+  }, [products, site, category, keyword, sales]);
+
+  const queueEntries = STORE.getQueue().filter((entry: any) => products.some((product: any) => product.id === entry.productId));
+  const queuedCount = queueEntries.length;
+  const thCount = products.filter((p: any) => p.site === 'TH').length;
+  const cnCount = products.filter((p: any) => p.site === 'CN').length;
+  const selectedProducts = products.filter((p: any) => selectedRowKeys.includes(p.id));
+  const allCnSelected = selectedProducts.length > 0 && selectedProducts.every((p: any) => p.site === 'CN');
+
+  const submit = (ids: string[]) => {
+    const allowed = ids.filter((id) => baseProducts.find((item: any) => item.id === id)?.site !== 'CN');
+    if (!allowed.length) {
+      message.info('国内候选的三关（CNY 成本 / 国内平台规则）还没接，暂不进入准入队列');
+      return;
+    }
+    const added = STORE.enqueue(allowed);
+    if (!added) {
+      message.warning('所选商品已在准入队列中');
+      return;
+    }
+    message.success(`已提交 ${added} 个商品到准入队列`);
+    setSelectedRowKeys([]);
+    setActive(null);
+  };
+
+  const openCandidate = (record: any) => {
+    setActive(record);
+    setProduct({
+      candidateId: record.id,
+      name: record.title,
+      site: record.site,
+      category: record.category,
+      stage: 'candidate',
+    });
+  };
+
+  const createTaskFromCandidate = async (record: any) => {
+    setCreatingId(record.id);
+    try {
+      const platform = record.site === 'CN' ? 'shopee' : 'tiktok_shop';
+      const locale = record.site === 'CN' ? 'zh-CN' : 'th-TH';
+      const task = await api.createTask({
+        candidate_id: record.id,
+        platform,
+        site: record.site,
+        locale,
+        category: record.category,
+        mode: 'NEW_PRODUCT',
+        product_name: record.title,
+      });
+      await api.runTask(task.id);
+      setProduct({
+        candidateId: record.id,
+        taskId: task.id,
+        name: record.title,
+        site: record.site,
+        category: record.category,
+        stage: 'task',
+      });
+      message.success('已从候选创建任务并跑到 G1');
+      window.location.assign(`/tasks/${task.id}`);
+    } catch (error: any) {
+      message.error(error?.response?.data?.detail || '从候选创建任务失败');
+    } finally {
+      setCreatingId(undefined);
+    }
+  };
+
+  const columns: any[] = [
+    {
+      title: '商品',
+      dataIndex: 'title',
+      width: 360,
+      render: (_: any, record: any) => (
+        <div className="ops-product-cell">
+          <ProductThumb item={record} />
+          <div>
+            <div className="ops-product-title">{record.title}</div>
+            <div className="ops-product-meta">
+              <span className="ops-mono">{record.itemid}</span> · {record.shop} · {record.source || 'Priceza'} {record.confidence ? `${record.confidence} 级` : ''}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '站点',
+      dataIndex: 'site',
+      width: 90,
+      render: (value: string) => <Tag color="blue">{value}</Tag>,
+    },
+    { title: '类目', dataIndex: 'category', width: 110 },
+    {
+      title: '价格',
+      dataIndex: 'price',
+      width: 110,
+      render: (value: number, record: any) => (
+        <div>
+          <strong>{money(value, record.currency)}</strong>
+          <div className="ops-mono">{record.price_local}</div>
+        </div>
+      ),
+    },
+    {
+      title: '月销',
+      dataIndex: 'monthly_sales',
+      width: 90,
+      sorter: (a: any, b: any) => (a.monthly_sales ?? -1) - (b.monthly_sales ?? -1),
+      render: (value: number | null) => (value == null ? '—' : value.toLocaleString()),
+    },
+    {
+      title: '评分',
+      dataIndex: 'rating',
+      width: 90,
+      render: (value: number | null, record: any) => (
+        <div>
+          <strong>{value == null ? '—' : value.toFixed(1)}</strong>
+          <div className="ops-mono">{record.reviews == null ? '未采集' : `${record.reviews.toLocaleString()} 评价`}</div>
+        </div>
+      ),
+    },
+    {
+      title: '准入分',
+      dataIndex: 'admission',
+      width: 130,
+      sorter: (a: any, b: any) => (a.admission ?? -1) - (b.admission ?? -1),
+      render: (value: number | null) =>
+        value == null ? (
+          <Tag>未评分</Tag>
+        ) : (
+          <Progress
+            percent={value}
+            size="small"
+            strokeColor={value >= 80 ? '#1f7a5c' : value >= 70 ? '#b7791f' : '#b23b3b'}
+            format={(percent) => `${percent}`}
+          />
+        ),
+    },
+    {
+      title: '状态',
+      width: 100,
+      render: (_: any, record: any) => <StatusTag status={statusOf(record)} />,
+    },
+    {
+      title: '操作',
+      width: 230,
+      render: (_: any, record: any) => {
+        const status = statusOf(record);
+        const queued = ['准入中', '已通过', '已驳回'].includes(status);
+        const isCnRow = record.site === 'CN';
+        return (
+          <Space size={4}>
+            <Button type="link" size="small" onClick={() => openCandidate(record)}>查看</Button>
+            <Button type="link" size="small" danger disabled={queued || isCnRow} onClick={() => submit([record.id])}>
+              {queued ? '已入队' : isCnRow ? '未接三关' : '准入'}
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              loading={creatingId === record.id}
+              onClick={() => createTaskFromCandidate(record)}
+            >
+              建任务
+            </Button>
+          </Space>
+        );
+      },
+    },
+  ];
+
+  const collect = async () => {
+    setCollecting(true);
+    try {
+      let result: any;
+      if (collectSource === 'shopee') {
+        if (!collectShopeeCategoryId) {
+          message.warning('请选择 Shopee 类目');
+          return;
+        }
+        const category = shopeeCategories.find(
+          (item: any) => Number(item.categoryId) === collectShopeeCategoryId,
+        );
+        result = await api.collectCandidates({
+          site: 'th',
+          mode: 'shopee_category',
+          category: category?.categoryName || '',
+          category_id: collectShopeeCategoryId,
+          level: 1,
+          limit: 10,
+        });
+      } else {
+        result = await api.collectCandidates({
+          site: collectSite,
+          mode: 'keyword',
+          keywords: [collectKeyword],
+          category: collectCategory,
+        });
+      }
+      const data = await api.listCandidates({ site: 'TH', limit: 1000 });
+      const incoming = (data.products || []) as any[];
+      setGovernance(data.meta || governance);
+      setExtra((prev) => {
+        const seen = new Set([
+          ...baseProducts.map((item: any) => item.id),
+          ...prev.map((item: any) => item.id),
+        ]);
+        return prev.concat(incoming.filter((item) => !seen.has(item.id)));
+      });
+      setSite('TH');
+      setCollectOpen(false);
+      message.success(
+        `采集完成：新增 ${result.added} 个，去重 ${result.deduped ?? 0} 个 · 快照 ${result.snapshot_id || '—'}（v${result.version ?? 1}），当前共 ${result.total} 个`,
+      );
+    } catch (error: any) {
+      message.error(error?.response?.data?.detail || '采集失败');
+    } finally {
+      setCollecting(false);
+    }
+  };
+
+  const rules = active
+    ? [
+        ['月销 ≥ 300', active.monthly_sales == null ? 'pending' : active.monthly_sales >= 300 ? 'pass' : 'fail', active.monthly_sales == null ? '未采集' : `${active.monthly_sales.toLocaleString()} 件`],
+        ['评分 ≥ 4.5', active.rating == null ? 'pending' : active.rating >= 4.5 ? 'pass' : 'fail', active.rating == null ? '未采集' : active.rating.toFixed(1)],
+        ['准入分 ≥ 75', active.admission >= 75 ? 'pass' : 'fail', String(active.admission)],
+        ['价格带匹配', active.price_band === '合适' ? 'pass' : active.price_band === '中低' || active.price_band === '中高' ? 'pending' : 'fail', active.price_band],
+        ['IP 风险低', active.ip_risk ? 'fail' : 'pass', active.ip_risk ? `高风险：${active.brand_word_hit || ''}` : '低风险'],
+      ]
+    : [];
+
+  return (
+    <div className="ops-page">
+      <PageHead
+        eyebrow="SELECTION INTAKE"
+        title="选品采集池"
+        sub="统一管理多站点候选商品，支持按类目、关键词与销量筛选。"
+        actions={
+          <>
+            <Button icon={<ReloadOutlined />} onClick={() => message.success('已刷新候选池')}>刷新</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCollectOpen(true)}>采集新商品</Button>
+          </>
+        }
+      />
+
+      {!isReal ? (
+        <Alert
+          style={{ marginBottom: 14 }}
+          type="warning"
+          showIcon
+          message="当前使用本地 Shopee 快照，知虾 MCP 授权完成后替换真实商品图与字段"
+          description="数据字段已按知虾结构预留：商品 ID、价格、月销、历史销量、评分、评价数、店铺、站点、类目、关键词、7 日趋势。"
+          action={<Button size="small" onClick={() => message.info('请在插件授权中完成知虾 API Key 配置')}>查看说明</Button>}
+        />
+      ) : null}
+
+      {isReal ? (
+        <Card size="small" style={{ marginBottom: 14 }}>
+          <Space wrap size={6}>
+            <Tag color="geekblue">快照 {governance.snapshot_id || 'snap_local'}</Tag>
+            <Tag>v{governance.version ?? 1}</Tag>
+            <Tag>去重键 {governance.governance?.dedup_key || 'itemid'}</Tag>
+            {(governance.governance?.source_breakdown || []).map((item: any) => {
+              const confidence = Object.entries(item.confidence || {})
+                .map(([level, count]) => `${level} 级 ${count}`)
+                .join(' / ');
+              return (
+                <Tag key={item.source_type} color={item.source_type === 'zhixia_shopee' ? 'blue' : 'default'}>
+                  {item.label} {item.count} 条{confidence ? ` · ${confidence}` : ''}
+                </Tag>
+              );
+            })}
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              最近采集 {governance.updated_at || governance.fetched_at || '—'}
+            </Typography.Text>
+          </Space>
+        </Card>
+      ) : null}
+
+      <StatGrid
+        items={[
+          { label: '候选商品', value: products.length, suffix: '个', meta: isReal ? '泰国 + 中国两个站点' : '覆盖 6 个 Shopee 站点' },
+          { label: '泰国站', value: thCount, suffix: '条', meta: '泰国候选 · 可走准入' },
+          { label: '中国站', value: cnCount, suffix: '条', meta: '国内候选 · 准入待接' },
+          { label: '准入队列', value: queuedCount, suffix: '个', meta: '可在合格判定中心查看' },
+        ]}
+      />
+
+      <Card
+        title="候选商品"
+        extra={
+          <Space size={4}>
+            <Tag color="green">泰国 Priceza</Tag>
+            <Tag color="blue">中国 苏宁</Tag>
+          </Space>
+        }
+        style={{ marginBottom: 14 }}
+      >
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Segmented
+            value={site}
+            onChange={(value) => setSite(String(value))}
+            options={[{ label: '全部站点', value: 'ALL' }].concat(
+              sites.map((item: any) => ({ label: item.label, value: item.code })),
+            )}
+          />
+          <Select
+            value={category}
+            style={{ width: 140 }}
+            onChange={setCategory}
+            options={[{ value: 'ALL', label: '全部类目' }].concat(
+              categories.map((item: string) => ({ value: item, label: item })),
+            )}
+          />
+          {site !== 'CN' ? (
+            <Select
+              value={sales}
+              style={{ width: 140 }}
+              onChange={setSales}
+              options={[
+                { value: 'ALL', label: '全部月销' },
+                { value: '1000', label: '月销 ≥ 1,000' },
+                { value: '3000', label: '月销 ≥ 3,000' },
+                { value: '5000', label: '月销 ≥ 5,000' },
+              ]}
+            />
+          ) : null}
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="搜索商品 / 店铺 / 关键词"
+            style={{ width: 240 }}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+          <Button
+            icon={<InboxOutlined />}
+            disabled={!selectedRowKeys.length || allCnSelected}
+            onClick={() => submit(selectedRowKeys.map(String))}
+          >
+            {allCnSelected ? '国内三关未接' : `批量准入（${selectedRowKeys.length}）`}
+          </Button>
+        </Space>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          columns={columns}
+          dataSource={filtered}
+          scroll={{ x: 1100 }}
+          rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
+          pagination={{ pageSize: 8, showSizeChanger: false }}
+        />
+      </Card>
+
+      <Drawer
+        width={480}
+        open={!!active}
+        onClose={() => setActive(null)}
+        title={active?.title}
+        extra={active ? <StatusTag status={statusOf(active)} /> : null}
+      >
+        {active ? (
+          <>
+            <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
+              <ProductThumb item={active} size={72} />
+              <div>
+                <Typography.Text type="secondary">
+                  {active.itemid} · {active.shop} · 更新于 {active.updated}
+                </Typography.Text>
+                <div style={{ marginTop: 6 }}>
+                  <Tag color="blue">{siteName(active.site)}</Tag>
+                  <Tag>{active.category}</Tag>
+                </div>
+                {!active.image ? (
+                  <div style={{ marginTop: 6, fontSize: 11, color: '#8a948e' }}>
+                    {isReal ? 'Priceza 卡片未提供图片，前端用字母占位' : '商品图待知虾授权后接入；当前为占位块'}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <Descriptions column={2} size="small" bordered>
+              <Descriptions.Item label="价格">{money(active.price, active.currency)} / {active.price_local}</Descriptions.Item>
+              <Descriptions.Item label="月销 / 累计">
+                {active.monthly_sales == null ? '未采集' : active.monthly_sales.toLocaleString()} / {active.historical_sold == null ? '未采集' : active.historical_sold.toLocaleString()}
+              </Descriptions.Item>
+              <Descriptions.Item label="评分 / 评价">
+                {active.rating == null ? '未采集' : active.rating.toFixed(1)} / {active.reviews == null ? '未采集' : active.reviews.toLocaleString()}
+              </Descriptions.Item>
+              <Descriptions.Item label="店铺">{active.shop}</Descriptions.Item>
+              <Descriptions.Item label="数据源">{active.source} · 置信度 {active.confidence || '—'}</Descriptions.Item>
+              <Descriptions.Item label="抓取时间">{active.fetched_at || '—'}</Descriptions.Item>
+              <Descriptions.Item label="原始页面" span={2}>
+                <a href={active.source_url} target="_blank" rel="noreferrer">
+            {active.site === 'CN' ? '苏宁商品页' : 'Priceza 采集页'}
+          </a>
+                {active.url ? <> · <a href={active.url} target="_blank" rel="noreferrer">商品页</a></> : null}
+              </Descriptions.Item>
+            </Descriptions>
+            <Typography.Title level={5} style={{ marginTop: 18 }}>准入检查</Typography.Title>
+            {rules.map((rule: any) => (
+              <div key={rule[0]} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px dashed #eee9de', fontSize: 12 }}>
+                <span>
+                  <Tag color={rule[1] === 'pass' ? 'green' : rule[1] === 'fail' ? 'red' : 'gold'}>
+                    {rule[1] === 'pass' ? '通过' : rule[1] === 'fail' ? '不通过' : '待采集'}
+                  </Tag>
+                  {rule[0]}
+                </span>
+                <span className="ops-mono">{rule[2]}</span>
+              </div>
+            ))}
+            <Typography.Title level={5} style={{ marginTop: 18 }}>关键词</Typography.Title>
+            <Space wrap>{(active.keywords || []).map((key: string) => <Tag key={key}>{key}</Tag>)}</Space>
+            <Typography.Title level={5} style={{ marginTop: 18 }}>7 日趋势</Typography.Title>
+            <div className="ops-mono">{(active.trend && active.trend.length) ? active.trend.join(' → ') : '未采集'}</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 24 }}>
+              <Button
+                type="primary"
+                disabled={['准入中', '已通过', '已驳回'].includes(statusOf(active))}
+                onClick={() => submit([active.id])}
+              >
+                发起准入
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </Drawer>
+
+      <Modal
+        title="采集新商品"
+        open={collectOpen}
+        onCancel={() => setCollectOpen(false)}
+        onOk={collect}
+        okText={collecting ? '采集中…' : '开始采集'}
+        confirmLoading={collecting}
+      >
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Segmented
+            block
+            value={collectSource}
+            onChange={(value) => setCollectSource(value as 'shopee' | 'priceza')}
+            options={[
+              { label: 'Shopee 类目榜（知虾）', value: 'shopee' },
+              { label: 'Priceza 关键词', value: 'priceza' },
+            ]}
+          />
+          {collectSource === 'shopee' ? (
+            <>
+              <Select
+                style={{ width: '100%' }}
+                value={collectShopeeCategoryId}
+                onChange={setCollectShopeeCategoryId}
+                showSearch
+                optionFilterProp="label"
+                placeholder="选择 Shopee 一级类目"
+                options={shopeeCategories.map((item: any) => ({
+                  value: Number(item.categoryId),
+                  label: `${item.categoryName}（${item.categoryId}）`,
+                }))}
+              />
+              <Alert
+                type="info"
+                showIcon
+                message="从知虾拉取该一级类目的月榜 Top10 商品，带 30 天销量、评分和评论数。"
+                description="数据为 Shopee T+1 口径，按 itemid 去重合并到候选池。"
+              />
+            </>
+          ) : (
+            <>
+              <Select
+                style={{ width: '100%' }}
+                value={collectSite}
+                onChange={setCollectSite}
+                options={[{ value: 'TH', label: '泰国 TH（Priceza）' }]}
+              />
+              <Input
+                value={collectKeyword}
+                onChange={(event) => setCollectKeyword(event.target.value)}
+                placeholder="关键词，例如 กล่องเก็บของ / storage box"
+              />
+              <Alert
+                type="warning"
+                showIcon
+                message="实时抓取 Priceza 公开搜索页，目标站点网络不稳定时可能超时。"
+                description="超时不会影响已有候选；可改用 Shopee 类目榜采集。"
+              />
+            </>
+          )}
+        </Space>
+      </Modal>
+    </div>
+  );
+}

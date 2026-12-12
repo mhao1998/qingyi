@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>内容创作 · YF-LISTING</title>
+  <link rel="stylesheet" href="styles.css?v=20261208" />
+</head>
+<body data-page="content">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>CONTENT STUDIO</p>
+          <h1>内容创作</h1>
+          <p class="page-sub">从关键词到可审核 Listing：关键词三榜、五点与 Search Terms、Claims 证据绑定、图片计划，全部可回溯到 ProductBrief 与 Evidence Ledger。</p>
+        </div>
+        <div class="page-actions">
+          <select class="select" id="product-select"></select>
+          <button class="btn" type="button" id="regen-btn"><span id="regen-icon"></span>重新生成</button>
+          <button class="btn btn-primary" type="button" id="lint-btn"><span id="lint-icon"></span>运行校验</button>
+        </div>
+      </header>
+
+      <section class="stat-grid">
+        <article class="stat-card">
+          <div class="stat-label">关键词覆盖</div>
+          <div class="stat-value" id="stat-keywords">—<small>个</small></div>
+          <div class="stat-meta">主词 / 副词 / 长尾三榜</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Claims</div>
+          <div class="stat-value" id="stat-claims">—<small>条</small></div>
+          <div class="stat-meta" id="stat-claims-meta">—</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Lint 问题</div>
+          <div class="stat-value" id="stat-lint">—<small>个</small></div>
+          <div class="stat-meta">ERROR 会阻断进入 G4</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">当前版本</div>
+          <div class="stat-value" id="stat-revision">—<small>版</small></div>
+          <div class="stat-meta">内容修改会递增 content_revision</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title"><span id="route-icon"></span>本次 Skill 链路</div>
+            <div class="panel-sub">由 Skill Router 选择：Agent 归属 → 输入完整性 → 能力匹配 → 置信度</div>
+          </div>
+          <a class="btn btn-sm" href="agents.html">查看路由依据</a>
+        </div>
+        <div class="panel-body">
+          <div class="route-strip" id="skill-route"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="tab-bar" id="tabs"></div>
+          <span class="hint" id="tab-hint">编辑后点击「运行校验」重新检查</span>
+        </div>
+        <div class="panel-body" id="tab-content"></div>
+      </section>
+
+      <footer class="page-foot">
+        <span>内容为演示 Mock；所有数字需回溯源到 spec_table，未证实声明不得进入最终包</span>
+        <span class="links">
+          <a href="index.html">← 选品采集池</a>
+          <a href="materials.html">素材库与匹配 →</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast-root" id="toast-root"></div>
+
+  <script src="shell.js?v=20261208"></script>
+  <script src="mock.js?v=20261208"></script>
+  <script src="api.js?v=20261208"></script>
+  <script src="content.js?v=20261208"></script>
+</body>
+</html>

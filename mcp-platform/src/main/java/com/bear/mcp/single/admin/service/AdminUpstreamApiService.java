@@ -1,0 +1,292 @@
+package com.bear.mcp.single.admin.service;
+
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.crypto.symmetric.AES;
+import com.bear.mcp.single.admin.req.AdminUpstreamApiSaveReq;
+import com.bear.mcp.single.admin.res.AdminUpstreamApiRes;
+import com.bear.mcp.single.common.exception.BusinessException;
+import com.bear.mcp.single.core.context.McpUserContextHolder;
+import com.bear.mcp.single.core.entity.McpUpstreamApiEntity;
+import com.bear.mcp.single.core.mapper.McpUpstreamApiMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+
+/** 上游 API（Shopee 等 MCP 数据源）配置管理。 */
+@Service
+public class AdminUpstreamApiService {
+    private static final String MCP_HTTP = "MCP_HTTP";
+    private static final String REST = "REST";
+
+    private final McpUpstreamApiMapper mapper;
+    private final AES apiKeyAes;
+
+    public AdminUpstreamApiService(McpUpstreamApiMapper mapper,
+                                   @Value("${bear.admin.jwt-secret}") String secret) {
+        this.mapper = mapper;
+        this.apiKeyAes = SecureUtil.aes(aesKey(secret));
+    }
+
+    public List<AdminUpstreamApiRes> list() {
+        return mapper.findAll().stream().map(this::toRes).toList();
+    }
+
+    public AdminUpstreamApiRes create(AdminUpstreamApiSaveReq req) {
+        normalize(req);
+        if (mapper.findByProviderKey(req.getProviderKey()) != null) {
+            throw new BusinessException(400, "上游标识已存在: " + req.getProviderKey());
+        }
+        if (req.getApiKey() == null || req.getApiKey().isBlank()) {
+            throw new BusinessException(400, "新建上游时必须填写 API Key");
+        }
+        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol());
+
+        McpUpstreamApiEntity entity = toEntity(req);
+        entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(req.getApiKey().trim()));
+        entity.setApiKeyHint(hint(req.getApiKey().trim()));
+        entity.setLastOperatorId(McpUserContextHolder.getUserId());
+        mapper.insert(entity);
+        return toRes(mapper.findById(entity.getId()));
+    }
+
+    public AdminUpstreamApiRes update(Long id, AdminUpstreamApiSaveReq req) {
+        McpUpstreamApiEntity old = mapper.findById(id);
+        if (old == null) {
+            throw new BusinessException(404, "上游配置不存在");
+        }
+        normalize(req);
+        if (!old.getProviderKey().equals(req.getProviderKey())) {
+            throw new BusinessException(400, "上游标识创建后不能修改");
+        }
+
+        String plainKey = old.getApiKeyEncrypted() == null || old.getApiKeyEncrypted().isBlank()
+                ? ""
+                : apiKeyAes.decryptStr(old.getApiKeyEncrypted());
+        if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
+            plainKey = req.getApiKey().trim();
+        }
+        probe(req.getBaseUrl(), plainKey, req.getProtocol());
+
+        McpUpstreamApiEntity entity = toEntity(req);
+        entity.setId(id);
+        entity.setProviderKey(old.getProviderKey());
+        if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
+            entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(plainKey));
+            entity.setApiKeyHint(hint(plainKey));
+        }
+        entity.setLastOperatorId(McpUserContextHolder.getUserId());
+        mapper.update(entity);
+        return toRes(mapper.findById(id));
+    }
+
+    public void test(Long id) {
+        McpUpstreamApiEntity entity = mapper.findById(id);
+        if (entity == null) {
+            throw new BusinessException(404, "上游配置不存在");
+        }
+        String key = plainKey(entity);
+        if (key.isBlank()) {
+            throw new BusinessException(400, "该上游未配置 Key，运行时会回退到后端 .env；请填写 Key 后再测试");
+        }
+        probe(entity.getBaseUrl(), key, entity.getProtocol());
+    }
+
+    public void test(AdminUpstreamApiSaveReq req) {
+        normalize(req);
+        if (req.getApiKey() == null || req.getApiKey().isBlank()) {
+            throw new BusinessException(400, "测试连接时请填写 API Key");
+        }
+        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol());
+    }
+
+    /** 供内部服务拉取当前生效配置。 */
+    public McpUpstreamApiEntity active(String providerKey) {
+        McpUpstreamApiEntity entity = mapper.findByProviderKey(providerKey);
+        if (entity == null) {
+            throw new BusinessException(404, "上游配置不存在: " + providerKey);
+        }
+        if (entity.getIsEnabled() == null || entity.getIsEnabled() != 1) {
+            throw new BusinessException(409, "上游配置已停用: " + providerKey);
+        }
+        return entity;
+    }
+
+    public String plainKey(McpUpstreamApiEntity entity) {
+        if (entity.getApiKeyEncrypted() == null || entity.getApiKeyEncrypted().isBlank()) {
+            return "";
+        }
+        try {
+            return apiKeyAes.decryptStr(entity.getApiKeyEncrypted());
+        } catch (Exception e) {
+            throw new BusinessException(500, "上游密钥解密失败");
+        }
+    }
+
+    private void probe(String baseUrl, String apiKey, String protocol) {
+        if (REST.equalsIgnoreCase(protocol)) {
+            probeRest(baseUrl, apiKey);
+            return;
+        }
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{"
+                + "\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},"
+                + "\"clientInfo\":{\"name\":\"mcp-platform\",\"version\":\"1.0.0\"}}}";
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(6))
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl))
+                    .timeout(Duration.ofSeconds(12))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json, text/event-stream")
+                    .header("Authorization", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            String text = response.body() == null ? "" : response.body();
+            if (status == 401 || status == 403) {
+                throw new BusinessException(400, "上游鉴权失败（HTTP " + status + "），请检查 API Key");
+            }
+            if (status == 402) {
+                throw new BusinessException(400, "上游额度不足（HTTP 402）：" + snippet(text));
+            }
+            if (status >= 400) {
+                throw new BusinessException(400, "上游请求失败（HTTP " + status + "）：" + snippet(text));
+            }
+            if (!text.contains("\"result\"")) {
+                throw new BusinessException(400, "上游响应格式异常：" + snippet(text));
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(400, "上游连接失败：" + e.getMessage());
+        }
+    }
+
+    /** REST 上游用真实查询探活，当前约定为 Canopy 商品详情接口。 */
+    private void probeRest(String baseUrl, String apiKey) {
+        String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        String url = root + "/api/amazon/product?asin=B0D1XD1ZV3";
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(6))
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(12))
+                    .header("Accept", "application/json")
+                    .header("API-KEY", apiKey)
+                    .GET()
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            String text = response.body() == null ? "" : response.body();
+            if (status == 401 || status == 403) {
+                throw new BusinessException(400, "上游鉴权失败（HTTP " + status + "），请检查 API Key");
+            }
+            if (status == 402) {
+                throw new BusinessException(400, "上游额度不足（HTTP 402）：" + snippet(text));
+            }
+            if (status == 429) {
+                throw new BusinessException(400, "上游限流（HTTP 429），请稍后再试");
+            }
+            if (status >= 400) {
+                throw new BusinessException(400, "上游请求失败（HTTP " + status + "）：" + snippet(text));
+            }
+            if (!text.contains("asin")) {
+                throw new BusinessException(400, "上游响应缺少商品字段：" + snippet(text));
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(400, "上游连接失败：" + e.getMessage());
+        }
+    }
+
+    private McpUpstreamApiEntity toEntity(AdminUpstreamApiSaveReq req) {
+        McpUpstreamApiEntity entity = new McpUpstreamApiEntity();
+        entity.setProviderKey(req.getProviderKey());
+        entity.setName(req.getName());
+        entity.setProtocol(req.getProtocol());
+        entity.setBaseUrl(req.getBaseUrl());
+        entity.setIsEnabled(req.getIsEnabled());
+        entity.setDescription(req.getDescription());
+        return entity;
+    }
+
+    private AdminUpstreamApiRes toRes(McpUpstreamApiEntity entity) {
+        AdminUpstreamApiRes res = new AdminUpstreamApiRes();
+        res.setId(entity.getId());
+        res.setProviderKey(entity.getProviderKey());
+        res.setName(entity.getName());
+        res.setProtocol(entity.getProtocol());
+        res.setBaseUrl(entity.getBaseUrl());
+        res.setApiKeyHint(entity.getApiKeyHint());
+        res.setApiKeySet(entity.getApiKeyEncrypted() != null && !entity.getApiKeyEncrypted().isBlank());
+        res.setIsEnabled(entity.getIsEnabled());
+        res.setDescription(entity.getDescription());
+        res.setLastOperatorId(entity.getLastOperatorId());
+        res.setCreateTime(entity.getCreateTime());
+        res.setUpdateTime(entity.getUpdateTime());
+        return res;
+    }
+
+    private void normalize(AdminUpstreamApiSaveReq req) {
+        req.setProviderKey(required(req.getProviderKey(), "上游标识不能为空"));
+        req.setName(required(req.getName(), "名称不能为空"));
+        req.setBaseUrl(required(req.getBaseUrl(), "服务地址不能为空"));
+        String protocol = req.getProtocol() == null || req.getProtocol().isBlank()
+                ? MCP_HTTP : req.getProtocol().trim().toUpperCase();
+        if (!MCP_HTTP.equals(protocol) && !REST.equals(protocol)) {
+            throw new BusinessException(400, "当前仅支持 MCP_HTTP、REST 两种协议");
+        }
+        req.setProtocol(protocol);
+        if (req.getIsEnabled() == null) {
+            req.setIsEnabled(1);
+        }
+        if (req.getIsEnabled() != 0 && req.getIsEnabled() != 1) {
+            throw new BusinessException(400, "启用状态只能是 0 或 1");
+        }
+        if (!req.getBaseUrl().startsWith("http://") && !req.getBaseUrl().startsWith("https://")) {
+            throw new BusinessException(400, "服务地址必须以 http:// 或 https:// 开头");
+        }
+    }
+
+    private String required(String value, String message) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(400, message);
+        }
+        return value.trim();
+    }
+
+    private String hint(String apiKey) {
+        if (apiKey == null || apiKey.isBlank()) {
+            return "";
+        }
+        String tail = apiKey.length() <= 4 ? apiKey : apiKey.substring(apiKey.length() - 4);
+        return "****" + tail;
+    }
+
+    private String snippet(String text) {
+        String value = text == null ? "" : text.trim();
+        return value.length() > 160 ? value.substring(0, 160) : value;
+    }
+
+    private byte[] aesKey(String secret) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(secret.getBytes(StandardCharsets.UTF_8));
+            return Arrays.copyOf(digest, 16);
+        } catch (Exception e) {
+            throw new IllegalStateException("初始化上游密钥加密器失败", e);
+        }
+    }
+}

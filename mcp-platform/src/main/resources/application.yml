@@ -1,0 +1,87 @@
+server:
+  port: ${SERVER_PORT:8190}
+
+spring:
+  application:
+    name: yf-mcp-platform
+  datasource:
+    url: ${BEAR_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/yf_listing_mcp?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${BEAR_MYSQL_USERNAME:root}
+    password: ${BEAR_MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: never
+  ai:
+    mcp:
+      server:
+        version: 0.1.0
+        protocol: STREAMABLE
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    root: INFO
+    com.bear.mcp.single: DEBUG
+    com.bear.mcp.single.core.mapper: WARN
+    org.mybatis: WARN
+    org.springframework.ai.mcp: INFO
+
+bear:
+  admin:
+    jwt-secret: ${BEAR_ADMIN_JWT_SECRET:change-me-in-production}
+    jwt-expire-seconds: ${BEAR_ADMIN_JWT_EXPIRE_SECONDS:7200}
+  mcp:
+    demo-token: ${BEAR_MCP_DEMO_TOKEN:yf_mcp_dev_token}
+  storage:
+    tos:
+      endpoint: ${BEAR_TOS_ENDPOINT:tos-cn-shanghai.volces.com}
+      public-endpoint: ${BEAR_TOS_PUBLIC_ENDPOINT:tos-cn-shanghai.volces.com}
+      region: ${BEAR_TOS_REGION:cn-shanghai}
+      bucket: ${BEAR_TOS_BUCKET:yf-listing}
+      access-key: ${BEAR_TOS_ACCESS_KEY:}
+      secret-key: ${BEAR_TOS_SECRET_KEY:}
+      upload-expire-seconds: ${BEAR_TOS_UPLOAD_EXPIRE_SECONDS:600}
+      local-dir: ${BEAR_TOS_LOCAL_DIR:data/tos}
+  repository-command:
+    root: ${BEAR_REPOSITORY_ROOT:D:/workspace}
+    repositories:
+      qingyi-admin: ${BEAR_QINGYI_ADMIN_REPOSITORY_DIRECTORY:QingYi-Admin}
+    timeout-seconds: ${BEAR_REPOSITORY_COMMAND_TIMEOUT_SECONDS:5}
+    max-output-lines: ${BEAR_REPOSITORY_COMMAND_MAX_OUTPUT_LINES:300}
+    max-output-bytes: ${BEAR_REPOSITORY_COMMAND_MAX_OUTPUT_BYTES:20000}
+
+yf:
+  agent:
+    base-url: ${YF_AGENT_BASE_URL:http://127.0.0.1:8010}
+  internal:
+    # Python 业务服务读取上游配置时的内部令牌
+    token: ${YF_INTERNAL_TOKEN:yf_internal_dev}
+
+qingyi:
+  admin:
+    base-url: ${QINGYI_ADMIN_BASE_URL:http://127.0.0.1:8010}
+    shared-secret: ${QINGYI_BEAR_MCP_SHARED_SECRET:change-me}
+
+feishu:
+  app-id: ${FEISHU_APP_ID:}
+  app-secret: ${FEISHU_APP_SECRET:}
+  token:
+    tenant-url: ${FEISHU_TENANT_TOKEN_URL:https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal}
+  mcp:
+    url: ${FEISHU_MCP_URL:https://mcp.feishu.cn/mcp}
+    credential-type: ${FEISHU_MCP_CREDENTIAL_TYPE:TAT}
+
+volcengine:
+  tls:
+    endpoint: ${VOLCENGINE_ENDPOINT:https://tls-cn-shanghai.volces.com}
+    region: ${VOLCENGINE_REGION:cn-shanghai}
+    access-key-id: ${VOLCENGINE_ACCESS_KEY_ID:}
+    access-key-secret: ${VOLCENGINE_ACCESS_KEY_SECRET:}
+    security-token: ${VOLCENGINE_TOKEN:}
+    topic-id: ${VOLCENGINE_TLS_TOPIC_ID:}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "country": "TH",
+  "country_name": "泰国",
+  "currency": "THB",
+  "checked_at": "2026-12-08",
+  "platforms": {
+    "tiktok_shop": {
+      "seller_type": "non_mall",
+      "commission_rate": 0.0642,
+      "commission_rate_range": [0.0642, 0.1177],
+      "payment_fee_rate": 0.0321,
+      "other_fee_rate": 0.0,
+      "fulfillment_cny": 6.0,
+      "source_url": "https://www.100ec.cn/wjs-shangye/detail-130521.html",
+      "source_type": "secondary",
+      "confidence": "B",
+      "note": "按子类目 6.42%–11.77%，取低档做基线；佣金基数=佣金率×(售价-商家折扣)，运费与平台折扣不计入。以卖家中心为准。"
+    },
+    "shopee": {
+      "seller_type": "cross_border_non_mall",
+      "commission_rate": 0.2247,
+      "commission_rate_range": [0.2247, 0.2247],
+      "payment_fee_rate": 0.03,
+      "other_fee_rate": 0.05,
+      "fulfillment_cny": 6.0,
+      "source_url": "https://help.shopee.co.th/portal/4/article/77254",
+      "source_type": "secondary",
+      "confidence": "D",
+      "note": "第三方口径 22.47% + 3% 支付 + 5% 技术支持，未在卖家后台核实；只用于 TikTok vs Shopee 对比，不作为定价依据。"
+    }
+  },
+  "tax": {
+    "vat_rate": 0.07,
+    "duty_rate_default": 0.1,
+    "duty_rate_range": [0.0, 0.2],
+    "de_minimis_thb": 0,
+    "combined_tax_min": 0.17,
+    "effective_from": "2026-01-01",
+    "source_url": "https://www.chinatax.gov.cn/chinatax/c102738/c5247291/content.html",
+    "confidence": "A",
+    "note": "2026-01-01 起取消 1500 THB 以下免税；关税+VAT 合计不低于 17%。具体税率按 HS 编码，模型里可单品覆盖。"
+  },
+  "fx": {
+    "local_per_cny": 4.93,
+    "range": [4.6, 5.2],
+    "as_of": "2026-12-08",
+    "source_type": "assumption",
+    "confidence": "D",
+    "note": "示例汇率（1 CNY ≈ 4.93 THB），接实时汇率接口后替换。"
+  },
+  "logistics": {
+    "mode": "sea_land_line",
+    "cny_per_kg": 6.5,
+    "min_charge_cny": 15.0,
+    "billing_divisor": 6000,
+    "source_type": "experience",
+    "confidence": "D",
+    "note": "跨境专线（海运/陆运）经验值；空运约 25–35 元/kg。计费重取实重与体积重（cm³/6000）的较大值。需用货代真实询价替换。"
+  },
+  "assumptions": {
+    "ads_rate": 0.12,
+    "ads_range": [0.08, 0.2],
+    "return_rate": 0.08,
+    "return_range": [0.06, 0.12],
+    "return_loss_factor": 0.3,
+    "price_includes_vat": true,
+    "note": "广告/退货/退货损耗为经验假设，不是官方数据；报告与 UI 必须标注为 assumption。"
+  }
+}

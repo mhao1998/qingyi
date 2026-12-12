@@ -1,0 +1,90 @@
+[
+  {
+    "id": "mat_box_white_001",
+    "product_id": "prod_box_001",
+    "asset_type": "IMAGE_WHITE_BG",
+    "object_key": "materials/box_white.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["white background", "foldable storage box", "front view", "60L"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_box_scene_001",
+    "product_id": "prod_box_001",
+    "asset_type": "IMAGE_SCENE",
+    "object_key": "materials/box_scene_closet.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["closet scene", "foldable storage box", "small apartment", "lifestyle"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_box_spec_001",
+    "product_id": "prod_box_001",
+    "asset_type": "IMAGE_SPEC",
+    "object_key": "materials/box_spec.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["specification", "dimensions", "60L", "50x40x30cm"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_box_detail_001",
+    "product_id": "prod_box_001",
+    "asset_type": "IMAGE_DETAIL",
+    "object_key": "materials/box_detail_handle.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["detail", "reinforced handle", "600D oxford", "close-up"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_box_video_001",
+    "product_id": "prod_box_001",
+    "asset_type": "VIDEO_CLIP",
+    "object_key": "materials/box_demo_15s.json",
+    "width": 1080,
+    "height": 1920,
+    "duration_ms": 15000,
+    "tags": ["video", "fold in 3 seconds", "demo", "vertical"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_box_video_002",
+    "product_id": "prod_box_001",
+    "asset_type": "VIDEO_SCENE",
+    "object_key": "materials/box_closet_20s.json",
+    "width": 1080,
+    "height": 1920,
+    "duration_ms": 20000,
+    "tags": ["video", "closet organization", "before after", "vertical"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_org_white_001",
+    "product_id": "prod_organizer_002",
+    "asset_type": "IMAGE_WHITE_BG",
+    "object_key": "materials/organizer_white.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["white background", "3-tier organizer", "bamboo", "front view"],
+    "index_status": "INDEXED"
+  },
+  {
+    "id": "mat_org_scene_001",
+    "product_id": "prod_organizer_002",
+    "asset_type": "IMAGE_SCENE",
+    "object_key": "materials/organizer_scene_closet.svg",
+    "width": 1200,
+    "height": 1200,
+    "duration_ms": null,
+    "tags": ["closet scene", "3-tier organizer", "small space", "lifestyle"],
+    "index_status": "INDEXED"
+  }
+]

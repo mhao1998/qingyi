@@ -1,0 +1,92 @@
+"""上游 API 配置读取。
+
+优先从 MCP 管理台的「上游 API」读取（换 Key 免重启），
+读取失败或未配置 Key 时回退到后端 .env，保证本地离线可用。
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass
+
+import httpx
+
+from ..config import settings
+
+
+@dataclass(frozen=True)
+class UpstreamConfig:
+    """当前生效的上游配置。"""
+
+    provider: str
+    base_url: str
+    api_key: str
+    source: str
+    synced_at: float
+
+
+_lock = threading.Lock()
+_cache: dict[str, tuple[float, UpstreamConfig]] = {}
+
+
+def _env_config(provider: str) -> UpstreamConfig:
+    if provider == "zhixia":
+        return UpstreamConfig(
+            provider=provider,
+            base_url=settings.zhixia_mcp_url,
+            api_key=settings.zhixia_api_key,
+            source="env",
+            synced_at=time.time(),
+        )
+    return UpstreamConfig(provider=provider, base_url="", api_key="", source="env", synced_at=time.time())
+
+
+def _fetch(provider: str) -> UpstreamConfig:
+    """从 MCP 管理台拉取；Key 为空时继续沿用 .env 的 Key。"""
+
+    url = f"{settings.mcp_admin_url.rstrip('/')}/api/internal/upstream/{provider}"
+    try:
+        response = httpx.get(
+            url,
+            headers={"X-Internal-Token": settings.mcp_admin_internal_token},
+            timeout=3.0,
+        )
+        if response.status_code != 200:
+            return _env_config(provider)
+        payload = response.json() or {}
+        base_url = str(payload.get("baseUrl") or "").strip()
+        api_key = str(payload.get("apiKey") or "").strip()
+        if not base_url:
+            return _env_config(provider)
+        if not api_key:
+            api_key = settings.zhixia_api_key if provider == "zhixia" else ""
+        return UpstreamConfig(
+            provider=provider,
+            base_url=base_url,
+            api_key=api_key,
+            source="platform" if payload.get("apiKey") else "env",
+            synced_at=time.time(),
+        )
+    except Exception:
+        return _env_config(provider)
+
+
+def current(provider: str = "zhixia", force: bool = False) -> UpstreamConfig:
+    now = time.time()
+    with _lock:
+        cached = _cache.get(provider)
+        if not force and cached and now - cached[0] < settings.upstream_sync_seconds:
+            return cached[1]
+    config = _fetch(provider)
+    with _lock:
+        _cache[provider] = (config.synced_at, config)
+    return config
+
+
+def invalidate(provider: str | None = None) -> None:
+    with _lock:
+        if provider is None:
+            _cache.clear()
+        else:
+            _cache.pop(provider, None)

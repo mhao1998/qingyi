@@ -1,0 +1,164 @@
+"""OpenAI 兼容的 Listing 生成：A/B 两版 + Token 统计。
+
+只在 `YF_MODEL_MODE=live` 且有 Key 时调用；失败抛 LLMError，由 API 返回 502。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+import httpx
+
+from ..config import settings
+
+FORBIDDEN_IN_PROMPT = "best, #1, 100%, guaranteed, cure, FDA, waterproof（除非规格里有）"
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+def available() -> bool:
+    return settings.model_mode == "live" and bool(settings.model_api_key) and bool(settings.model_base_url)
+
+
+def _strip_json(text: str) -> str:
+    cleaned = text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start < 0 or end <= start:
+        raise LLMError("模型没有返回 JSON")
+    return cleaned[start : end + 1]
+
+
+def _truncate_utf8(text: str, limit: int) -> str:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= limit:
+        return text
+    return encoded[:limit].decode("utf-8", "ignore")
+
+
+def normalize_listing(payload: dict[str, Any]) -> dict[str, Any]:
+    title = str(payload.get("title") or "").strip()
+    bullets = payload.get("bullets") or []
+    description = str(payload.get("description") or "").strip()
+    search_terms = str(payload.get("search_terms") or "").strip()
+    a_plus = payload.get("a_plus_outline") or []
+
+    if not title:
+        raise LLMError("模型返回缺少 title")
+    if not isinstance(bullets, list) or len(bullets) < 5:
+        raise LLMError("模型返回的五点不足 5 条")
+    bullets = [str(item).strip() for item in bullets[:5] if str(item).strip()]
+    if len(bullets) < 5:
+        raise LLMError("模型返回的五点为空")
+    if not description:
+        raise LLMError("模型返回缺少 description")
+
+    title = title[:200]
+    search_terms = _truncate_utf8(search_terms, 250)
+    return {
+        "title": title,
+        "bullets": bullets,
+        "description": description,
+        "search_terms": search_terms,
+        "a_plus_outline": [str(item).strip() for item in a_plus[:5] if str(item).strip()],
+        "title_length": len(title),
+        "search_terms_bytes": len(search_terms.encode("utf-8")),
+    }
+
+
+def _prompt(data: Any, variant: str) -> str:
+    reviews = "\n".join(
+        f"{review.get('rating')}星：{str(review.get('body') or '')[:120]}"
+        for review in (data.reviews or [])[:6]
+    )
+    style = (
+        "关键词覆盖优先：把给出的关键词自然融进标题、五点和 Search Terms，不要堆砌。"
+        if variant == "A"
+        else "转化优先：先打差评里的痛点，利益前置，关键词够用即可，不要为了覆盖牺牲可读性。"
+    )
+    return f"""为下面的 Amazon 商品写一份 Listing 草稿。
+
+商品：{data.product_name}
+品牌：{data.brand or "无"}
+类目：{data.category}
+目标用户：{data.target_user or "未指定"}
+使用场景：{", ".join(data.usage_scenarios) or "未指定"}
+卖点：{"; ".join(data.selling_points)}
+规格：{json.dumps(data.specs, ensure_ascii=False)}
+关键词：{", ".join(data.keywords)}
+差评样本：
+{reviews or "无"}
+
+风格：{style}
+
+硬性要求：
+1. title 不超过 200 字符，包含品牌（如有）、产品类型、核心关键词和 1-2 个关键规格。
+2. bullets 必须正好 5 条，每条以大写卖点标签开头，例如 "60L CAPACITY: ..."。
+3. description 2-4 句，不重复五点原句。
+4. search_terms 不超过 250 字节，不重复标题/五点已有的词。
+5. a_plus_outline 3 条，写模块主题即可。
+6. 禁止出现：{FORBIDDEN_IN_PROMPT}。
+7. 文案里的数字必须来自规格，不要编造。
+
+只返回 JSON，不要 Markdown：
+{{"title":"...","bullets":["...","...","...","...","..."],"description":"...","search_terms":"...","a_plus_outline":["...","...","..."]}}"""
+
+
+def chat(messages: list[dict[str, str]], temperature: float = 0.4, max_tokens: int = 1400) -> tuple[str, dict[str, int]]:
+    if not available():
+        raise LLMError("未启用 live 模型：检查 YF_MODEL_MODE / YF_MODEL_BASE_URL / YF_MODEL_API_KEY")
+    url = settings.model_base_url.rstrip("/") + "/chat/completions"
+    try:
+        response = httpx.post(
+            url,
+            headers={
+                "Authorization": f"Bearer {settings.model_api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": settings.model_name or "deepseek-chat",
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+            timeout=90,
+        )
+    except httpx.HTTPError as exc:
+        raise LLMError(f"模型请求失败：{type(exc).__name__}") from exc
+
+    if response.status_code >= 400:
+        raise LLMError(f"模型返回 HTTP {response.status_code}: {response.text[:200]}")
+
+    payload = response.json()
+    try:
+        content = payload["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMError("模型响应结构异常") from exc
+    usage = payload.get("usage") or {}
+    return content, {
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "completion_tokens": int(usage.get("completion_tokens") or 0),
+        "total_tokens": int(usage.get("total_tokens") or 0),
+    }
+
+
+def generate_listing(data: Any, variant: str) -> dict[str, Any]:
+    content, usage = chat(
+        [
+            {
+                "role": "system",
+                "content": "你是资深 Amazon 跨境 Listing 运营，只输出严格 JSON，不解释。",
+            },
+            {"role": "user", "content": _prompt(data, variant)},
+        ],
+        temperature=0.3 if variant == "A" else 0.7,
+        max_tokens=1400,
+    )
+    listing = normalize_listing(json.loads(_strip_json(content)))
+    return {"listing": listing, "usage": usage}

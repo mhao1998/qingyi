@@ -1,0 +1,88 @@
+import axios from 'axios';
+import type {
+  EvidenceItem,
+  RunEvent,
+  Task,
+  TaskStateResponse,
+} from '../types';
+
+const http = axios.create({ baseURL: '/api', timeout: 120000 });
+
+export const api = {
+  listTasks: () => http.get<Task[]>('/tasks').then((r) => r.data),
+  getTask: (id: string) => http.get<Task>(`/tasks/${id}`).then((r) => r.data),
+  createTask: (payload: Record<string, unknown>) =>
+    http.post<Task>('/tasks', payload).then((r) => r.data),
+  runTask: (id: string) => http.post<TaskStateResponse>(`/tasks/${id}/run`).then((r) => r.data),
+  cancelTask: (id: string) => http.post<Task>(`/tasks/${id}/cancel`).then((r) => r.data),
+  deleteTask: (id: string) => http.delete(`/tasks/${id}`).then(() => undefined),
+  getState: (id: string) => http.get<TaskStateResponse>(`/tasks/${id}/state`).then((r) => r.data),
+  resumeGate: (id: string, gate: string, body: Record<string, unknown>) =>
+    http.post<TaskStateResponse>(`/tasks/${id}/gates/${gate}/resume`, body).then((r) => r.data),
+  regenerateMaterial: (id: string, needId: string) =>
+    http.post(`/tasks/${id}/materials/${needId}/regenerate`).then((r) => r.data),
+  getEvents: (id: string) =>
+    http.get<{ events: RunEvent[] }>(`/tasks/${id}/events`).then((r) => r.data.events),
+  getEvidence: (id: string) =>
+    http.get<{ evidence: EvidenceItem[] }>(`/tasks/${id}/evidence`).then((r) => r.data.evidence),
+  getPackage: (id: string, format: 'json' | 'markdown') =>
+    http.get<Record<string, any>>(`/tasks/${id}/package`, { params: { format } }).then((r) => r.data),
+  getTaskMaterials: (taskId: string) =>
+    http.get<Record<string, any>>(`/tasks/${taskId}/materials`).then((r) => r.data),
+  decideMaterial: (taskId: string, needId: string, payload: Record<string, unknown>) =>
+    http.post<Record<string, any>>(`/tasks/${taskId}/materials/${needId}/decision`, payload).then((r) => r.data),
+  revokeMaterialDecision: (taskId: string, needId: string) =>
+    http.delete<Record<string, any>>(`/tasks/${taskId}/materials/${needId}/decision`).then((r) => r.data),
+  updateContent: (taskId: string, payload: Record<string, unknown>) =>
+    http.put<Record<string, any>>(`/tasks/${taskId}/content`, payload).then((r) => r.data),
+  rereviewTask: (taskId: string) =>
+    http.post<Record<string, any>>(`/tasks/${taskId}/re-review`).then((r) => r.data),
+  recordAmazonRun: (taskId: string, payload: Record<string, unknown>) =>
+    http.post<Record<string, any>>(`/tasks/${taskId}/amazon-runs`, payload).then((r) => r.data),
+  listMaterials: (productId = '') =>
+    http.get<Record<string, any>>('/materials', { params: { product_id: productId } }).then((r) => r.data),
+  listRules: (platform = '') =>
+    http.get<Record<string, any>>('/rules', { params: { platform } }).then((r) => r.data),
+  getPlatformTools: () => http.get<Record<string, any>>('/mcp-platform/tools').then((r) => r.data),
+  searchPlatformTools: (q: string, limit = 5) =>
+    http.get<Record<string, any>>('/mcp-platform/tools/search', { params: { q, limit } }).then((r) => r.data),
+  getSkills: () => http.get<Record<string, any>>('/skills').then((r) => r.data),
+  getAgentIntents: () => http.get<Record<string, any>>('/agents/intents').then((r) => r.data),
+  routeAgent: (payload: { intent: string; platform: string; inputs: string[] }) =>
+    http.post<Record<string, any>>('/agents/route', payload).then((r) => r.data),
+  getEvalSummary: () => http.get<Record<string, any>>('/eval/summary').then((r) => r.data),
+  getCnCandidates: () => http.get<Record<string, any>>('/cn-candidates').then((r) => r.data),
+  listCandidates: (params: Record<string, unknown>) =>
+    http.get<Record<string, any>>('/candidates', { params }).then((r) => r.data),
+  getCandidate: (candidateId: string) =>
+    http.get<Record<string, any>>(`/candidates/${candidateId}`).then((r) => r.data),
+  collectCandidates: (payload: Record<string, unknown>) =>
+    http.post<Record<string, any>>('/candidates/collect', payload, { timeout: 180000 }).then((r) => r.data),
+  getCandidateScorecard: (candidateId: string) =>
+    http.get<Record<string, any>>(`/qualification/${candidateId}/scorecard`).then((r) => r.data),
+  getEvalTask: (taskId: string) =>
+    http.get<Record<string, any>>(`/eval/task/${taskId}`).then((r) => r.data),
+  getReviewAnalysis: (productId: string) =>
+    http
+      .get<Record<string, any>>('/ops/review-analysis', { params: { product_id: productId } })
+      .then((r) => r.data),
+  getAdDiagnosis: (productId: string) =>
+    http
+      .get<Record<string, any>>('/ops/ad-diagnosis', { params: { product_id: productId } })
+      .then((r) => r.data),
+  shopeeStatus: () => http.get<Record<string, any>>('/shopee/status').then((r) => r.data),
+  shopeeCategories: (site: string, language = 'zh-CN') =>
+    http.get<Record<string, any>>('/shopee/categories', { params: { site, language } }).then((r) => r.data),
+  shopeeSiteOverview: (site: string, days = 7, endDate = '') =>
+    http
+      .get<Record<string, any>>('/shopee/site-overview', { params: { site, days, end_date: endDate } })
+      .then((r) => r.data),
+  shopeeCategoryOverview: (site: string, level = 1, date = '') =>
+    http
+      .get<Record<string, any>>('/shopee/category-overview', { params: { site, level, date } })
+      .then((r) => r.data),
+  shopeeItemRanking: (params: Record<string, unknown>) =>
+    http.get<Record<string, any>>('/shopee/item-ranking', { params }).then((r) => r.data),
+  shopeeWordRanking: (params: Record<string, unknown>) =>
+    http.get<Record<string, any>>('/shopee/word-ranking', { params }).then((r) => r.data),
+};
