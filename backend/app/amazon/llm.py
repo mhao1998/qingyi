@@ -43,7 +43,7 @@ def _config(profile: str = "default") -> dict[str, str]:
         "profile": profile or "default",
         "base_url": (resolved.base_url or settings.model_base_url).strip(),
         "api_key": (resolved.api_key or settings.model_api_key).strip(),
-        "model": (resolved.model or settings.model_name or "deepseek-chat").strip(),
+        "model": (resolved.model or settings.model_name).strip(),
         "source": resolved.source if resolved.base_url else "env",
         "inherited": "1" if inherited else "0",
     }
