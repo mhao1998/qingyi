@@ -1,4 +1,4 @@
-param(
+﻿param(
   [ValidateSet('start', 'stop', 'restart', 'status')]
   [string]$Action = 'start'
 )

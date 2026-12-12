@@ -1,13 +1,4 @@
-# 启动 5180 统一网关：静态原型 + /admin 管理台 + /api 代理到 8190
-# 用法：cd D:\workspace\yf-listing-agent; .\start-gateway.ps1
-
-$ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Python = Join-Path $Root ".venv\Scripts\python.exe"
-if (-not (Test-Path $Python)) {
-    $Python = "python"
-}
-
-Write-Host "统一网关: http://localhost:5180/agents.html"
-Write-Host "MCP 管理台: http://localhost:5180/admin/"
-& $Python (Join-Path $Root "gateway.py")
+﻿# 已废弃：5180 静态原型网关已冻结为设计参考，不再纳入统一启动脚本。
+# 如需临时查看原型，直接进入 prototype\directory 用任意静态服务器托管即可。
+Write-Host "start-gateway.ps1 已废弃：5180 网关冻结为设计参考，不参与主链路" -ForegroundColor Yellow
+Write-Host "主平台请用：.\scripts\dev.ps1 start" -ForegroundColor Yellow

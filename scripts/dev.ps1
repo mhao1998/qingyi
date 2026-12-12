@@ -1,0 +1,135 @@
+﻿# qingyi 统一启动编排：后端 / 前端 / MCP 平台 / MCP 管理台
+# 用法：
+#   .\scripts\dev.ps1 start          启动全部（已在跑的跳过）
+#   .\scripts\dev.ps1 status         看端口与健康状态
+#   .\scripts\dev.ps1 stop           停止全部
+#   .\scripts\dev.ps1 restart -Only backend,frontend
+#
+# 设计要点：服务用 WMI 拉成独立进程并写固定日志文件，不挂在当前终端下，
+# 所以重启不会产生「后台任务失败」之类的噪音，也可以关掉终端继续跑。
+
+param(
+  [ValidateSet('start', 'stop', 'restart', 'status')]
+  [string]$Action = 'start',
+  [string[]]$Only = @()
+)
+
+$ErrorActionPreference = 'Stop'
+# 支持 -Only backend,frontend 与 -Only backend -Only frontend 两种写法
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$Root = Split-Path -Parent $PSScriptRoot
+$LogDir = Join-Path $Root 'data\logs'
+$Python = 'C:\Users\admin\AppData\Local\Programs\Python\Python313\python.exe'
+
+if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Force -Path $LogDir | Out-Null }
+
+$Services = @(
+  @{
+    Name    = 'backend'
+    Port    = 8010
+    WorkDir = Join-Path $Root 'backend'
+    Command = "& '$Python' -m uvicorn app.main:app --host 127.0.0.1 --port 8010"
+    Health  = 'http://127.0.0.1:8010/health'
+  },
+  @{
+    Name    = 'frontend'
+    Port    = 5173
+    WorkDir = Join-Path $Root 'frontend'
+    Command = 'npm run dev'
+    Health  = 'http://127.0.0.1:5173/'
+  },
+  @{
+    Name    = 'mcp-platform'
+    Port    = 8190
+    WorkDir = Join-Path $Root 'mcp-platform'
+    Command = 'mvn -q spring-boot:run'
+    Health  = 'http://127.0.0.1:8190/'
+  },
+  @{
+    Name    = 'mcp-admin'
+    Port    = 5174
+    WorkDir = Join-Path $Root 'mcp-platform\admin-web'
+    Command = 'npm run dev'
+    Health  = 'http://127.0.0.1:5174/'
+  }
+)
+
+function Get-Selected {
+  if ($Only.Count -eq 0) { return $Services }
+  $unknown = $Only | Where-Object { $_ -notin $Services.Name }
+  if ($unknown) { throw "未知服务：$($unknown -join ', ')；可选：$($Services.Name -join ', ')" }
+  return $Services | Where-Object { $_.Name -in $Only }
+}
+
+function Get-PortOwner([int]$Port) {
+  $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if ($listener) { return [int]$listener.OwningProcess }
+  return $null
+}
+
+function Show-Status {
+  foreach ($svc in (Get-Selected)) {
+    $owner = Get-PortOwner $svc.Port
+    if (-not $owner) {
+      Write-Output ("{0,-13} 端口 {1,-5} 未运行" -f $svc.Name, $svc.Port)
+      continue
+    }
+    $health = 'n/a'
+    try {
+      $health = (Invoke-WebRequest -Uri $svc.Health -TimeoutSec 4).StatusCode
+    } catch {
+      $health = 'unreachable'
+    }
+    Write-Output ("{0,-13} 端口 {1,-5} pid {2,-6} 健康 {3}" -f $svc.Name, $svc.Port, $owner, $health)
+  }
+}
+
+function Start-Service2($svc) {
+  if (Get-PortOwner $svc.Port) {
+    Write-Output ("{0,-13} 已在运行，跳过" -f $svc.Name)
+    return
+  }
+  $logFile = Join-Path $LogDir ("{0}.out.log" -f $svc.Name)
+  $inner = "Set-Location '$($svc.WorkDir)'; $($svc.Command) *>&1 | Out-File -FilePath '$logFile' -Append"
+  $commandLine = "powershell -NoProfile -Command `"$inner`""
+  $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+    CommandLine      = $commandLine
+    CurrentDirectory = $svc.WorkDir
+  }
+  if ($created.ReturnValue -ne 0) {
+    Write-Output ("{0,-13} 启动失败，WMI 返回 {1}" -f $svc.Name, $created.ReturnValue)
+    return
+  }
+  for ($i = 0; $i -lt 40; $i++) {
+    Start-Sleep -Milliseconds 500
+    if (Get-PortOwner $svc.Port) { break }
+  }
+  $owner = Get-PortOwner $svc.Port
+  if ($owner) {
+    Write-Output ("{0,-13} 已启动 pid {1}，日志 {2}" -f $svc.Name, $owner, $logFile)
+  } else {
+    Write-Output ("{0,-13} 20 秒内未监听 {1}，请看日志 {2}" -f $svc.Name, $svc.Port, $logFile)
+  }
+}
+
+function Stop-Service2($svc) {
+  $owner = Get-PortOwner $svc.Port
+  if (-not $owner) {
+    Write-Output ("{0,-13} 未运行" -f $svc.Name)
+    return
+  }
+  Stop-Process -Id $owner -Force
+  for ($i = 0; $i -lt 20; $i++) {
+    Start-Sleep -Milliseconds 250
+    if (-not (Get-PortOwner $svc.Port)) { break }
+  }
+  Write-Output ("{0,-13} 已停止 pid {1}" -f $svc.Name, $owner)
+}
+
+switch ($Action) {
+  'start' { foreach ($svc in (Get-Selected)) { Start-Service2 $svc } }
+  'stop' { foreach ($svc in (Get-Selected)) { Stop-Service2 $svc } }
+  'restart' { foreach ($svc in (Get-Selected)) { Stop-Service2 $svc }; foreach ($svc in (Get-Selected)) { Start-Service2 $svc } }
+  'status' { Show-Status }
+}

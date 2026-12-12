@@ -243,22 +243,36 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 
 ## 快速开始
 
+### 方式一：本地脚本（推荐开发用）
+
 ```powershell
-# 终端 1：后端
-cd D:\workspace\yf-listing-agent
-.\start.ps1
+# 全部服务：后端 8010 + 前端 5173 + MCP 平台 8190 + MCP 管理台 5174
+.\scripts\dev.ps1 start
 
-# 终端 2：前端
-cd D:\workspace\yf-listing-agent
-.\start-web.ps1
+# 只看状态 / 只重启后端和前端 / 全部停止
+.\scripts\dev.ps1 status
+.\scripts\dev.ps1 restart -Only backend,frontend
+.\scripts\dev.ps1 stop
+```
 
-# 终端 3：MCP 平台（需先初始化 MySQL 数据库 yf_listing_mcp）
-cd D:\workspace\yf-listing-agent
-.\start-mcp.ps1
+脚本用 WMI 拉起独立进程，日志固定在 `data/logs/{服务名}.out.log`，关掉终端也不会退出；
+已在运行的端口会自动跳过。注意：MCP 平台（8190）需要本机有 Maven + JDK17，缺 Maven 时该服务会启动失败，其余服务不受影响。
 
-# 终端 4：5180 统一网关（静态原型 + /admin 管理台 + /api 代理）
-cd D:\workspace\yf-listing-agent
-.\start-gateway.ps1
+### 方式二：Docker（一条命令）
+
+```powershell
+docker compose up --build
+# 前端 http://127.0.0.1:5173  → nginx 托管静态产物并把 /api 反代到后端容器
+# 后端 http://127.0.0.1:8010
+```
+
+数据落在宿主机 `./data`，容器重建不丢；生产部署务必覆盖 `YF_AUTH_SECRET` 与 `YF_AUTH_DEFAULT_PASSWORD`。
+
+### 方式三：容器里只跑后端
+
+```powershell
+docker build -t qingyi-backend .\backend
+docker run --rm -p 8010:8000 -v "${PWD}/data:/app/data" qingyi-backend
 ```
 
 打开：
@@ -271,13 +285,45 @@ cd D:\workspace\yf-listing-agent
 - Agent 编排：http://127.0.0.1:5173/agents
 - 评测页：http://127.0.0.1:5173/eval
 - 健康检查：http://127.0.0.1:8010/health
+- 指标（Prometheus）：http://127.0.0.1:8010/metrics
+- 指标（人看）：http://127.0.0.1:8010/api/system/metrics（需登录）
 - 接口文档：http://127.0.0.1:8010/docs
 - MCP Server：http://127.0.0.1:8190/mcp
 - MCP 工具台：http://127.0.0.1:5173/mcp（FastAPI 工具目录，11 个工具 / 6 个业务工具）
 - 独立 Vue 管理台：http://127.0.0.1:5174（MySQL `yf_listing_mcp` 已初始化；写入 2 个公开 HTTP API：候选池元信息、模型状态；本地 demo 账号 `demo-admin / admin123`）
-- 统一网关入口：http://localhost:5180/agents.html
-  - MCP 管理台（同端口）：http://localhost:5180/admin/
-  - `/api/*` 由网关转发到 MCP 平台 8190
+
+> `5180` 是早期静态原型网关（含 `/admin/` 与 `/api` 代理），已冻结为设计参考，不参与主链路，也不再纳入统一启动脚本。
+
+## 登录与权限
+
+主平台所有 `/api/*` 业务接口默认需要登录（`/health`、`/metrics`、`/docs`、登录接口、MCP 服务间接口与 `/reports/` 静态产物除外）。
+
+- 首次启动且库里没有账号时，自动创建管理员 `admin / qingyi123`（可用 `YF_AUTH_DEFAULT_PASSWORD` 覆盖），**上线前必须改掉**。
+- 令牌是 HS256 JWT，默认 12 小时，同时支持两种携带方式：
+  - 浏览器：`HttpOnly` Cookie（`yf_token`），所以素材图片、下载、导出这些 `<img>` / `window.open` 请求也能带上身份；
+  - 脚本/第三方：`Authorization: Bearer <token>`。
+- 角色：`ADMIN`（账号管理）/ `OPERATOR`（日常运营）/ `REVIEWER`（审核）。
+- 相关接口：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`GET|POST /api/auth/users`（仅 ADMIN）。
+- 前端未登录自动渲染登录页；任一接口返回 401 时由 axios 拦截器派发事件，统一切回登录态。
+
+## 可观测性
+
+- 访问日志是单行 JSON，字段含 `request_id / method / path / status / duration_ms / user`，写入 `data/logs/backend.out.log`。
+- 请求 ID 优先沿用调用方传入的 `X-Request-ID`，并在响应头原样返回，便于前后端对齐一次请求。
+- `/metrics` 输出 Prometheus 文本（按路由模板聚合，避免任务 ID 造成标签爆炸）；`/api/system/metrics` 输出各路由 P50/P95 与 5xx 计数。
+- 指标是进程内统计，多副本部署时应替换为 Prometheus 客户端并把锁换成 Redis。
+
+## 测试
+
+```powershell
+cd backend
+python -m unittest discover -s tests          # 80 条，约 3 秒
+cd ..\frontend
+npm run typecheck; npm run build
+```
+
+测试覆盖：口令哈希与 JWT 校验、鉴权中间件与角色越权、任务主链路（建任务 → G1 → G2 → 内容编辑 → 审核过期 → 重新审核）、重复 Gate 提交冲突、任务级并发锁、列表分页。CI 见 `.github/workflows/ci.yml`，依赖用 `backend/requirements.lock.txt` 锁定。
+
 
 > 素材库页面已按反馈移除；素材数据仍用于合格判定第二关，数据引擎与管理台能力保留。
 
