@@ -306,15 +306,15 @@ class TaskFlowApiTest(unittest.TestCase):
         next_brief = body["state"]["product_brief"]
         self.assertEqual(next_brief["version"], brief["version"] + 1)
         self.assertAlmostEqual(next_brief["target_price"], brief["target_price"] + 5, places=2)
-        # 没手动传 target_margin 时，按成本表把毛利率一起折算
+        # 没手动传 target_margin 时，按固定成本 + 新价折算的变动成本重算毛利
         cost = brief["cost_breakdown"]
-        total_cost = sum(
-            float(cost.get(key) or 0)
-            for key in ("product", "shipping", "commission", "fba", "ads", "returns", "tax")
-        )
+        fixed = sum(float(cost.get(key) or 0) for key in ("product", "shipping", "fba", "tax"))
         price = brief["target_price"] + 5
-        expected_margin = round(max(0.0, min(1.0, (price - total_cost) / price)), 4)
+        expected_margin = round(max(0.0, min(1.0, (price - (fixed + price * 0.27)) / price)), 4)
         self.assertAlmostEqual(next_brief["target_margin"], expected_margin, places=4)
+        self.assertAlmostEqual(
+            next_brief["cost_breakdown"]["commission"], round(price * 0.15, 2), places=2
+        )
         self.assertEqual(next_brief["core_selling_point"], "免安装折叠，60L 大容量，适合小户型")
         self.assertEqual(len(next_brief["secondary_points"]), 3)
         events = self.client.get(f"/api/tasks/{task_id}/events").json()["events"]
@@ -332,10 +332,9 @@ class TaskFlowApiTest(unittest.TestCase):
     def test_update_brief_rejects_price_below_break_even(self) -> None:
         task_id = self._create_and_run()
         self._approve_g1(task_id)
-        brief = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]["product_brief"]
         updated = self.client.put(
             f"/api/tasks/{task_id}/brief",
-            json={"target_price": round(float(brief["break_even_price"]) - 1, 2)},
+            json={"target_price": 5.0},
         )
         self.assertEqual(updated.status_code, 422)
 

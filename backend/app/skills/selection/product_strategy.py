@@ -290,6 +290,39 @@ def build_brief(
     return brief, comparison
 
 
+def reprice_target(brief: dict[str, Any], target_price: float) -> dict[str, Any]:
+    """只改目标价：固定成本不动，佣金/广告/退货按新价重算，避免用旧价折算毛利。"""
+
+    cost = brief.get("cost_breakdown") or {}
+    product_cost = float(cost.get("product") or 0)
+    shipping_cost = float(cost.get("shipping") or 0)
+    fba = float(cost.get("fba") or 0)
+    tax = float(cost.get("tax") or 0)
+    commission = target_price * COMMISSION_PCT
+    ads = target_price * ADS_PCT
+    returns = target_price * RETURNS_PCT
+    total_cost = product_cost + shipping_cost + commission + fba + ads + returns + tax
+    margin = (target_price - total_cost) / target_price if target_price > 0 else 0.0
+    break_even = (product_cost + shipping_cost + fba + tax) / (
+        1 - COMMISSION_PCT - ADS_PCT - RETURNS_PCT
+    )
+    if target_price < break_even:
+        raise ValueError(f"目标价 {target_price:.2f} 低于盈亏平衡价 {break_even:.2f}")
+    return {
+        "cost_breakdown": CostBreakdown(
+            product=round2(product_cost),
+            shipping=round2(shipping_cost),
+            commission=round2(commission),
+            fba=fba,
+            ads=round2(ads),
+            returns=round2(returns),
+            tax=tax,
+        ).model_dump(),
+        "target_margin": round(max(0.0, min(1.0, margin)), 4),
+        "break_even_price": round2(break_even),
+    }
+
+
 def reprice_with_supplier(brief: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
     """换供应商后按同一套公式重算成本表、盈亏平衡价、毛利、MOQ 与交期。
 

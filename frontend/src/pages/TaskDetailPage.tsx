@@ -17,6 +17,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import AgentPipeline from '../ops/AgentPipeline';
+import AdviceCard from '../ops/task-detail/AdviceCard';
+import TracePanel from '../ops/task-detail/TracePanel';
 import {
   EvidenceTab,
   ListingTab,
@@ -494,6 +496,9 @@ export default function TaskDetailPage() {
         onRun={runTask}
         onEdit={openBriefEditor}
       />
+      {gate === 'G2' ? (
+        <AdviceCard brief={brief} comparison={values.supplier_comparison} />
+      ) : null}
       <TaskSourceCard task={task} candidate={candidate} />
       {values.shopee_market ? <ShopeeSnapshotCard market={values.shopee_market} /> : null}
       <AgentTables
@@ -619,6 +624,7 @@ export default function TaskDetailPage() {
               ),
             },
             { key: 'review', label: '审核', children: <ReviewTab taskId={taskId} report={report} issues={issues} /> },
+            { key: 'trace', label: 'Agent 轨迹', children: <TracePanel events={events} /> },
             { key: 'evidence', label: '证据与事件', children: <EvidenceTab evidence={evidence} events={events} /> },
             {
               key: 'package',

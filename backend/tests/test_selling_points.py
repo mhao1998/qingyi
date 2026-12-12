@@ -211,6 +211,29 @@ class BuildBriefTest(unittest.TestCase):
         self.assertIn("under-bed spaces", draft.description)
 
 
+class RepriceTargetTest(unittest.TestCase):
+    def test_只改价重算变动成本(self) -> None:
+        brief = {
+            "target_price": 40.0,
+            "cost_breakdown": {
+                "product": 5.0,
+                "shipping": 1.0,
+                "fba": 5.1,
+                "tax": 0.0,
+                "commission": 6.0,
+                "ads": 4.0,
+                "returns": 0.8,
+            },
+        }
+        result = product_strategy.reprice_target(brief, 30.0)
+        self.assertAlmostEqual(result["cost_breakdown"]["commission"], 4.5, places=2)
+        self.assertAlmostEqual(result["cost_breakdown"]["ads"], 3.0, places=2)
+        self.assertAlmostEqual(result["cost_breakdown"]["product"], 5.0, places=2)
+        expected = round((30 - (5 + 1 + 5.1 + 4.5 + 3.0 + 0.6)) / 30, 4)
+        self.assertAlmostEqual(result["target_margin"], expected, places=4)
+        self.assertLessEqual(result["break_even_price"], 30.0)
+
+
 class ListingPainBulletTest(unittest.TestCase):
     """痛点卖点要真的进 Listing 五点，而不是只留在 brief 里。"""
 
