@@ -56,6 +56,7 @@ export interface ProductBrief {
   target_locale: string;
   core_selling_point: string;
   secondary_points: string[];
+  selling_point_basis?: string[];
   spec_table: Record<string, string>;
   target_price: number;
   break_even_price: number;

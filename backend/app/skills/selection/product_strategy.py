@@ -19,6 +19,7 @@ from .common import format_fact, make_evidence, round2
 from .competitor_analysis import CompetitorAnalysisResult
 from .market_research import MarketResearchResult
 from .review_insight import ReviewInsightResult
+from . import selling_points
 
 USD_CNY = 7.2
 COMMISSION_PCT = 0.15
@@ -235,6 +236,8 @@ def build_brief(
     recommended = next(
         q for q in evaluation.quotes if q.supplier_id == evaluation.recommended_supplier_id
     )
+    # 基线卖点 + 差评痛点/竞品弱点 → 副卖点，依据一并写进 brief
+    plan = selling_points.build(core, secondary, review, competitor)
     brief = ProductBrief(
         brief_id=f"brief_{task_id}_v1",
         task_id=task_id,
@@ -246,8 +249,9 @@ def build_brief(
         target_locale=locale,
         target_user=target_user,
         usage_scenarios=scenarios,
-        core_selling_point=core,
-        secondary_points=secondary,
+        core_selling_point=plan.core,
+        secondary_points=plan.secondary,
+        selling_point_basis=plan.basis,
         spec_table=spec_table,
         package_content=package_content,
         warranty=fact_map.get("warranty", "12 months"),

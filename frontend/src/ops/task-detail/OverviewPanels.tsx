@@ -430,7 +430,13 @@ export function OpportunityCards({
             items={[
               { key: 'name', label: '产品', children: brief.product_name },
               { key: 'user', label: '目标用户', children: brief.target_user },
-              { key: 'core', label: '主卖点', children: brief.core_selling_point },
+              { key: 'core', label: '主卖点', children: brief.core_selling_point, span: 2 },
+              {
+                key: 'secondary',
+                label: '副卖点',
+                children: brief.secondary_points?.join(' / ') || '—',
+                span: 2,
+              },
               { key: 'price', label: '目标价', children: brief.target_price },
               { key: 'margin', label: '目标毛利', children: brief.target_margin },
               { key: 'moq', label: 'MOQ', children: brief.moq },
@@ -438,6 +444,20 @@ export function OpportunityCards({
               { key: 'evidence', label: '证据数', children: brief.evidence_ids?.length || 0 },
             ]}
           />
+          {brief.selling_point_basis?.length ? (
+            <div style={{ marginTop: 8 }}>
+              <Text type="secondary">卖点依据（自动生成）</Text>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {brief.selling_point_basis.map((line) => (
+                  <li key={line}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {line}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </Card>
       )}
     </>
