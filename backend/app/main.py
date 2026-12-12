@@ -1665,6 +1665,14 @@ def task_materials(task_id: str) -> dict:
         for image in graph_repo.list_task_images(task_id)
     ]
 
+    review_summary = {
+        "total": len(needs),
+        "approved": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "APPROVED"),
+        "rejected": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "REJECTED"),
+        "pending": sum(1 for need in needs if need["need_id"] not in reviews),
+    }
+    advice_state = {"material_matches": matches, "review_summary": review_summary}
+
     return {
         "task_id": task_id,
         "task": task,
@@ -1675,13 +1683,10 @@ def task_materials(task_id: str) -> dict:
         "matches": matches,
         "library": library,
         "listing_images": listing_images,
-        "advice": material_advice.advise({"material_matches": matches}),
-        "review_summary": {
-            "total": len(needs),
-            "approved": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "APPROVED"),
-            "rejected": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "REJECTED"),
-            "pending": sum(1 for need in needs if need["need_id"] not in reviews),
-        },
+        "advice": material_advice.advise(
+            advice_state, cache_key=f"material:{task_id}:{revision}:{len(matches)}"
+        ),
+        "review_summary": review_summary,
     }
 
 

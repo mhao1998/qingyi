@@ -221,6 +221,7 @@ interface MaterialTabProps {
   materials: MaterialMatch[];
   materialReview?: Record<string, any>;
   advice?: Array<Record<string, any>>;
+  adviceSource?: string;
   nodeStatus: (node: string) => string;
   onOpenMaterials: () => void;
   onRegenerate: (needId: string) => void;
@@ -230,6 +231,7 @@ export function MaterialTab({
   materials,
   materialReview,
   advice,
+  adviceSource,
   nodeStatus,
   onOpenMaterials,
   onRegenerate,
@@ -269,7 +271,7 @@ export function MaterialTab({
         <Card
           size="small"
           title="选片建议"
-          extra={<Text type="secondary">规则生成 · 人工确认</Text>}
+          extra={<Text type="secondary">{adviceSource || '规则生成 · 人工确认'}</Text>}
         >
           <Space direction="vertical" style={{ width: '100%' }} size={8}>
             {advice.map((item, index) => (

@@ -79,6 +79,30 @@ def search_materials(
     return hits
 
 
+def _search_once(
+    task_id: str,
+    product_id: str | None,
+    need: MaterialNeed,
+    query: str,
+    source: str,
+    attempt: int,
+) -> tuple[Any, list[Any], float]:
+    hits = search_materials(query, top_k=RECALL_TOP_K, product_id=product_id)
+    candidates = rerank.rerank(hits, need.preferred_asset_types, top_k=RERANK_TOP_K)
+    best = candidates[0] if candidates else None
+    best_score = float(best.score) if best else 0.0
+    repo.record_event(
+        task_id,
+        "material_retrieval",
+        "TOOL_CALL",
+        "RUNNING",
+        output_summary=(
+            f"attempt {attempt} ({source}): {query} → hits={len(hits)} best={best_score:.3f}"
+        ),
+    )
+    return best, candidates, best_score
+
+
 def match_need_with_retry(
     task_id: str,
     product_id: str | None,
@@ -87,25 +111,53 @@ def match_need_with_retry(
     min_score: float = MIN_SCORE,
     max_attempts: int = MAX_ATTEMPTS,
 ) -> tuple[MaterialMatch, list[dict[str, Any]]]:
-    """按查询变体重试，直到命中阈值；全部失败才走兜底图。"""
+    """首轮用原查询；失败后优先让模型基于工具 schema 选后续查询，再回退固定变体。"""
+
+    from . import tool_agent
 
     attempts: list[dict[str, Any]] = []
-    candidates: list[Any] = []
-    best_score = 0.0
-    for index, query in enumerate(_queries(need.query, max_attempts), start=1):
-        hits = search_materials(query, top_k=RECALL_TOP_K, product_id=product_id)
-        candidates = rerank.rerank(hits, need.preferred_asset_types, top_k=RERANK_TOP_K)
-        best = candidates[0] if candidates else None
-        best_score = float(best.score) if best else 0.0
-        attempts.append(
-            {"attempt": index, "query": query, "hits": len(hits), "best": round(best_score, 4)}
+    first_query = (need.query or "").strip() or "product photo"
+    best, candidates, best_score = _search_once(
+        task_id, product_id, need, first_query, "fixed", 1
+    )
+    attempts.append(
+        {"attempt": 1, "query": first_query, "hits": len(candidates), "best": round(best_score, 4), "source": "fixed"}
+    )
+    if best and best.score >= min_score:
+        return (
+            MaterialMatch(
+                need_id=need.need_id,
+                asset_type=best.asset_type,
+                material_id=best.material_id,
+                rerank_score=best.score,
+                status="MATCHED",
+                candidates=candidates,
+            ),
+            attempts,
         )
-        repo.record_event(
-            task_id,
-            "material_retrieval",
-            "TOOL_CALL",
-            "RUNNING",
-            output_summary=f"attempt {index}: {query} → hits={len(hits)} best={best_score:.3f}",
+
+    model_queries: list[str] = []
+    if tool_agent.available():
+        try:
+            model_queries = tool_agent.next_queries(
+                task_id,
+                need,
+                {"query": first_query, "candidates": len(candidates), "best": round(best_score, 4)},
+            )
+        except Exception:
+            model_queries = []
+    planned: list[tuple[str, str]] = (
+        [(query, "model") for query in model_queries]
+        if model_queries
+        else [(query, "fixed") for query in _queries(need.query, max_attempts)[1:]]
+    )
+
+    for offset, (query, source) in enumerate(planned[: max_attempts - 1], start=2):
+        best, candidates, best_score = _search_once(
+            task_id, product_id, need, query, source, offset
+        )
+        attempts.append(
+            {"attempt": offset, "query": query, "hits": len(candidates), "best": round(best_score, 4), "source": source}
         )
         if best and best.score >= min_score:
             return (

@@ -64,6 +64,7 @@ export default function TaskDetailPage() {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [materialReview, setMaterialReview] = useState<Record<string, any>>();
   const [materialAdvice, setMaterialAdvice] = useState<Array<Record<string, any>>>([]);
+  const [materialAdviceSource, setMaterialAdviceSource] = useState('规则生成 · 人工确认');
   const [listingImages, setListingImages] = useState<any[]>([]);
   const [briefHistory, setBriefHistory] = useState<Array<Record<string, any>>>([]);
   const [advice, setAdvice] = useState<Record<string, any>>();
@@ -95,7 +96,12 @@ export default function TaskDetailPage() {
         .then((data) => {
           setMaterialReview(data?.review_summary);
           setListingImages(data?.listing_images || []);
-          setMaterialAdvice(data?.advice || []);
+          setMaterialAdvice(data?.advice?.items || []);
+          setMaterialAdviceSource(
+            data?.advice?.source === 'llm'
+              ? `模型生成 · 已校验${data?.advice?.model ? `（${data.advice.model}）` : ''}`
+              : '规则生成 · 人工确认',
+          );
         })
         .catch(() => setMaterialReview(undefined));
       const candidates = stateData.state?.opportunity_candidates || [];
@@ -646,6 +652,7 @@ export default function TaskDetailPage() {
                   materials={materials}
                   materialReview={materialReview}
                   advice={materialAdvice}
+                  adviceSource={materialAdviceSource}
                   nodeStatus={materialNodeStatus}
                   onOpenMaterials={() => navigate(`/materials?task=${taskId}`)}
                   onRegenerate={regenerate}
