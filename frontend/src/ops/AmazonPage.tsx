@@ -32,165 +32,41 @@ import { api } from '../api/client';
 import { downloadUrl } from '../download';
 import { errorText } from '../error-text';
 import { PageHead } from './ui';
+import type { AmazonView, FormState } from './amazon/constants';
+import {
+  AMAZON_CATEGORIES,
+  CATEGORY_MAP,
+  FALLBACK,
+  IMAGE_SOURCE_LABEL,
+  REVIEW_TEMPLATE,
+  ADS_TEMPLATE,
+  INVENTORY_TEMPLATE,
+  THB_TO_USD,
+  taskAmazonCategory,
+} from './amazon/constants';
+import {
+  candidateDraftText,
+  download,
+  parseLines,
+  parseSpecs,
+  specText,
+} from './amazon/helpers';
+import {
+  AbPanel,
+  AdsPanel,
+  CompliancePanel,
+  EvalPanel,
+  KeywordPanel,
+  KnowledgePanel,
+  ListingPanel,
+  ReviewPanel,
+} from './amazon/ResultPanels';
 import './ops.css';
 
 const { Text } = Typography;
 const STORE = window.YF_STORE;
 
-type AmazonView = 'package' | 'inventory' | 'history';
-
-type FormState = {  product_name: string;
-  category: string;
-  brand: string;
-  target_price: number;
-  target_user: string;
-  usage_scenarios: string[];
-  selling_points: string[];
-  specs: Record<string, string>;
-  keywords: string[];
-  competitor_titles: string[];
-  reviews: any[];
-  ads: Record<string, number>;
-  gtin: string;
-  manufacturer: string;
-  country_of_origin: string;
-  certification: string;
-};
-
-const REVIEW_TEMPLATE = 'rating,title,body\n5,Great,Holds all my blankets\n2,Flimsy,The sides cave in\n1,Damaged,Corner was cracked\n';
-const ADS_TEMPLATE = 'impressions,clicks,orders,spend,sales\n60000,480,24,120,719.76\n60000,480,24,120,719.76\n';
-const INVENTORY_TEMPLATE = 'sku,on_hand,inbound,units_sold_30d,lead_time_days,safety_days,moq,pack_size\nBOX-60L,100,50,900,20,10,100,50\n';
-
-const IMAGE_SOURCE_LABEL: Record<string, string> = {
-  taobao: '淘宝',
-  douyin: '抖音',
-  '1688': '1688',
-  priceza: 'Priceza',
-  supplier: '供应商',
-  upload: '本地上传',
-  other: '其他',
-};
-
-const AMAZON_CATEGORIES = [
-  'Home & Kitchen > Storage & Organization',
-  'Home & Kitchen > Furniture',
-  'Home & Kitchen > Kitchen & Dining',
-  'Electronics > Accessories & Supplies',
-  'Pet Supplies > Dogs',
-  'Beauty & Personal Care',
-  'Sports & Outdoors',
-  'Tools & Home Improvement',
-];
-
-const THB_TO_USD = 0.028;
-const CATEGORY_MAP: Record<string, string> = {
-  家居收纳: 'Home & Kitchen > Storage & Organization',
-  家居家具: 'Home & Kitchen > Furniture',
-  厨房用品: 'Home & Kitchen > Kitchen & Dining',
-  消费电子: 'Electronics > Accessories & Supplies',
-  宠物用品: 'Pet Supplies > Dogs',
-  小家电: 'Home & Kitchen > Kitchen & Dining',
-};
-
-function taskAmazonCategory(brief: any, task: any): string {
-  const direct = CATEGORY_MAP[String(brief?.category || '')];
-  if (direct) return direct;
-  const fallback = String(task?.category || '').toLowerCase();
-  if (fallback === 'home') return 'Home & Kitchen > Storage & Organization';
-  return '';
-}
-
-const FALLBACK: FormState = {
-  product_name: 'Self-Cleaning Slicker Brush for Dogs',
-  category: 'Pet Supplies > Dogs',
-  brand: 'PawCare',
-  target_price: 24.99,
-  target_user: 'dog owners with double-coated and long-haired breeds',
-  usage_scenarios: ['daily grooming', 'shedding season', 'home cleanup'],
-  selling_points: [
-    'SELF-CLEANING: push the button and the bristles retract for easy hair removal',
-    'REMOVES LOOSE FUR: fine bent bristles catch shedding hair before it reaches furniture',
-    'GENTLE ON SKIN: rounded tips glide over the coat without scratching',
-    'NON-SLIP HANDLE: ergonomic rubber grip keeps the brush steady during grooming',
-    'WORKS ON ALL COAT TYPES: short, medium, and long hair for dogs and cats',
-  ],
-  specs: {
-    'Bristle type': 'Fine bent wire',
-    Handle: 'Non-slip rubber',
-    Weight: '180g',
-    Size: '19 x 7 cm',
-    'Coat types': 'Short, medium, long',
-  },
-  keywords: [
-    'dog brush',
-    'slicker brush for dogs',
-    'pet grooming brush',
-    'deshedding brush',
-    'dog hair remover',
-    'cat brush',
-    'self cleaning slicker brush',
-    'puppy brush',
-    'grooming tool for dogs',
-    'pet supplies',
-  ],
-  competitor_titles: [],
-  reviews: [],
-  ads: { impressions: 120000, clicks: 960, orders: 48, spend: 240, sales: 1439.52 },
-  gtin: '',
-  manufacturer: 'PawCare',
-  country_of_origin: 'China',
-  certification: 'CE',
-};
-
-function parseLines(text: string): string[] {
-  return text.split('\n').map((line) => line.trim()).filter(Boolean);
-}
-
-function parseSpecs(text: string): Record<string, string> {
-  const specs: Record<string, string> = {};
-  parseLines(text).forEach((line) => {
-    const index = line.indexOf(':');
-    if (index > 0) specs[line.slice(0, index).trim()] = line.slice(index + 1).trim();
-  });
-  return specs;
-}
-
-function specText(specs: Record<string, string>): string {
-  return Object.entries(specs).map(([key, value]) => `${key}: ${value}`).join('\n');
-}
-
-function candidateDraftText(candidate: any): { selling: string; specs: string } {
-  const sales = candidate.monthly_sales == null ? '未采集' : `${Number(candidate.monthly_sales).toLocaleString()} 件/月`;
-  const rating = candidate.rating == null ? '未采集' : Number(candidate.rating).toFixed(1);
-  const reviews = candidate.reviews == null ? '未采集' : `${Number(candidate.reviews).toLocaleString()} 条`;
-  const selling = [
-    `市场表现: 近 30 天销量 ${sales}，评分 ${rating}，评论 ${reviews}`,
-    `价格定位: ฿${candidate.price}，泰国站${candidate.price_band || '价格带待补'}`,
-    `使用场景: ${candidate.category || '家居'}，适合小户型与租房收纳（类目推断）`,
-    `结构卖点: 折叠 / 收纳结构以供应商打样与实拍为准，待补 3 个核心卖点`,
-    `合规提示: 当前为导入草稿，品牌词与绝对化用语需人工复核`,
-  ];
-  const specs = [
-    `商品ID: ${candidate.itemid || candidate.id}`,
-    `类目: ${candidate.category || '待补'}`,
-    `价格: ฿${candidate.price}`,
-    `数据来源: ${candidate.source || 'Priceza'}`,
-    `尺寸: 待补（候选页未提供）`,
-    `材质: 待补（候选页未提供）`,
-    `承重: 待补（候选页未提供）`,
-  ];
-  return { selling: selling.join('\n'), specs: specs.join('\n') };
-}
-
-function download(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+/* 常量与纯函数已抽到 ./amazon/constants.ts 与 ./amazon/helpers.ts */
 
 export default function AmazonPage() {
   const [params] = useSearchParams();
@@ -614,196 +490,21 @@ export default function AmazonPage() {
     }
   };
 
-  const listingTab = result ? (
-    <div>
-      <div className="amz-block">
-        <div className="amz-label">标题（{result.listing.title_length} 字符）</div>
-        <div className="amz-title">{result.listing.title}</div>
-      </div>
-      <div className="amz-block">
-        <div className="amz-label">五点</div>
-        <ol className="amz-bullets">
-          {result.listing.bullets.map((bullet: string, index: number) => (
-            <li key={index}>{bullet}</li>
-          ))}
-        </ol>
-      </div>
-      <div className="amz-block">
-        <div className="amz-label">描述</div>
-        <p>{result.listing.description}</p>
-      </div>
-      <div className="amz-block">
-        <div className="amz-label">Search Terms（{result.listing.search_terms_bytes} 字节）</div>
-        <div className="ops-mono">{result.listing.search_terms || '—'}</div>
-      </div>
-      <div className="amz-block">
-        <div className="amz-label">A+ 大纲</div>
-        <ul>
-          {result.listing.a_plus_outline.map((item: string) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  ) : (
-    <Text type="secondary">点击「生成上架包」后在这里查看 Listing。</Text>
-  );
-
-  const complianceTab = result ? (
-    <div>
-      <Space align="center" style={{ marginBottom: 12 }}>
-        <Tag color={result.compliance.status === 'PASS' ? 'green' : result.compliance.status === 'FAIL' ? 'red' : 'gold'}>
-          {result.compliance.status}
-        </Tag>
-        <Text type="secondary">
-          ERROR {result.compliance.error_count} · WARNING {result.compliance.warning_count}
-        </Text>
-      </Space>
-      {result.compliance.issues.length ? (
-        result.compliance.issues.map((issue: any, index: number) => (
-          <Alert
-            key={index}
-            style={{ marginBottom: 8 }}
-            type={issue.level === 'ERROR' ? 'error' : 'warning'}
-            showIcon
-            message={issue.message}
-            description={`${issue.code} · ${issue.field}`}
-          />
-        ))
-      ) : (
-        <Alert type="success" showIcon message="没有命中禁词、字符或规格一致性问题" />
-      )}
-    </div>
-  ) : null;
-
-  const keywordTab = result ? (
-    <div>
-      <Statistic title="关键词覆盖率" value={result.keyword_coverage.coverage * 100} suffix="%" precision={0} />
-      <div style={{ marginTop: 12 }}>
-        <div className="amz-label">未覆盖</div>
-        {result.keyword_coverage.missing.length ? (
-          <Space wrap>
-            {result.keyword_coverage.missing.map((keyword: string) => (
-              <Tag color="gold" key={keyword}>{keyword}</Tag>
-            ))}
-          </Space>
-        ) : (
-          <Text type="secondary">全部覆盖</Text>
-        )}
-      </div>
-    </div>
-  ) : null;
-
-  const reviewTab = result ? (
-    result.reviews.status === 'ok' ? (
-      <div>
-        <Space size="large" style={{ marginBottom: 12 }}>
-          <Statistic title="评论样本" value={result.reviews.total} />
-          <Statistic title="差评率" value={result.reviews.negative_rate * 100} suffix="%" precision={0} />
-        </Space>
-        {result.reviews.pain_points.map((point: any) => (
-          <div className="amz-bar" key={point.label}>
-            <span>{point.label}</span>
-            <div className="amz-bar-track">
-              <div style={{ width: `${Math.round(point.share * 100)}%` }} />
-            </div>
-            <span className="ops-mono">{point.count}</span>
-          </div>
-        ))}
-        <ul>
-          {result.reviews.actions.map((action: string) => (
-            <li key={action}>{action}</li>
-          ))}
-        </ul>
-      </div>
-    ) : (
-      <Text type="secondary">没有评论样本；在左侧贴入评论 JSON 后重新生成。</Text>
-    )
-  ) : null;
-
-  const adsTab = result ? (
-    result.ads.status === 'ok' ? (
-      <div>
-        <div className="amz-stat-grid">
-          <Statistic title="CTR" value={result.ads.ctr * 100} suffix="%" precision={2} />
-          <Statistic title="CVR" value={result.ads.cvr * 100} suffix="%" precision={2} />
-          <Statistic title="ACOS" value={result.ads.acos * 100} suffix="%" precision={1} />
-          <Statistic title="ROAS" value={result.ads.roas} precision={1} />
-          <Statistic title="CPA" value={result.ads.cpa} prefix="$" precision={2} />
-        </div>
-        <ul style={{ marginTop: 12 }}>
-          {result.ads.actions.map((action: string) => (
-            <li key={action}>{action}</li>
-          ))}
-        </ul>
-      </div>
-    ) : (
-      <Text type="secondary">缺少广告数据；填 impressions / clicks / orders / spend / sales 后重新生成。</Text>
-    )
-  ) : null;
-
-  const evalTab = result ? (
-    <div className="amz-stat-grid">
-      <Statistic title="关键词覆盖" value={result.eval.keyword_coverage * 100} suffix="%" precision={0} />
-      <Statistic title="Listing 结构" value={result.eval.listing_structure_pass ? '通过' : '不通过'} />
-      <Statistic title="合规" value={result.eval.compliance_pass ? '通过' : '不通过'} />
-      <Statistic title="知识引用" value={result.eval.knowledge_hits || 0} />
-      <Statistic title="Token 用量" value={result.eval.token_cost || 0} />
-    </div>
-  ) : null;
-
-  const knowledgeTab = result ? (    <div>
-      <div className="amz-label">检索 query</div>
-      <div className="ops-mono" style={{ marginBottom: 12 }}>
-        {result.knowledge?.query || '—'}
-      </div>
-      {result.knowledge?.hits?.length ? (
-        result.knowledge.hits.map((hit: any) => (
-          <div className="kb-hit" key={hit.id}>
-            <div className="kb-hit-head">
-              <strong>{hit.title}</strong>
-              <Tag>{hit.category}</Tag>
-              <span className="ops-mono">score {hit.score}</span>
-            </div>
-            <div className="hint">
-              {hit.source} · {hit.source_type}
-            </div>
-            <p>{hit.text}</p>
-          </div>
-        ))
-      ) : (
-        <Text type="secondary">没有命中知识库，检查 query 或知识库文件。</Text>
-      )}
-    </div>
-  ) : null;
-
-  const abTab = abResult ? (
-    <div>
-      <Alert
-        type="success"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message={`推荐 ${abResult.comparison.recommended} 版`}
-        description={abResult.comparison.reason}
-      />
-      <Table
-        size="small"
-        rowKey="metric"
-        pagination={false}
-        dataSource={abResult.comparison.rows}
-        columns={[
-          { title: '指标', dataIndex: 'metric', width: 140 },
-          { title: 'A 版', dataIndex: 'a' },
-          { title: 'B 版', dataIndex: 'b' },
-        ]}
-      />
-      <Space style={{ marginTop: 12 }}>
-        <Button onClick={() => { setResult(abResult.a); setApproved(false); }}>查看 A 版</Button>
-        <Button onClick={() => { setResult(abResult.b); setApproved(false); }}>查看 B 版</Button>
-      </Space>
-    </div>
-  ) : (
-    <Text type="secondary">先点右上角「生成 A/B」，会同时生成两版 Listing 并比较合规、覆盖率和 Token。</Text>
+  const listingTab = <ListingPanel result={result} />;
+  const complianceTab = <CompliancePanel result={result} />;
+  const keywordTab = <KeywordPanel result={result} />;
+  const reviewTab = <ReviewPanel result={result} />;
+  const adsTab = <AdsPanel result={result} />;
+  const evalTab = <EvalPanel result={result} />;
+  const knowledgeTab = <KnowledgePanel result={result} />;
+  const abTab = (
+    <AbPanel
+      abResult={abResult}
+      onPick={(picked) => {
+        setResult(picked);
+        setApproved(false);
+      }}
+    />
   );
 
   const imageTab = (
