@@ -49,6 +49,22 @@ def _render_markdown(package: dict[str, Any]) -> str:
             "",
             "## 3. 素材",
             "",
+            f"### Listing 图片清单（{len(package.get('listing_images') or [])} 张）",
+            "",
+            "| # | 角色 | 素材 | 尺寸 | 类型 |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for index, image in enumerate(package.get("listing_images") or [], start=1):
+        lines.append(
+            f"| {index} | {image.get('role')} | {image.get('asset_id')} | "
+            f"{image.get('width')}×{image.get('height')} | {image.get('asset_type')} |"
+        )
+    lines.extend(
+        [
+            "",
+            "### 素材匹配明细",
+            "",
             "| need_id | 状态 | 类型 | 素材 | 精排分 |",
             "|---|---|---|---|---:|",
         ]
@@ -101,6 +117,7 @@ def build_package(task_id: str, values: dict[str, Any], fmt: str = "json") -> di
         "product_brief": values.get("product_brief"),
         "listing_draft": values.get("listing_draft"),
         "material_matches": values.get("material_matches", []),
+        "listing_images": repo.list_task_images(task_id),
         "review_issues": repo.list_review_issues(task_id),
         "compliance_report": values.get("compliance_report"),
         "evidence": repo.get_evidence_for_task(task_id),

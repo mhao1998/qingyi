@@ -1652,6 +1652,11 @@ def task_materials(task_id: str) -> dict:
             for match in matches
         ]
 
+    listing_images = [
+        {**image, "asset": asset_of(image.get("asset_id"))}
+        for image in graph_repo.list_task_images(task_id)
+    ]
+
     return {
         "task_id": task_id,
         "task": task,
@@ -1661,6 +1666,7 @@ def task_materials(task_id: str) -> dict:
         "needs": needs,
         "matches": matches,
         "library": library,
+        "listing_images": listing_images,
         "review_summary": {
             "total": len(needs),
             "approved": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "APPROVED"),
@@ -2350,6 +2356,7 @@ def eval_task(task_id: str) -> dict:
         "compliance_warnings": int(report.get("warning_count") or 0),
         "rule_count": rule_count,
         "hit_rule_count": len(report.get("hit_rule_ids") or []),
+        "image_count": int(report.get("image_count") or 0),
         "gate_total": len(gates),
         "gate_approved": sum(1 for gate in gates if gate["status"] == "APPROVED"),
     }

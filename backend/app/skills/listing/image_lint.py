@@ -25,9 +25,13 @@ WHITE_MAX_CHROMA = 18
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 
-def _rule(rules: list[dict[str, Any]], needle: str) -> dict[str, Any] | None:
+def _rule(
+    rules: list[dict[str, Any]],
+    needle: str,
+    rule_type: str | None = None,
+) -> dict[str, Any] | None:
     for rule in rules:
-        if str(rule.get("rule_type") or "") != "image":
+        if rule_type is not None and str(rule.get("rule_type") or "") != rule_type:
             continue
         if needle in str(rule.get("id") or "").lower():
             return rule
@@ -37,9 +41,10 @@ def _rule(rules: list[dict[str, Any]], needle: str) -> dict[str, Any] | None:
 def applied_rule_ids(rules: list[dict[str, Any]]) -> list[str]:
     """当前会自动校验的图片规则 ID。"""
 
+    needles = ("min_size", "white_background", "images.max", "images.recommended")
     return sorted(
         str(rule.get("id"))
-        for rule in (_rule(rules, "min_size"), _rule(rules, "white_background"))
+        for rule in (_rule(rules, needle) for needle in needles)
         if rule
     )
 
@@ -188,27 +193,51 @@ def _min_side(value: Any) -> int | None:
     return int(match.group()) if match else None
 
 
+def _count(value: Any) -> int | None:
+    match = re.search(r"\d+", str(value))
+    return int(match.group()) if match else None
+
+
 def check(
     rules: list[dict[str, Any]],
-    image: dict[str, Any] | None,
+    images: list[dict[str, Any]] | None = None,
 ) -> tuple[list[LintIssue], set[str], set[str]]:
-    """返回 (issues, 已校验规则 ID, 无数据规则 ID)。"""
+    """按 Listing 图片清单校验图片规则。
 
+    ``images`` 是已排序的上架图片清单（第一张为主图）。
+    返回 (issues, 已校验规则 ID, 无数据规则 ID)。
+    """
+
+    image_list = list(images or [])
     size_rule = _rule(rules, "min_size")
     white_rule = _rule(rules, "white_background")
+    max_rule = _rule(rules, "images.max")
+    recommend_rule = _rule(rules, "images.recommended")
+
     issues: list[LintIssue] = []
     checked: set[str] = set()
     no_data: set[str] = set()
+    ids = {
+        "size": str(size_rule.get("id")) if size_rule else "",
+        "white": str(white_rule.get("id")) if white_rule else "",
+        "max": str(max_rule.get("id")) if max_rule else "",
+        "recommend": str(recommend_rule.get("id")) if recommend_rule else "",
+    }
 
-    size_id = str(size_rule.get("id")) if size_rule else ""
+    # 清单为空说明还没跑到素材匹配，四条规则都算待补，不能当成通过
+    if not image_list:
+        no_data.update(rule_id for rule_id in ids.values() if rule_id)
+        return issues, checked, no_data
+
+    main = image_list[0]
     if size_rule:
         limit = _min_side(size_rule.get("value"))
-        width = int(image.get("width") or 0) if image else 0
-        height = int(image.get("height") or 0) if image else 0
+        width = int(main.get("width") or 0)
+        height = int(main.get("height") or 0)
         if not limit or not width or not height:
-            no_data.add(size_id)
+            no_data.add(ids["size"])
         else:
-            checked.add(size_id)
+            checked.add(ids["size"])
             if min(width, height) < limit:
                 issues.append(
                     LintIssue(
@@ -216,17 +245,16 @@ def check(
                         level="ERROR",
                         field="main_image",
                         message=f"主图 {width}×{height}，短边小于 {limit}px。",
-                        rule_id=size_id,
+                        rule_id=ids["size"],
                     )
                 )
 
-    white_id = str(white_rule.get("id")) if white_rule else ""
     if white_rule:
-        ratio = background_ratio(image)
+        ratio = background_ratio(main)
         if ratio is None:
-            no_data.add(white_id)
+            no_data.add(ids["white"])
         else:
-            checked.add(white_id)
+            checked.add(ids["white"])
             if ratio < 0.75:
                 issues.append(
                     LintIssue(
@@ -234,7 +262,7 @@ def check(
                         level="ERROR",
                         field="main_image",
                         message=f"主图背景接近白的占比 {ratio:.0%}，低于 75%，需要换白底图。",
-                        rule_id=white_id,
+                        rule_id=ids["white"],
                     )
                 )
             elif ratio < 0.9:
@@ -244,7 +272,41 @@ def check(
                         level="WARNING",
                         field="main_image",
                         message=f"主图背景接近白的占比 {ratio:.0%}，边缘有杂色。",
-                        rule_id=white_id,
+                        rule_id=ids["white"],
+                    )
+                )
+
+    if max_rule:
+        limit = _count(max_rule.get("value"))
+        if not limit:
+            no_data.add(ids["max"])
+        else:
+            checked.add(ids["max"])
+            if len(image_list) > limit:
+                issues.append(
+                    LintIssue(
+                        code="IMAGE_TOO_MANY",
+                        level="ERROR",
+                        field="images",
+                        message=f"Listing 图片 {len(image_list)} 张，超过平台上限 {limit} 张。",
+                        rule_id=ids["max"],
+                    )
+                )
+
+    if recommend_rule:
+        limit = _count(recommend_rule.get("value"))
+        if not limit:
+            no_data.add(ids["recommend"])
+        else:
+            checked.add(ids["recommend"])
+            if len(image_list) < limit:
+                issues.append(
+                    LintIssue(
+                        code="IMAGE_NOT_ENOUGH",
+                        level="WARNING",
+                        field="images",
+                        message=f"Listing 图片 {len(image_list)} 张，少于建议的 {limit} 张。",
+                        rule_id=ids["recommend"],
                     )
                 )
 

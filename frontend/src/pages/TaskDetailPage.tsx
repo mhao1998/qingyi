@@ -85,6 +85,7 @@ export default function TaskDetailPage() {
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [materialReview, setMaterialReview] = useState<Record<string, any>>();
+  const [listingImages, setListingImages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState<string>();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
@@ -104,7 +105,10 @@ export default function TaskDetailPage() {
       api.getEvents(taskId).then(setEvents).catch(() => setEvents([]));
       api
         .getTaskMaterials(taskId)
-        .then((data) => setMaterialReview(data?.review_summary))
+        .then((data) => {
+          setMaterialReview(data?.review_summary);
+          setListingImages(data?.listing_images || []);
+        })
         .catch(() => setMaterialReview(undefined));
       const candidates = stateData.state?.opportunity_candidates || [];
       if (candidates.length > 0) {
@@ -880,6 +884,11 @@ export default function TaskDetailPage() {
     </Space>
   );
 
+  const imageMaxRule = (report.rules || []).find((rule: any) => String(rule.id).includes('images.max'));
+  const imageRecommendRule = (report.rules || []).find((rule: any) =>
+    String(rule.id).includes('images.recommended'),
+  );
+
   const listingTab = draft ? (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
       {values.compliance_report?.stale || task?.status === 'REVIEW_STALE' ? (
@@ -917,6 +926,74 @@ export default function TaskDetailPage() {
           }
         />
       ) : null}
+      <Card
+        size="small"
+        title={`Listing 图片清单（${listingImages.length} 张）`}
+        extra={
+          <Space size={4}>
+            {imageMaxRule ? <Tag>上限 {imageMaxRule.value} 张</Tag> : null}
+            {imageRecommendRule ? (
+              <Tag color={listingImages.length >= Number(imageRecommendRule.value) ? 'green' : 'gold'}>
+                建议 {imageRecommendRule.value} 张
+              </Tag>
+            ) : null}
+          </Space>
+        }
+      >
+        {listingImages.length ? (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {listingImages.map((image: any, index: number) => (
+              <div
+                key={image.asset_id || index}
+                style={{ width: 132, border: '1px solid #eeeae0', borderRadius: 10, padding: 8 }}
+              >
+                <div
+                  style={{
+                    height: 84,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#faf8f3',
+                    borderRadius: 6,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {image.asset?.url ? (
+                    <img
+                      src={image.asset.url}
+                      alt={image.role}
+                      style={{ maxWidth: '100%', maxHeight: '100%' }}
+                    />
+                  ) : (
+                    <Text type="secondary" style={{ fontSize: 11 }}>无预览</Text>
+                  )}
+                </div>
+                <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600 }}>
+                  {index + 1}. {image.role}
+                </div>
+                <div className="ops-mono" style={{ fontSize: 10.5, color: '#8a948e' }}>
+                  {image.width}×{image.height}
+                </div>
+                <div
+                  className="ops-mono"
+                  title={image.asset_id}
+                  style={{
+                    fontSize: 10.5,
+                    color: '#8a948e',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {image.asset_id}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Empty description="还没有图片素材匹配结果，图片规则会按「待补」处理" />
+        )}
+      </Card>
       <Card
         title={`Listing r${draft.content_revision}`}
         extra={

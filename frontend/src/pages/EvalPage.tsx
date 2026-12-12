@@ -238,6 +238,11 @@ export default function EvalPage() {
                   children: `${taskEval.metrics.rule_count || 0} 条 · 命中 ${taskEval.metrics.hit_rule_count || 0}`,
                 },
                 {
+                  key: 'images',
+                  label: 'Listing 图片',
+                  children: `${taskEval.metrics.image_count || 0} 张`,
+                },
+                {
                   key: 'gates',
                   label: 'Gate',
                   children: `${taskEval.metrics.gate_approved}/${taskEval.metrics.gate_total} 通过`,

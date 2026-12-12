@@ -328,6 +328,63 @@ def get_materials() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+# Listing 图片清单：主图 → 场景 → 卖点 → 细节 → 其余，顺序即上架顺序
+IMAGE_NEED_ORDER = {"need_hero": 0, "need_scene": 1, "need_spec": 2, "need_detail": 3}
+IMAGE_ASSET_TYPES = (
+    "IMAGE_WHITE_BG",
+    "IMAGE_SCENE",
+    "IMAGE_SPEC",
+    "IMAGE_DETAIL",
+    "GENERATED_IMAGE",
+)
+
+
+def list_task_images(task_id: str) -> list[dict[str, Any]]:
+    """任务实际可上架的图片清单。
+
+    只取图片类素材（排除视频），按 need 的角色排序；同一 need 多次匹配时取最新一条。
+    """
+
+    marks = ",".join("?" * len(IMAGE_ASSET_TYPES))
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT m.need_id, m.material_id, m.status, m.rerank_score,
+                   a.asset_type, a.object_key, a.width, a.height
+            FROM material_match m
+            JOIN material_asset a ON a.id = m.material_id
+            WHERE m.task_id = ? AND a.asset_type IN ({marks})
+            """,
+            (task_id, *IMAGE_ASSET_TYPES),
+        ).fetchall()
+
+    seen: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        need_id = str(row["need_id"])
+        if need_id in seen:
+            continue
+        seen[need_id] = {
+            "need_id": need_id,
+            "asset_id": row["material_id"],
+            "asset_type": row["asset_type"],
+            "width": row["width"],
+            "height": row["height"],
+            "object_key": row["object_key"],
+            "status": row["status"],
+            "role": {
+                "need_hero": "主图",
+                "need_scene": "场景图",
+                "need_spec": "卖点图",
+                "need_detail": "细节图",
+            }.get(need_id, need_id),
+        }
+
+    def sort_key(image: dict[str, Any]) -> tuple[int, str]:
+        return (IMAGE_NEED_ORDER.get(image["need_id"], 9), image["need_id"])
+
+    return sorted(seen.values(), key=sort_key)
+
+
 def get_material_asset(asset_id: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM material_asset WHERE id = ?", (asset_id,)).fetchone()

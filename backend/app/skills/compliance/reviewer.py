@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from ...db import get_conn
 from ...domain.schemas import ListingDraft, ProductBrief, ReviewIssue
 from ...services.evidence_service import validate_claims
 from ..listing import image_lint, listing_lint, spec_consistency
@@ -42,42 +41,16 @@ def _rule_version(rule: dict[str, Any]) -> int:
         return 1
 
 
-def _main_image(task_id: str) -> dict[str, Any] | None:
-    """取任务的主图：优先 need_hero / 白底素材，其次生成图。"""
+def _listing_images(task_id: str) -> list[dict[str, Any]]:
+    """Listing 图片清单：主图 → 场景 → 卖点 → 细节，附带文件路径。"""
 
-    with get_conn() as conn:
-        row = conn.execute(
-            """
-            SELECT a.id, a.asset_type, a.object_key, a.width, a.height
-            FROM material_match m
-            JOIN material_asset a ON a.id = m.material_id
-            WHERE m.task_id = ?
-              AND a.asset_type IN (
-                  'IMAGE_WHITE_BG', 'IMAGE_SCENE', 'IMAGE_SPEC',
-                  'IMAGE_DETAIL', 'GENERATED_IMAGE'
-              )
-            ORDER BY
-                CASE WHEN m.need_id = 'need_hero' THEN 0 ELSE 1 END,
-                CASE a.asset_type
-                    WHEN 'IMAGE_WHITE_BG' THEN 0
-                    WHEN 'GENERATED_IMAGE' THEN 1
-                    ELSE 2
-                END,
-                m.need_id
-            LIMIT 1
-            """,
-            (task_id,),
-        ).fetchone()
-    if row is None:
-        return None
-    object_key = str(row["object_key"] or "")
-    return {
-        "id": row["id"],
-        "asset_type": row["asset_type"],
-        "width": row["width"],
-        "height": row["height"],
-        "path": image_lint.OBJECTS_DIR / object_key if object_key else None,
-    }
+    from ...graph import repository as repo  # 局部导入，避免技能层在导入期依赖编排层
+
+    images = repo.list_task_images(task_id)
+    for image in images:
+        object_key = str(image.get("object_key") or "")
+        image["path"] = image_lint.OBJECTS_DIR / object_key if object_key else None
+    return images
 
 
 def review(
@@ -100,9 +73,13 @@ def review(
     issues.extend(ip_screening.check(draft))
     issues.extend(semantic_review.check(draft))
 
-    # 图片规则：主图尺寸用素材登记值，白底读实际文件
-    image_issues, image_checked, image_no_data = image_lint.check(rules, _main_image(task_id))
-    issues.extend(image_issues)
+    # 图片规则：按 Listing 图片清单校验尺寸、白底与数量
+    listing_images = _listing_images(task_id)
+    image_issues, image_checked, image_no_data = image_lint.check(rules, listing_images)
+    for item in image_issues:
+        issues.append(
+            _from_lint(item.code, item.level, item.field, item.message, "IMAGE", item.rule_id)
+        )
 
     deduped: list[ReviewIssue] = []
     seen: set[tuple[str, str, str, str]] = set()
@@ -156,5 +133,8 @@ def review(
         "enforced_rule_count": len(enforced),
         "hit_rule_ids": hit_ids,
         "no_data_rule_ids": sorted(no_data),
+        # Listing 图片清单：审核用的是这份顺序，导出内容包时也用它
+        "image_count": len(listing_images),
+        "listing_image_ids": [image.get("asset_id") for image in listing_images],
     }
     return deduped, report
