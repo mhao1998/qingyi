@@ -469,6 +469,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_supplier_quote
 CREATE UNIQUE INDEX IF NOT EXISTS uk_keyword_snapshot
     ON keyword_snapshot(product_id, platform, site, keyword);
 
+-- ============ 准入队列：选品提交准入 → 合格判定，跨端共享 ============
+
+CREATE TABLE IF NOT EXISTS candidate_queue (
+    candidate_id TEXT PRIMARY KEY,
+    source TEXT NOT NULL DEFAULT '选品池',
+    queued_by TEXT NOT NULL DEFAULT 'operator',
+    queued_at TEXT NOT NULL
+);
+
 -- ============ 真实候选的合格判定结论（Priceza 候选池） ============
 
 CREATE TABLE IF NOT EXISTS candidate_decision (

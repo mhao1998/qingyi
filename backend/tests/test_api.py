@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
 # 用 mkdtemp 而不是 TemporaryDirectory：Windows 上退出时 SQLite 句柄还没释放，
 # 自动清理会抛 WinError 32，交给系统清理临时目录更稳妥。
@@ -324,6 +325,88 @@ class TaskFlowApiTest(unittest.TestCase):
 
         task = self.client.get(f"/api/tasks/{task_id}").json()
         self.assertIn(task["status"], {"COMPLETED", "FAILED", "REVIEW_STALE"})
+
+
+class QualificationLinkageTest(unittest.TestCase):
+    """合格判定中心与选品 / 任务主线的连接：队列共享、阻断拦截、建任务前置条件。"""
+
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+        self.client.__enter__()
+        self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        self.addCleanup(self.client.__exit__, None, None, None)
+
+    def test_queue_roundtrip_shares_across_clients(self) -> None:
+        candidate_id = f"pz_test_{uuid.uuid4().hex[:8]}"
+        with mock.patch(
+            "app.market.qualification.get_candidate",
+            return_value={"id": candidate_id, "title": "测试候选"},
+        ):
+            added = self.client.post(
+                "/api/qualification/queue",
+                json={"candidate_ids": [candidate_id], "source": "测试"},
+            )
+            self.assertEqual(added.status_code, 200)
+            self.assertEqual(added.json()["added"], 1)
+
+            again = self.client.post(
+                "/api/qualification/queue", json={"candidate_ids": [candidate_id]}
+            )
+            self.assertEqual(again.json()["added"], 0)
+            self.assertEqual(again.json()["skipped"], [candidate_id])
+
+        # 另一个客户端（换浏览器）也能看到同一条队列记录
+        other = TestClient(app)
+        other.__enter__()
+        self.addCleanup(other.__exit__, None, None, None)
+        other.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        with mock.patch("app.main.build_qualification", return_value=None):
+            queue = other.get("/api/qualification/queue").json()
+        # 候选快照不在库里时，僵尸行不返回
+        self.assertEqual(queue["total"], 0)
+
+        removed = self.client.delete(f"/api/qualification/queue/{candidate_id}")
+        self.assertEqual(removed.status_code, 200)
+
+    def test_blocked_candidate_cannot_be_approved(self) -> None:
+        with mock.patch("app.main.get_market_candidate", return_value={"id": "pz_blocked"}), mock.patch(
+            "app.main.build_qualification",
+            return_value={"failCount": 2, "pendingCount": 1},
+        ):
+            response = self.client.post(
+                "/api/qualification/pz_blocked/decision",
+                json={"decision": "approved", "reason": "想蒙混过关"},
+            )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("阻断项", response.json()["detail"])
+
+    def test_promote_requires_approved_decision(self) -> None:
+        with mock.patch(
+            "app.main.get_candidate_snapshot",
+            return_value={"id": "pz_pending", "title": "未判定候选", "site": "TH"},
+        ), mock.patch("app.main.get_decision", return_value=None):
+            response = self.client.post("/api/qualification/pz_pending/promote")
+        self.assertEqual(response.status_code, 409)
+
+    def test_promote_returns_existing_task(self) -> None:
+        created = self.client.post(
+            "/api/tasks",
+            json={"product_name": "已存在的任务", "platform": "amazon", "site": "US"},
+        )
+        self.assertEqual(created.status_code, 201)
+        task_id = created.json()["id"]
+
+        with mock.patch(
+            "app.main.get_candidate_snapshot",
+            return_value={"id": "pz_done", "title": "已判定候选", "site": "TH"},
+        ), mock.patch(
+            "app.main.get_decision", return_value={"decision": "approved"}
+        ), mock.patch(
+            "app.main.task_for_candidate", return_value={"id": task_id}
+        ):
+            response = self.client.post("/api/qualification/pz_done/promote")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["id"], task_id)
 
 
 if __name__ == "__main__":

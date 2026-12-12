@@ -30,7 +30,6 @@ import { errorText } from '../error-text';
 
 const DATA = window.YF_DATA;
 const STORE = window.YF_STORE;
-const API = window.YF_API;
 
 export default function SelectionPage() {
   const { setProduct } = useProduct();
@@ -67,12 +66,22 @@ export default function SelectionPage() {
   const [shopeeCategories, setShopeeCategories] = useState<any[]>([]);
   const [collectShopeeCategoryId, setCollectShopeeCategoryId] = useState<number>();
   const [collecting, setCollecting] = useState(false);
+  const [queuedIds, setQueuedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     api.getCnCandidates()
       .then((data) => setCnProducts(data.products || []))
       .catch(() => setCnProducts([]));
   }, []);
+
+  useEffect(() => {
+    if (!isReal) return;
+    api
+      .listQualificationQueue()
+      .then((data) => setQueuedIds(new Set((data.queue || []).map((row: any) => row.candidate_id))))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReal]);
 
   useEffect(() => {
     if (!collectOpen || shopeeCategories.length) return;
@@ -88,11 +97,18 @@ export default function SelectionPage() {
   const products = useMemo(() => baseProducts.concat(extra), [baseProducts, extra]);
 
   const statusOf = (product: any) => {
-    const decision = STORE.getDecisions()[product.id];
-    if (decision?.status === 'approved') return '已通过';
-    if (decision?.status === 'rejected') return '已驳回';
-    if (STORE.getQueue().some((entry: any) => entry.productId === product.id)) return '准入中';
-    return product.status;
+    if (!isReal) {
+      const decision = STORE.getDecisions()[product.id];
+      if (decision?.status === 'approved') return '已通过';
+      if (decision?.status === 'rejected') return '已驳回';
+      if (STORE.getQueue().some((entry: any) => entry.productId === product.id)) return '准入中';
+      return product.status;
+    }
+    if (product.decision_status === 'approved') return '已通过';
+    if (product.decision_status === 'rejected') return '已驳回';
+    if (product.task_id) return '已建任务';
+    if (product.queued || queuedIds.has(product.id)) return '准入中';
+    return product.status || '待准入';
   };
 
   const filtered = useMemo(() => {
@@ -110,27 +126,51 @@ export default function SelectionPage() {
     });
   }, [products, site, category, keyword, sales]);
 
-  const queueEntries = STORE.getQueue().filter((entry: any) => products.some((product: any) => product.id === entry.productId));
-  const queuedCount = queueEntries.length;
+  const queuedCount = isReal
+    ? products.filter((product: any) => queuedIds.has(product.id) || product.queued).length
+    : STORE.getQueue().filter((entry: any) => products.some((product: any) => product.id === entry.productId)).length;
   const thCount = products.filter((p: any) => p.site === 'TH').length;
   const cnCount = products.filter((p: any) => p.site === 'CN').length;
   const selectedProducts = products.filter((p: any) => selectedRowKeys.includes(p.id));
   const allCnSelected = selectedProducts.length > 0 && selectedProducts.every((p: any) => p.site === 'CN');
 
-  const submit = (ids: string[]) => {
+  const submit = async (ids: string[]) => {
     const allowed = ids.filter((id) => baseProducts.find((item: any) => item.id === id)?.site !== 'CN');
     if (!allowed.length) {
       message.info('国内候选的三关（CNY 成本 / 国内平台规则）还没接，暂不进入准入队列');
       return;
     }
-    const added = STORE.enqueue(allowed);
-    if (!added) {
-      message.warning('所选商品已在准入队列中');
+    if (!isReal) {
+      const added = STORE.enqueue(allowed);
+      if (!added) {
+        message.warning('所选商品已在准入队列中');
+        return;
+      }
+      message.success(`已提交 ${added} 个商品到准入队列`);
+      setSelectedRowKeys([]);
+      setActive(null);
       return;
     }
-    message.success(`已提交 ${added} 个商品到准入队列`);
-    setSelectedRowKeys([]);
-    setActive(null);
+    try {
+      const result = await api.enqueueCandidates(allowed);
+      if (result.missing?.length) {
+        message.warning(`${result.missing.length} 个候选不在后端候选池，已跳过`);
+      }
+      if (!result.added) {
+        message.warning('所选商品已在准入队列中');
+        return;
+      }
+      setQueuedIds((prev) => {
+        const next = new Set(prev);
+        allowed.forEach((id) => next.add(id));
+        return next;
+      });
+      message.success(`已提交 ${result.added} 个商品到准入队列`);
+      setSelectedRowKeys([]);
+      setActive(null);
+    } catch (error: any) {
+      message.error(errorText(error, '提交准入失败'));
+    }
   };
 
   const openCandidate = (record: any) => {
@@ -145,20 +185,27 @@ export default function SelectionPage() {
   };
 
   const createTaskFromCandidate = async (record: any) => {
+    if (isReal && record.decision_status !== 'approved') {
+      message.warning('该候选还没通过合格判定，先去判定三关');
+      window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`);
+      return;
+    }
     setCreatingId(record.id);
     try {
-      const platform = record.site === 'CN' ? 'shopee' : 'tiktok_shop';
-      const locale = record.site === 'CN' ? 'zh-CN' : 'th-TH';
-      const task = await api.createTask({
-        candidate_id: record.id,
-        platform,
-        site: record.site,
-        locale,
-        category: record.category,
-        mode: 'NEW_PRODUCT',
-        product_name: record.title,
-      });
-      await api.runTask(task.id);
+      const task = isReal
+        ? await api.promoteCandidate(record.id)
+        : await api.createTask({
+            candidate_id: record.id,
+            platform: record.site === 'CN' ? 'shopee' : 'tiktok_shop',
+            site: record.site,
+            locale: record.site === 'CN' ? 'zh-CN' : 'th-TH',
+            category: record.category,
+            mode: 'NEW_PRODUCT',
+            product_name: record.title,
+          });
+      if (!isReal) {
+        await api.runTask(task.id);
+      }
       setProduct({
         candidateId: record.id,
         taskId: task.id,
@@ -167,9 +214,14 @@ export default function SelectionPage() {
         category: record.category,
         stage: 'task',
       });
-      message.success('已从候选创建任务并跑到 G1');
+      message.success('已从候选创建任务，进入内容生产');
       window.location.assign(`/tasks/${task.id}`);
     } catch (error: any) {
+      if (error?.response?.status === 409) {
+        message.warning('该候选还没通过合格判定，先去判定三关');
+        window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`);
+        return;
+      }
       message.error(errorText(error, '从候选创建任务失败'));
     } finally {
       setCreatingId(undefined);
@@ -256,22 +308,37 @@ export default function SelectionPage() {
       width: 230,
       render: (_: any, record: any) => {
         const status = statusOf(record);
-        const queued = ['准入中', '已通过', '已驳回'].includes(status);
+        const queued = ['准入中', '已通过', '已驳回', '已建任务'].includes(status);
         const isCnRow = record.site === 'CN';
+        const approved = isReal
+          ? record.decision_status === 'approved'
+          : STORE.getDecisions()[record.id]?.status === 'approved';
         return (
           <Space size={4}>
             <Button type="link" size="small" onClick={() => openCandidate(record)}>查看</Button>
             <Button type="link" size="small" danger disabled={queued || isCnRow} onClick={() => submit([record.id])}>
               {queued ? '已入队' : isCnRow ? '未接三关' : '准入'}
             </Button>
-            <Button
-              type="link"
-              size="small"
-              loading={creatingId === record.id}
-              onClick={() => createTaskFromCandidate(record)}
-            >
-              建任务
-            </Button>
+            {record.task_id ? (
+              <Button type="link" size="small" onClick={() => window.location.assign(`/tasks/${record.task_id}`)}>任务</Button>
+            ) : approved ? (
+              <Button
+                type="link"
+                size="small"
+                loading={creatingId === record.id}
+                onClick={() => createTaskFromCandidate(record)}
+              >
+                建任务
+              </Button>
+            ) : (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`)}
+              >
+                去判定
+              </Button>
+            )}
           </Space>
         );
       },

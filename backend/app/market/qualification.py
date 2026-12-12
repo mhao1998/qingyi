@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -16,6 +17,7 @@ from ..db import get_conn
 from ..pricing.landed_cost import estimate
 from ..pricing.profile import load_profile
 from .candidates import (
+    count_forbidden,
     get_candidate,
     load_candidates,
     median_price,
@@ -70,6 +72,136 @@ def _margin_probe(item: dict[str, Any]) -> tuple[float, dict[str, Any]]:
     return breakdown.margin, breakdown.as_dict()
 
 
+# ---------- 主线联动：候选 → 任务 → 素材库 / Listing 草稿 ----------
+
+NEED_LABEL = {
+    "need_hero": "主图",
+    "need_scene": "场景图",
+    "need_spec": "卖点图",
+    "need_detail": "细节图",
+    "need_video": "短视频",
+}
+
+
+def task_for_candidate(candidate_id: str) -> dict[str, Any] | None:
+    """反查候选对应的任务；一个候选可能建过多次任务，取最近一次。"""
+
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT id, status, current_node, created_at
+            FROM listing_task
+            WHERE json_extract(candidate_json, '$.id') = ?
+            ORDER BY created_at DESC
+            LIMIT 1
+            """,
+            (str(candidate_id),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def _material_checks_from_task(task_id: str) -> list[dict[str, Any]] | None:
+    """素材关：读任务的素材 need 与人工确认结论；没有 need 时返回 None 走兜底。"""
+
+    with get_conn() as conn:
+        needs = conn.execute(
+            "SELECT need_id FROM material_need WHERE task_id = ? ORDER BY need_id",
+            (task_id,),
+        ).fetchall()
+        if not needs:
+            return None
+        reviews = {
+            str(row["need_id"]): str(row["status"])
+            for row in conn.execute(
+                "SELECT need_id, status FROM material_review WHERE task_id = ?",
+                (task_id,),
+            )
+        }
+    checks: list[dict[str, Any]] = []
+    source = f"素材库 · {task_id}"
+    for row in needs[:8]:
+        need_id = str(row["need_id"])
+        label = NEED_LABEL.get(need_id, need_id)
+        status = reviews.get(need_id)
+        if status == "APPROVED":
+            checks.append(_check(label, "已确认合格", "已在素材库确认", "pass", source))
+        elif status == "REJECTED":
+            checks.append(_check(label, "已确认合格", "已驳回，需重新匹配", "fail", source))
+        else:
+            checks.append(_check(label, "已确认合格", "待人工确认", "pending", source))
+    return checks
+
+
+def _listing_checks_from_task(
+    task_id: str,
+    margin: float,
+    margin_status: str,
+) -> list[dict[str, Any]] | None:
+    """上架关：读任务最新 Listing 草稿；没有草稿时返回 None 走兜底。"""
+
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT draft_json, content_revision
+            FROM listing_draft
+            WHERE task_id = ?
+            ORDER BY content_revision DESC
+            LIMIT 1
+            """,
+            (task_id,),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        draft = json.loads(row["draft_json"] or "{}")
+    except json.JSONDecodeError:
+        return None
+    if not draft:
+        return None
+
+    title = str(draft.get("title") or "")
+    bullets = [str(item) for item in draft.get("bullet_points") or []]
+    search_terms = str(draft.get("search_terms") or "")
+    forbidden = count_forbidden(" ".join([title, *bullets, search_terms]))
+    search_bytes = len(search_terms.encode("utf-8"))
+    lint_errors = sorted(
+        {
+            str(issue.get("code"))
+            for issue in draft.get("lint_issues") or []
+            if str(issue.get("level")) == "ERROR"
+        }
+    )
+    source = f"Listing 草稿 r{row['content_revision']} · {task_id}"
+
+    return [
+        _check("标题长度", "≤ 200 字符", f"{len(title)} 字符", "pass" if len(title) <= 200 else "fail", source),
+        _check("五点数量", "固定 5 条", f"{len(bullets)} 条", "pass" if len(bullets) == 5 else "fail", source),
+        _check("Search Terms", "≤ 250 字节", f"{search_bytes} 字节", "pass" if search_bytes <= 250 else "fail", source),
+        _check(
+            "禁用词",
+            "0 命中",
+            f"命中 {forbidden} 个" if forbidden else "未命中",
+            "fail" if forbidden else "pass",
+            source,
+        ),
+        _check(
+            "Lint 结果",
+            "无 ERROR",
+            "、".join(lint_errors) if lint_errors else "无 ERROR",
+            "fail" if lint_errors else "pass",
+            source,
+        ),
+        _check("类目认证", "必需认证已提交", "未核实", "pending", "认证清单"),
+        _check(
+            "毛利（假设）",
+            "≥ 15%",
+            f"{margin:.1%}（采购=售价 {SUPPLY_RATIO_OF_PRICE:.0%} 假设）",
+            margin_status,
+            "成本引擎 + 假设",
+        ),
+    ]
+
+
 def build_qualification(candidate_id: str) -> dict[str, Any] | None:
     item = get_candidate(candidate_id)
     if not item:
@@ -103,7 +235,7 @@ def build_qualification(candidate_id: str) -> dict[str, Any] | None:
         _check("评分", "≥ 4.5", "未采集", "pending", "待接数据源"),
     ]
 
-    # 02 素材合格
+    # 02 素材合格：有候选任务就读任务的素材确认结论，没有才回落成「未制作」
     material_checks = [
         _check("主图", "≥1200×1200，白底", "已采集商品图" if item.get("image") else "未采集", "pass" if item.get("image") else "pending", "Priceza 图片"),
         _check("场景图", "生活场景，无水印", "未制作", "pending", "素材库"),
@@ -111,6 +243,10 @@ def build_qualification(candidate_id: str) -> dict[str, Any] | None:
         _check("A+ 图", "≥3 个模块", "未制作", "pending", "素材库"),
         _check("短视频", "1080×1920，有字幕", "未制作", "pending", "素材库"),
     ]
+    task = task_for_candidate(item["id"])
+    material_from_task = _material_checks_from_task(task["id"]) if task else None
+    if material_from_task:
+        material_checks = material_from_task
 
     # 03 上架合规
     title_len = len(str(item["title"]))
@@ -135,11 +271,35 @@ def build_qualification(candidate_id: str) -> dict[str, Any] | None:
             "成本引擎 + 假设",
         ),
     ]
+    listing_from_task = _listing_checks_from_task(task["id"], margin, margin_status) if task else None
+    if listing_from_task:
+        listing_checks = listing_from_task
 
     stages = [
-        {"key": "selection", "index": "01", "name": "选品准入", "desc": "价格带、同类中位价、品牌词与市场表现", "checks": selection_checks},
-        {"key": "material", "index": "02", "name": "素材合格", "desc": "Listing 素材完整度与规范", "checks": material_checks},
-        {"key": "listing", "index": "03", "name": "上架合规", "desc": "标题、五点、Search Terms、认证与毛利", "checks": listing_checks},
+        {
+            "key": "selection",
+            "index": "01",
+            "name": "选品准入",
+            "desc": "价格带、同类中位价、品牌词与市场表现",
+            "source": "候选池",
+            "checks": selection_checks,
+        },
+        {
+            "key": "material",
+            "index": "02",
+            "name": "素材合格",
+            "desc": "Listing 素材完整度与规范",
+            "source": f"任务 {task['id']}" if material_from_task else "素材库（该候选还没有任务）",
+            "checks": material_checks,
+        },
+        {
+            "key": "listing",
+            "index": "03",
+            "name": "上架合规",
+            "desc": "标题、五点、Search Terms、认证与毛利",
+            "source": f"任务 {task['id']}" if listing_from_task else "Listing 创作（该候选还没有草稿）",
+            "checks": listing_checks,
+        },
     ]
     for stage in stages:
         stage["status"] = _stage_status(stage["checks"])
@@ -157,6 +317,11 @@ def build_qualification(candidate_id: str) -> dict[str, Any] | None:
         "overall": overall,
         "score": round(passed / total * 100) if total else 0,
         "decision": get_decision(item["id"]),
+        "task": {
+            "id": task["id"],
+            "status": task["status"],
+            "current_node": task["current_node"],
+        } if task else None,
         "pendingCount": pending_count,
         "failCount": fail_count,
         "generated_at": _now(),
@@ -337,3 +502,102 @@ def delete_decision(candidate_id: str) -> dict[str, Any]:
     with get_conn() as conn:
         conn.execute("DELETE FROM candidate_decision WHERE candidate_id = ?", (str(candidate_id),))
     return {"candidate_id": candidate_id, "deleted": True}
+
+
+# ---------- 准入队列：跨端共享，替代浏览器 localStorage ----------
+
+
+def list_queue() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT q.candidate_id, q.source, q.queued_by, q.queued_at,
+                   d.decision, d.reason, d.operator, d.decided_at
+            FROM candidate_queue q
+            LEFT JOIN candidate_decision d ON d.candidate_id = q.candidate_id
+            ORDER BY q.queued_at DESC, q.candidate_id
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def enqueue(
+    candidate_ids: list[str],
+    source: str = "选品池",
+    operator: str = "operator",
+) -> dict[str, Any]:
+    added = 0
+    skipped: list[str] = []
+    missing: list[str] = []
+    queued_at = _now()
+    with get_conn() as conn:
+        for candidate_id in candidate_ids:
+            if not get_candidate(candidate_id):
+                missing.append(str(candidate_id))
+                continue
+            cursor = conn.execute(
+                """
+                INSERT OR IGNORE INTO candidate_queue (candidate_id, source, queued_by, queued_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (str(candidate_id), source, operator, queued_at),
+            )
+            if cursor.rowcount:
+                added += 1
+            else:
+                skipped.append(str(candidate_id))
+    return {"added": added, "skipped": skipped, "missing": missing, "total": len(list_queue())}
+
+
+def dequeue(candidate_id: str) -> dict[str, Any]:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM candidate_queue WHERE candidate_id = ?", (str(candidate_id),))
+    return {"candidate_id": candidate_id, "deleted": True}
+
+
+def attach_links(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """给候选列表补判定 / 队列 / 任务状态，让选品页和判定页读同一份事实。"""
+
+    ids = [str(item.get("id")) for item in products if item.get("id")]
+    if not ids:
+        return products
+    decisions: dict[str, dict[str, Any]] = {}
+    queued: set[str] = set()
+    tasks: dict[str, dict[str, Any]] = {}
+    with get_conn() as conn:
+        for start in range(0, len(ids), 400):
+            chunk = ids[start:start + 400]
+            marks = ",".join("?" * len(chunk))
+            for row in conn.execute(
+                f"SELECT candidate_id, decision, reason FROM candidate_decision WHERE candidate_id IN ({marks})",
+                chunk,
+            ):
+                decisions[str(row["candidate_id"])] = dict(row)
+            for row in conn.execute(
+                f"SELECT candidate_id FROM candidate_queue WHERE candidate_id IN ({marks})",
+                chunk,
+            ):
+                queued.add(str(row["candidate_id"]))
+            for row in conn.execute(
+                f"""
+                SELECT json_extract(candidate_json, '$.id') AS cid, id, status, current_node
+                FROM listing_task
+                WHERE json_extract(candidate_json, '$.id') IN ({marks})
+                ORDER BY created_at DESC
+                """,
+                chunk,
+            ):
+                tasks.setdefault(
+                    str(row["cid"]),
+                    {"id": row["id"], "status": row["status"], "current_node": row["current_node"]},
+                )
+    for product in products:
+        key = str(product.get("id"))
+        decision = decisions.get(key)
+        task = tasks.get(key)
+        product["decision_status"] = decision["decision"] if decision else None
+        product["decision_reason"] = decision["reason"] if decision else ""
+        product["queued"] = key in queued
+        product["task_id"] = task["id"] if task else None
+        product["task_status"] = task["status"] if task else None
+    return products

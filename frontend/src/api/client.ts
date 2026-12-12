@@ -71,6 +71,30 @@ export const api = {
     http.post<Record<string, any>>('/candidates/collect', payload, { timeout: 180000 }).then((r) => r.data),
   getCandidateScorecard: (candidateId: string) =>
     http.get<Record<string, any>>(`/qualification/${candidateId}/scorecard`).then((r) => r.data),
+  getQualification: (candidateId: string) =>
+    http.get<Record<string, any>>(`/qualification/${candidateId}`).then((r) => r.data),
+  runQualification: (candidateId: string) =>
+    http.post<Record<string, any>>(`/qualification/${candidateId}/run`).then((r) => r.data),
+  listQualificationQueue: () =>
+    http.get<{ queue: Record<string, any>[]; total: number }>('/qualification/queue').then((r) => r.data),
+  enqueueCandidates: (candidateIds: string[], source = '选品池') =>
+    http
+      .post<Record<string, any>>('/qualification/queue', { candidate_ids: candidateIds, source })
+      .then((r) => r.data),
+  dequeueCandidate: (candidateId: string) =>
+    http.delete(`/qualification/queue/${candidateId}`).then(() => undefined),
+  submitQualificationDecision: (
+    candidateId: string,
+    decision: 'approved' | 'rejected',
+    reason: string,
+  ) =>
+    http
+      .post<Record<string, any>>(`/qualification/${candidateId}/decision`, { decision, reason })
+      .then((r) => r.data),
+  resetQualificationDecision: (candidateId: string) =>
+    http.delete(`/qualification/${candidateId}/decision`).then(() => undefined),
+  promoteCandidate: (candidateId: string) =>
+    http.post<Task>(`/qualification/${candidateId}/promote`).then((r) => r.data),
   getEvalTask: (taskId: string) =>
     http.get<Record<string, any>>(`/eval/task/${taskId}`).then((r) => r.data),
   getReviewAnalysis: (productId: string) =>

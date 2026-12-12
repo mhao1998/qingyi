@@ -71,7 +71,18 @@ from .observability import logger, metrics, new_request_id, setup_logging
 from .market.shopee_candidates import map_shopee_items
 from .market.cn_candidates import cn_candidate_meta, list_cn_candidates
 from .market.candidate_bridge import get_candidate_snapshot
-from .market.qualification import build_qualification, build_scorecard, delete_decision, save_decision
+from .market.qualification import (
+    attach_links,
+    build_qualification,
+    build_scorecard,
+    dequeue,
+    delete_decision,
+    enqueue,
+    get_decision,
+    list_queue,
+    save_decision,
+    task_for_candidate,
+)
 from .pricing.landed_cost import estimate
 from .pricing.profile import load_profile
 from .pricing.report import build_report
@@ -505,6 +516,11 @@ class CandidateDecisionPayload(BaseModel):
     operator: str = Field(default="operator", min_length=1, max_length=100)
 
 
+class QualificationQueuePayload(BaseModel):
+    candidate_ids: list[str] = Field(default_factory=list, min_length=1)
+    source: str = Field(default="选品池", max_length=40)
+
+
 class AmazonBuildPayload(BaseModel):
     product_name: str
     category: str = "Home & Kitchen"
@@ -855,7 +871,9 @@ def candidates(
 ) -> dict:
     """真实候选池（Priceza 公开数据），字段已映射成前端形状。"""
 
-    products = list_market_candidates(site=site, category=category, q=q, limit=limit)
+    products = attach_links(
+        list_market_candidates(site=site, category=category, q=q, limit=limit)
+    )
     info = market_meta()
     return {
         "products": products,
@@ -1019,6 +1037,44 @@ def candidate_image(candidate_id: str) -> FileResponse:
     return FileResponse(path)
 
 
+@app.get("/api/qualification/queue")
+def qualification_queue() -> dict:
+    """准入队列：落库共享，判定页与选品页读同一份事实。"""
+
+    rows = list_queue()[:50]
+    items: list[dict] = []
+    for row in rows:
+        qualification = build_qualification(row["candidate_id"])
+        if not qualification:
+            # 候选快照被清理后，队列里的僵尸记录不再返回
+            continue
+        items.append(
+            {
+                **row,
+                "product": qualification["product"],
+                "overall": qualification["overall"],
+                "score": qualification["score"],
+                "pendingCount": qualification["pendingCount"],
+                "failCount": qualification["failCount"],
+                "stage_status": {stage["key"]: stage["status"] for stage in qualification["stages"]},
+                "task": qualification["task"],
+            }
+        )
+    return {"queue": items, "total": len(items)}
+
+
+@app.post("/api/qualification/queue")
+def qualification_queue_add(payload: QualificationQueuePayload, request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    operator = user["username"] if user else "operator"
+    return enqueue(payload.candidate_ids, source=payload.source, operator=operator)
+
+
+@app.delete("/api/qualification/queue/{candidate_id}")
+def qualification_queue_remove(candidate_id: str) -> dict:
+    return dequeue(candidate_id)
+
+
 @app.get("/api/qualification/{candidate_id}")
 def qualification(candidate_id: str) -> dict:
     result = build_qualification(candidate_id)
@@ -1044,15 +1100,56 @@ def qualification_run(candidate_id: str) -> dict:
 
 
 @app.post("/api/qualification/{candidate_id}/decision")
-def qualification_decision(candidate_id: str, payload: CandidateDecisionPayload) -> dict:
+def qualification_decision(candidate_id: str, payload: CandidateDecisionPayload, request: Request) -> dict:
     if not get_market_candidate(candidate_id):
         raise HTTPException(status_code=404, detail="候选不存在")
-    return save_decision(candidate_id, payload.decision, payload.reason, payload.operator)
+    if payload.decision == "approved":
+        result = build_qualification(candidate_id) or {}
+        if result.get("failCount"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"存在 {result['failCount']} 个阻断项，不能判为合格",
+            )
+    operator = payload.operator
+    user = getattr(request.state, "user", None)
+    if user:
+        operator = f"{user['username']}({user['role']})"
+    return save_decision(candidate_id, payload.decision, payload.reason, operator)
 
 
 @app.delete("/api/qualification/{candidate_id}/decision")
 def qualification_decision_delete(candidate_id: str) -> dict:
     return delete_decision(candidate_id)
+
+
+@app.post("/api/qualification/{candidate_id}/promote", response_model=TaskOut, status_code=201)
+def qualification_promote(candidate_id: str) -> TaskOut:
+    """判定通过后建任务，把候选接进内容 → 素材 → 上架主线。"""
+
+    candidate = get_candidate_snapshot(candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="候选不存在")
+    decision = get_decision(candidate_id)
+    if not decision or decision.get("decision") != "approved":
+        raise HTTPException(status_code=409, detail="候选尚未通过合格判定，不能进入生产")
+    existing = task_for_candidate(candidate_id)
+    if existing:
+        with get_conn() as conn:
+            row = conn.execute("SELECT * FROM listing_task WHERE id = ?", (existing["id"],)).fetchone()
+        if row is not None:
+            return row_to_task(row)
+    is_cn = candidate.get("site") == "CN"
+    return create_task(
+        TaskCreate(
+            candidate_id=candidate_id,
+            platform="shopee" if is_cn else "tiktok_shop",
+            site=candidate.get("site") or "TH",
+            locale="zh-CN" if is_cn else "th-TH",
+            category=candidate.get("category") or "家居收纳",
+            mode="NEW_PRODUCT",
+            product_name=candidate.get("title"),
+        )
+    )
 
 
 @app.post("/api/tasks", response_model=TaskOut, status_code=201)
