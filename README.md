@@ -1,5 +1,8 @@
 # qingyi
 
+[![CI](https://github.com/mhao1998/qingyi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mhao1998/qingyi/actions/workflows/ci.yml)
+[![Smoke](https://github.com/mhao1998/qingyi/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/mhao1998/qingyi/actions/workflows/smoke.yml)
+
 跨境商品开发与 Listing 运营多 Agent 平台。
 
 > 独立重做版：复用工程骨架，重写电商业务层。  
