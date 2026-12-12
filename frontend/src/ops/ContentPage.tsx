@@ -21,7 +21,7 @@ import {
   message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useProduct } from '../product-context';
 import { PageHead, StatGrid, StatusTag } from './ui';
@@ -358,13 +358,10 @@ export default function ContentPage() {
   if (taskId) {
     return <TaskContentPage taskId={taskId} />;
   }
-  if (product?.taskId) {
-    return <Navigate to={`/content?task=${product.taskId}`} replace />;
-  }
-  return <ContentLanding />;
+  return <ContentLanding currentTaskId={product?.taskId} />;
 }
 
-function ContentLanding() {
+function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -384,9 +381,16 @@ function ContentLanding() {
         title="内容创作"
         sub="选择任务进入 Listing 文案板；也可以在顶部「关联板块」里按当前商品直接打开"
         actions={
-          <Link className="btn" to="/tasks">
-            商品任务
-          </Link>
+          <Space>
+            {currentTaskId ? (
+              <Button type="primary" onClick={() => navigate(`/content?task=${currentTaskId}`)}>
+                继续当前商品任务
+              </Button>
+            ) : null}
+            <Link className="btn" to="/tasks">
+              商品任务
+            </Link>
+          </Space>
         }
       />
       <Card title="选择任务">

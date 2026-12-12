@@ -139,7 +139,9 @@ function Shell() {
   if (checking) {
     return (
       <div className="login-stage">
-        <Spin size="large" tip="正在校验登录状态…" />
+        {/* 单独使用的 Spin 不支持 tip，会打 antd 告警；文案放在外面 */}
+        <Spin size="large" />
+        <p style={{ marginTop: 12, color: '#8a948e', fontSize: 12 }}>正在校验登录状态…</p>
       </div>
     );
   }

@@ -20,7 +20,7 @@ import {
   message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { errorText } from '../error-text';
 import { useProduct } from '../product-context';
@@ -59,6 +59,7 @@ function queueLabel(row: any) {
 
 export default function QualificationPage() {
   const { product, setProduct } = useProduct();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const requested = params.get('product');
   const [queue, setQueue] = useState<any[]>([]);
@@ -272,7 +273,7 @@ export default function QualificationPage() {
         stage: 'task',
       });
       message.success('已创建任务，进入内容与素材生产');
-      window.location.assign(`/tasks/${task.id}`);
+      navigate(`/tasks/${task.id}`);
     } catch (error: any) {
       message.error(errorText(error, '创建任务失败'));
     } finally {
@@ -558,7 +559,7 @@ export default function QualificationPage() {
                 <Button danger onClick={() => { setReason(''); setDecisionKind('reject'); }}>驳回</Button>
                 {decision === 'approved' ? (
                   detail.task ? (
-                    <Button type="primary" icon={<ExportOutlined />} onClick={() => window.location.assign(`/tasks/${detail.task.id}`)}>
+                    <Button type="primary" icon={<ExportOutlined />} onClick={() => navigate(`/tasks/${detail.task.id}`)}>
                       查看任务
                     </Button>
                   ) : (

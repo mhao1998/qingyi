@@ -209,14 +209,24 @@ export default function MarketPage() {
     {
       title: '链接',
       width: 80,
-      render: (_: unknown, record: any) =>
-        record.itemLocalPath ? (
-          <a href={record.itemLocalPath} target="_blank" rel="noreferrer">
-            打开
-          </a>
+      render: (_: unknown, record: any) => {
+        const path = String(record.itemLocalPath || '');
+        // 知虾返回的可能是相对路径；直接当 href 用会开出一个跳到本应用 404 的标签页
+        if (/^https?:\/\//i.test(path)) {
+          return (
+            <a href={path} target="_blank" rel="noreferrer">
+              打开
+            </a>
+          );
+        }
+        return path ? (
+          <Typography.Text type="secondary" title={path}>
+            相对路径
+          </Typography.Text>
         ) : (
           '—'
-        ),
+        );
+      },
     },
   ];
 

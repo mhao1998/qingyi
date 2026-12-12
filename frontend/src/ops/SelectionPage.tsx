@@ -22,6 +22,7 @@ import {
   message,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useProduct } from '../product-context';
 import { money, PageHead, ProductThumb, siteName, StatGrid, StatusTag } from './ui';
@@ -33,6 +34,7 @@ const STORE = window.YF_STORE;
 
 export default function SelectionPage() {
   const { setProduct } = useProduct();
+  const navigate = useNavigate();
   const [creatingId, setCreatingId] = useState<string>();
   const [cnProducts, setCnProducts] = useState<any[]>([]);
   const pricezaProducts: any[] = window.YF_DATA.realProducts || [];
@@ -187,7 +189,7 @@ export default function SelectionPage() {
   const createTaskFromCandidate = async (record: any) => {
     if (isReal && record.decision_status !== 'approved') {
       message.warning('该候选还没通过合格判定，先去判定三关');
-      window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`);
+      navigate(`/qualification?product=${encodeURIComponent(record.id)}`);
       return;
     }
     setCreatingId(record.id);
@@ -215,11 +217,11 @@ export default function SelectionPage() {
         stage: 'task',
       });
       message.success('已从候选创建任务，进入内容生产');
-      window.location.assign(`/tasks/${task.id}`);
+      navigate(`/tasks/${task.id}`);
     } catch (error: any) {
       if (error?.response?.status === 409) {
         message.warning('该候选还没通过合格判定，先去判定三关');
-        window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`);
+        navigate(`/qualification?product=${encodeURIComponent(record.id)}`);
         return;
       }
       message.error(errorText(error, '从候选创建任务失败'));
@@ -320,7 +322,7 @@ export default function SelectionPage() {
               {queued ? '已入队' : isCnRow ? '未接三关' : '准入'}
             </Button>
             {record.task_id ? (
-              <Button type="link" size="small" onClick={() => window.location.assign(`/tasks/${record.task_id}`)}>任务</Button>
+              <Button type="link" size="small" onClick={() => navigate(`/tasks/${record.task_id}`)}>任务</Button>
             ) : approved ? (
               <Button
                 type="link"
@@ -334,7 +336,7 @@ export default function SelectionPage() {
               <Button
                 type="link"
                 size="small"
-                onClick={() => window.location.assign(`/qualification?product=${encodeURIComponent(record.id)}`)}
+                onClick={() => navigate(`/qualification?product=${encodeURIComponent(record.id)}`)}
               >
                 去判定
               </Button>
