@@ -53,7 +53,11 @@ class ListingWorkflowService:
             repo.update_task(task_id, "RUNNING", "selection_insight")
             repo.record_event(task_id, "graph", "RUN_STARTED", "RUNNING")
             candidate = json.loads(task.get("candidate_json") or "null")
-            if candidate is None and task.get("product_name"):
+            if (
+                candidate is None
+                and task.get("product_name")
+                and task.get("data_source") != "FIXTURE"
+            ):
                 # 手工建任务：用任务自身信息合成候选，避免回退到 fixtures 商品
                 candidate = {
                     "id": f"manual_{task_id}",

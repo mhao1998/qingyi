@@ -33,6 +33,7 @@ class SellingPointPlan:
     core: str
     secondary: list[str]
     basis: list[str] = field(default_factory=list)
+    pains: list[str] = field(default_factory=list)
 
 
 def _ranked_pains(
@@ -77,6 +78,7 @@ def build(
     ranked = _ranked_pains(review, competitor)
     secondary = list(base_secondary)
     basis: list[str] = []
+    pains: list[str] = []
     used = 0
 
     for label, count, source in ranked:
@@ -90,6 +92,7 @@ def build(
         secondary.insert(insert_at, point)
         origin = "差评" if source == "review" else "竞品弱点"
         basis.append(f"{origin}「{label}」{count} 次 → 副卖点：{point}")
+        pains.append(label)
         used += 1
 
     if used == 0:
@@ -111,4 +114,5 @@ def build(
         core=base_core,
         secondary=secondary[:MAX_SECONDARY],
         basis=basis[:MAX_BASIS],
+        pains=pains,
     )

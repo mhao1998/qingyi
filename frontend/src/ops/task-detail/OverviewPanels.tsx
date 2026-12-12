@@ -38,11 +38,16 @@ const AGENT_ROLES = [
 ];
 
 export function TaskSourceCard({ task, candidate }: { task?: Task; candidate?: any }) {
+  const sourceLabel = candidate
+    ? '选品采集'
+    : task?.data_source === 'FIXTURE'
+      ? '演示 fixtures'
+      : '手工创建';
   return (
     <Card
       size="small"
       title="任务来源"
-      extra={<Tag color="blue">{candidate ? '选品采集' : '手工创建'}</Tag>}
+      extra={<Tag color={candidate ? 'blue' : task?.data_source === 'FIXTURE' ? 'purple' : 'default'}>{sourceLabel}</Tag>}
     >
       <Descriptions
         size="small"
@@ -51,7 +56,7 @@ export function TaskSourceCard({ task, candidate }: { task?: Task; candidate?: a
           {
             key: 'source',
             label: '来源',
-            children: candidate?.source || task?.candidate_source || (candidate ? '选品采集' : '手工创建'),
+            children: candidate?.source || task?.candidate_source || sourceLabel,
           },
           { key: 'candidate', label: '候选 ID', children: candidate?.id || task?.candidate_id || '—' },
           {

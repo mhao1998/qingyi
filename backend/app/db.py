@@ -48,6 +48,11 @@ def init_db() -> None:
             conn.execute("ALTER TABLE listing_task ADD COLUMN candidate_json TEXT")
         except sqlite3.OperationalError:
             pass
+        # 旧库没有数据来源标记，默认按手工任务处理，行为与之前一致。
+        try:
+            conn.execute("ALTER TABLE listing_task ADD COLUMN data_source TEXT NOT NULL DEFAULT 'MANUAL'")
+        except sqlite3.OperationalError:
+            pass
         conn.commit()
     finally:
         conn.close()

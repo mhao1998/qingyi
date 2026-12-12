@@ -9,6 +9,31 @@ from .keyword_research import KeywordPlan
 
 CN_RE = re.compile(r"[\u4e00-\u9fff]")
 
+# 差评/竞品弱点标签 → 英文五点卖点；映射表里没有的标签不替换，避免编造
+PAIN_TO_BULLET_EN: dict[str, str] = {
+    "结构不稳": "REINFORCED FRAME: built to stay steady under load, so it does not wobble or cave in.",
+    "拉链/提手": "REINFORCED ZIPPER AND HANDLE: tested for repeated opening without ripping.",
+    "气味": "LOW-ODOR MATERIAL: airs out fast and is ready to use out of the box.",
+    "尺寸不符": "TRUE-TO-SIZE: measured dimensions and capacity are listed, so it fits your space the first time.",
+    "包装/配件": "COMPLETE PARTS CHECK: every accessory is counted and packed before shipping.",
+    "材质不符": "HONEST MATERIALS: material and finish are stated exactly as tested.",
+    "组装困难": "EASY SETUP: labeled parts and clear instructions, no extra tools needed.",
+    "价格": "BETTER VALUE: more features at the same price point.",
+}
+
+
+def _apply_pain_bullet(bullets: list[str], pain_points: list[str]) -> list[str]:
+    """把首条痛点对应的英文卖点换进五点，保持仍然是 5 条。"""
+
+    for label in pain_points or []:
+        text = PAIN_TO_BULLET_EN.get(label)
+        if not text:
+            continue
+        if text in bullets:
+            return bullets
+        return [*bullets[:-1], text]
+    return bullets
+
 
 def _search_terms(plan: KeywordPlan, used_text: str) -> str:
     candidates = [
@@ -131,6 +156,9 @@ def create(
             "Comparison chart: 40L / 60L / 80L",
             "Lifestyle image: closet and under-bed use",
         ]
+
+    if not is_candidate:
+        bullets = _apply_pain_bullet(bullets, brief.pain_points)
 
     used_text = " ".join([title, *bullets, description])
     claims = [

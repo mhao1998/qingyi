@@ -10,6 +10,7 @@ from __future__ import annotations
 import unittest
 
 from app.domain.schemas import CostBreakdown, SupplierQuote
+from app.skills.listing.listing_creative import PAIN_TO_BULLET_EN, _apply_pain_bullet
 from app.skills.selection import product_strategy
 from app.skills.selection.competitor_analysis import CompetitorAnalysisResult
 from app.skills.selection.market_research import MarketResearchResult
@@ -186,8 +187,30 @@ class BuildBriefTest(unittest.TestCase):
         self.assertIn("加固拉链与提手，反复开合不掉件", brief.secondary_points)
         self.assertTrue(brief.selling_point_basis)
         self.assertTrue(any("结构不稳" in line for line in brief.selling_point_basis))
+        self.assertEqual(len(brief.pain_points), 2)
+        self.assertIn("拉链/提手", brief.pain_points)
         brief.ensure_ready_for_listing()
         self.assertEqual(comparison.recommended_supplier_id, "sup1")
+
+
+class ListingPainBulletTest(unittest.TestCase):
+    """痛点卖点要真的进 Listing 五点，而不是只留在 brief 里。"""
+
+    def test_首条痛点替换最后一条卖点(self) -> None:
+        bullets = ["a", "b", "c", "d", "e"]
+        result = _apply_pain_bullet(bullets, ["结构不稳"])
+        self.assertEqual(len(result), 5)
+        self.assertEqual(result[-1], PAIN_TO_BULLET_EN["结构不稳"])
+
+    def test_没有映射的痛点不动卖点(self) -> None:
+        bullets = ["a", "b", "c", "d", "e"]
+        self.assertEqual(_apply_pain_bullet(bullets, ["未知标签"]), bullets)
+        self.assertEqual(_apply_pain_bullet(bullets, []), bullets)
+
+    def test_同句已存在时不重复插入(self) -> None:
+        text = PAIN_TO_BULLET_EN["结构不稳"]
+        bullets = ["a", "b", text, "d", "e"]
+        self.assertEqual(_apply_pain_bullet(bullets, ["结构不稳"]), bullets)
 
 
 if __name__ == "__main__":

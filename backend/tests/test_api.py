@@ -247,6 +247,27 @@ class TaskFlowApiTest(unittest.TestCase):
         # 手工任务的商品名必须贯穿到机会卡，而不是回退到 fixtures 商品
         self.assertEqual(candidates[0]["product_name"], "API Test Storage Box 60L")
 
+    def test_fixture_task_ignores_product_name(self) -> None:
+        created = self.client.post(
+            "/api/tasks",
+            json={
+                "platform": "amazon",
+                "site": "US",
+                "locale": "en-US",
+                "category": "home",
+                "data_source": "FIXTURE",
+                "product_name": "Foldable Storage Box 60L",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        task_id = created.json()["id"]
+        self.assertEqual(self.client.post(f"/api/tasks/{task_id}/run").status_code, 200)
+        state = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]
+        # FIXTURE 模式不再合成手工候选，机会卡来自内置商品
+        self.assertIsNone(state.get("candidate"))
+        names = [card["product_name"] for card in state["opportunity_candidates"]]
+        self.assertTrue(any("HomeNest" in name for name in names), names)
+
     def test_duplicate_gate_resume_rejected(self) -> None:
         task_id = self._create_and_run()
         state = self.client.get(f"/api/tasks/{task_id}/state").json()

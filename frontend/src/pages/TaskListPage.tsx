@@ -6,6 +6,7 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Radio,
   Select,
   Space,
   Table,
@@ -25,7 +26,8 @@ import { errorText } from '../error-text';
 const { Text } = Typography;
 
 function sourceLabel(task: Task) {
-  return task.candidate_id ? '选品采集' : '手工创建';
+  if (task.candidate_id) return '选品采集';
+  return task.data_source === 'FIXTURE' ? '演示 fixtures' : '手工创建';
 }
 
 export default function TaskListPage() {
@@ -34,6 +36,7 @@ export default function TaskListPage() {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
+  const dataSource = Form.useWatch('data_source', form);
 
   const load = async () => {
     setLoading(true);
@@ -121,7 +124,9 @@ export default function TaskListPage() {
       title: '来源',
       width: 90,
       render: (_, record) => (
-        <Tag color={record.candidate_id ? 'blue' : 'default'}>{sourceLabel(record)}</Tag>
+        <Tag color={record.candidate_id ? 'blue' : record.data_source === 'FIXTURE' ? 'purple' : 'default'}>
+          {sourceLabel(record)}
+        </Tag>
       ),
     },
     { title: '类目', dataIndex: 'category', width: 80 },
@@ -311,8 +316,8 @@ export default function TaskListPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="这条任务读取内置 fixtures，不读取下面的商品名/ASIN"
-          description="数据来自 backend/app/fixtures：2 个商品、6 个竞品、60 条评论、3 个供应商。平台/站点只做任务标签，不会切换数据源。真实泰国候选请从「选品采集」发起。"
+          message="数据来源决定这条任务读什么：内置 fixtures 走完整演示链路，手工创建只记录你填的商品名"
+          description="fixtures 来自 backend/app/fixtures：2 个商品、6 个竞品、60 条评论、3 个供应商。平台/站点只做任务标签，不会切换数据源。真实泰国候选请从「选品采集」发起。"
           action={
             <Button size="small" onClick={() => { setOpen(false); navigate('/selection'); }}>
               去选品采集
@@ -327,6 +332,7 @@ export default function TaskListPage() {
             site: 'US',
             locale: 'en-US',
             category: 'home',
+            data_source: 'FIXTURE',
             product_name: 'Foldable Storage Box 60L',
             competitor_asins: 'B0DEMO1001,B0DEMO1002',
           }}
@@ -352,8 +358,27 @@ export default function TaskListPage() {
               <Input style={{ width: 160 }} />
             </Form.Item>
           </Space>
-          <Form.Item name="product_name" label="商品名称（仅记录）">
-            <Input />
+          <Form.Item name="data_source" label="数据来源" rules={[{ required: true }]}>
+            <Radio.Group
+              options={[
+                { value: 'FIXTURE', label: '读取内置 fixtures（演示数据）' },
+                { value: 'MANUAL', label: '手工创建（用下面的商品名）' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="product_name"
+            label="商品名称"
+            rules={
+              dataSource === 'MANUAL'
+                ? [{ required: true, message: '手工创建需要商品名' }]
+                : []
+            }
+          >
+            <Input
+              disabled={dataSource === 'FIXTURE'}
+              placeholder={dataSource === 'FIXTURE' ? 'fixtures 模式下不使用此字段' : ''}
+            />
           </Form.Item>
           <Form.Item name="competitor_asins" label="竞品 ASIN（仅记录，不参与取数）">
             <Input />

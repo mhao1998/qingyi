@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS listing_task (
     locale TEXT NOT NULL,
     category TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'NEW_PRODUCT',
+    data_source TEXT NOT NULL DEFAULT 'MANUAL',
     product_name TEXT,
     competitor_asins_json TEXT NOT NULL DEFAULT '[]',
     candidate_json TEXT,

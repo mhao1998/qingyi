@@ -131,6 +131,7 @@ class ProductBrief(BaseModel):
     core_selling_point: str = Field(min_length=1, max_length=300)
     secondary_points: list[str] = Field(min_length=3, max_length=5)
     selling_point_basis: list[str] = Field(default_factory=list, max_length=8)
+    pain_points: list[str] = Field(default_factory=list, max_length=5)
     spec_table: dict[str, str] = Field(min_length=1)
     package_content: list[str] = Field(min_length=1)
     warranty: str = Field(default="", max_length=300)

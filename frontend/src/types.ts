@@ -5,6 +5,7 @@ export interface Task {
   locale: string;
   category: string;
   mode: string;
+  data_source?: string;
   product_name: string | null;
   competitor_asins: string[];
   candidate_id?: string | null;

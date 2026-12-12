@@ -261,6 +261,7 @@ class TaskCreate(BaseModel):
     locale: str = Field(default="en-US", examples=["en-US", "pt-BR"])
     category: str = Field(default="home", examples=["home", "apparel", "accessories"])
     mode: Literal["NEW_PRODUCT", "LISTING_ONLY"] = "NEW_PRODUCT"
+    data_source: Literal["FIXTURE", "MANUAL"] = "MANUAL"
     product_name: str | None = None
     competitor_asins: list[str] = Field(default_factory=list)
     candidate_id: str | None = None
@@ -302,6 +303,7 @@ class TaskOut(BaseModel):
     locale: str
     category: str
     mode: str
+    data_source: str = "MANUAL"
     product_name: str | None
     competitor_asins: list[str]
     candidate_id: str | None = None
@@ -323,6 +325,7 @@ def row_to_task(row) -> TaskOut:
         locale=row["locale"],
         category=row["category"],
         mode=row["mode"],
+        data_source=(row["data_source"] if "data_source" in row.keys() else None) or "MANUAL",
         product_name=row["product_name"],
         competitor_asins=json.loads(row["competitor_asins_json"] or "[]"),
         candidate_id=(candidate or {}).get("id"),
@@ -1185,10 +1188,10 @@ def create_task(payload: TaskCreate) -> TaskOut:
         conn.execute(
             """
             INSERT INTO listing_task (
-                id, platform, site, locale, category, mode, product_name,
+                id, platform, site, locale, category, mode, data_source, product_name,
                 competitor_asins_json, candidate_json, status, current_node, content_revision,
                 created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', 'CREATED', 0, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', 'CREATED', 0, ?, ?)
             """,
             (
                 task_id,
@@ -1197,6 +1200,7 @@ def create_task(payload: TaskCreate) -> TaskOut:
                 payload.locale,
                 category,
                 payload.mode,
+                payload.data_source,
                 product_name,
                 json.dumps(payload.competitor_asins, ensure_ascii=False),
                 json.dumps(candidate, ensure_ascii=False) if candidate else None,

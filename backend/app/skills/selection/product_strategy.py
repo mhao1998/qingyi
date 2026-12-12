@@ -252,6 +252,7 @@ def build_brief(
         core_selling_point=plan.core,
         secondary_points=plan.secondary,
         selling_point_basis=plan.basis,
+        pain_points=plan.pains,
         spec_table=spec_table,
         package_content=package_content,
         warranty=fact_map.get("warranty", "12 months"),
