@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.bear.mcp.single.core.mapper.McpUpstreamApiMapper">
     <sql id="BaseColumns">
-        id, provider_key, name, protocol, base_url, api_key_encrypted, api_key_hint,
+        id, provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
         is_enabled, description, last_operator_id, create_time, update_time
     </sql>
 
@@ -29,11 +29,11 @@
     <insert id="insert" parameterType="com.bear.mcp.single.core.entity.McpUpstreamApiEntity"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO mcp_upstream_api (
-            provider_key, name, protocol, base_url, api_key_encrypted, api_key_hint,
+            provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint,
             is_enabled, description, last_operator_id
         )
         VALUES (
-            #{providerKey}, #{name}, #{protocol}, #{baseUrl}, #{apiKeyEncrypted}, #{apiKeyHint},
+            #{providerKey}, #{name}, #{protocol}, #{baseUrl}, #{modelName}, #{apiKeyEncrypted}, #{apiKeyHint},
             #{isEnabled}, #{description}, #{lastOperatorId}
         )
     </insert>
@@ -43,6 +43,7 @@
         SET name = #{name},
             protocol = #{protocol},
             base_url = #{baseUrl},
+            model_name = #{modelName},
             <if test="apiKeyEncrypted != null and apiKeyEncrypted != ''">
                 api_key_encrypted = #{apiKeyEncrypted},
                 api_key_hint = #{apiKeyHint},

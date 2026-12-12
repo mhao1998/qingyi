@@ -38,7 +38,8 @@ from .graph import repository as graph_repo
 from .graph.repository import list_events
 from .graph.service import get_service
 from .amazon.pipeline import AmazonInput, build_ab_package, build_package as build_amazon_package
-from .amazon.llm import LLMError, available as llm_available
+from .amazon.llm import LLMError
+from .amazon import llm as llm_module
 from .amazon.image_check import check_image
 from .amazon.image_store import (
     get_image,
@@ -623,11 +624,9 @@ def amazon_build_ab(payload: AmazonBuildPayload) -> dict:
 
 @app.get("/api/amazon/llm/status")
 def amazon_llm_status() -> dict:
-    return {
-        "available": llm_available(),
-        "mode": settings.model_mode,
-        "model": settings.model_name if settings.model_mode == "live" else "",
-    }
+    """当前模型状态：模型名、地址来源（MCP 管理台 / .env）与可用性。"""
+
+    return llm_module.describe()
 
 
 @app.post("/api/amazon/image/check")
@@ -2251,14 +2250,25 @@ def system_dependencies() -> dict:
     amazon_ready = bool(
         settings.amazon_enabled and amazon_config.base_url and amazon_config.api_key
     )
+    model_status = llm_module.describe()
     return {
         "fallback_mode": settings.external_fallback,
         "dependencies": [
             {
                 "name": "llm",
-                "ready": settings.model_mode == "mock" or bool(settings.model_api_key),
-                "mode": settings.model_mode,
-                "detail": "mock 模式不请求外网" if settings.model_mode == "mock" else "已配置模型 Key",
+                "ready": model_status["mode"] == "mock" or model_status["available"],
+                "mode": model_status["mode"],
+                "model": model_status["model"],
+                "source": model_status["source"],
+                "detail": (
+                    "mock 模式不请求外网"
+                    if model_status["mode"] == "mock"
+                    else (
+                        "模型配置来自 MCP 管理台"
+                        if model_status["source"] == "platform"
+                        else "模型配置回退 .env"
+                    )
+                ),
             },
             {
                 "name": "zhixia",

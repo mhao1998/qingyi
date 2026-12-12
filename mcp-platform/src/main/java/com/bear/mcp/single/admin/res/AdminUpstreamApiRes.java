@@ -12,6 +12,8 @@ public class AdminUpstreamApiRes {
     private String name;
     private String protocol;
     private String baseUrl;
+    /** OPENAI 协议下的模型名。 */
+    private String modelName;
     /** 密钥尾号，例如 ****a1b2；未配置时为空。 */
     private String apiKeyHint;
     /** 是否已配置密钥。 */

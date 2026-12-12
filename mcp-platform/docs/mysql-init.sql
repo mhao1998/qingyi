@@ -248,6 +248,7 @@ CREATE TABLE mcp_upstream_api (
     name VARCHAR(128) NOT NULL COMMENT '展示名称',
     protocol VARCHAR(32) NOT NULL DEFAULT 'MCP_HTTP' COMMENT '协议类型',
     base_url VARCHAR(512) NOT NULL COMMENT 'MCP 服务地址',
+    model_name VARCHAR(128) NOT NULL DEFAULT '' COMMENT 'OPENAI 协议的模型名，例如 deepseek-chat',
     api_key_encrypted TEXT NOT NULL COMMENT 'AES 加密后的 API Key，空表示回退 .env',
     api_key_hint VARCHAR(64) NOT NULL DEFAULT '' COMMENT 'Key 尾号提示',
     is_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用',
@@ -259,11 +260,14 @@ CREATE TABLE mcp_upstream_api (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='上游 MCP 数据源配置表';
 
 INSERT INTO mcp_upstream_api
-    (provider_key, name, protocol, base_url, api_key_encrypted, api_key_hint, is_enabled, description)
+    (provider_key, name, protocol, base_url, model_name, api_key_encrypted, api_key_hint, is_enabled, description)
 VALUES
     ('zhixia', '知虾 Shopee 数据源', 'MCP_HTTP',
-     'https://api.menglar.com/gateway/ai/mcp/shopee-service/mcp', '', '', 1,
-     'Shopee 市场数据上游；Key 留空时回退到后端 .env');
+     'https://api.menglar.com/gateway/ai/mcp/shopee-service/mcp', '', '', '', 1,
+     'Shopee 市场数据上游；Key 留空时回退到后端 .env'),
+    ('model', 'Agent 模型（OpenAI 兼容）', 'OPENAI',
+     'https://api.deepseek.com/v1', 'deepseek-chat', '', '', 1,
+     'Agent 建议与工具决策使用的模型；换供应商/Key/模型改这里，30 秒内生效');
 
 CREATE TABLE mcp_audit_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',

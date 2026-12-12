@@ -25,6 +25,10 @@ public class AdminUpstreamApiSaveReq {
     @Size(max = 512, message = "服务地址长度不能超过 512")
     private String baseUrl;
 
+    /** OPENAI 协议下的模型名；其它协议可留空。 */
+    @Size(max = 128, message = "模型名长度不能超过 128")
+    private String modelName;
+
     /** 新的 API Key；留空表示不修改。 */
     private String apiKey;
 

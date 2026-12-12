@@ -17,6 +17,8 @@ public class McpUpstreamApiEntity {
     private String protocol;
     /** MCP 服务地址。 */
     private String baseUrl;
+    /** OPENAI 协议下要调用的模型名，例如 deepseek-chat；其它协议为空。 */
+    private String modelName;
     /** AES 加密后的 API Key；为空表示回退到后端环境变量。 */
     private String apiKeyEncrypted;
     /** Key 尾号提示，便于确认当前使用的是哪把 Key。 */

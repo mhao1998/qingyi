@@ -1,6 +1,8 @@
 """OpenAI 兼容的 Listing 生成：A/B 两版 + Token 统计。
 
-只在 `YF_MODEL_MODE=live` 且有 Key 时调用；失败抛 LLMError，由 API 返回 502。
+模型地址、Key、模型名优先读 MCP 管理台的「上游 API → model」（改完 30 秒内生效，免重启），
+读不到时回退 `backend/.env`；只有 `YF_MODEL_MODE=live` 且拿到 Key 与地址时才真正请求。
+失败抛 LLMError，由 API 返回 502。
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from typing import Any
 import httpx
 
 from ..config import settings
+from ..services import upstream
 
 FORBIDDEN_IN_PROMPT = "best, #1, 100%, guaranteed, cure, FDA, waterproof（除非规格里有）"
 
@@ -20,8 +23,44 @@ class LLMError(RuntimeError):
     pass
 
 
+def _config() -> dict[str, str]:
+    """当前生效的模型配置：平台配置优先，缺项回退 .env。"""
+
+    resolved = upstream.current("model")
+    return {
+        "base_url": (resolved.base_url or settings.model_base_url).strip(),
+        "api_key": (resolved.api_key or settings.model_api_key).strip(),
+        "model": (resolved.model or settings.model_name or "deepseek-chat").strip(),
+        "source": resolved.source if resolved.base_url else "env",
+    }
+
+
 def available() -> bool:
-    return settings.model_mode == "live" and bool(settings.model_api_key) and bool(settings.model_base_url)
+    if settings.model_mode != "live":
+        return False
+    config = _config()
+    return bool(config["api_key"]) and bool(config["base_url"])
+
+
+def describe() -> dict[str, Any]:
+    """给状态接口用：当前用哪个模型、配置来自平台还是 .env。"""
+
+    if settings.model_mode != "live":
+        return {
+            "available": False,
+            "mode": settings.model_mode,
+            "model": "",
+            "base_url": "",
+            "source": "env",
+        }
+    config = _config()
+    return {
+        "available": bool(config["api_key"]) and bool(config["base_url"]),
+        "mode": settings.model_mode,
+        "model": config["model"],
+        "base_url": config["base_url"],
+        "source": config["source"],
+    }
 
 
 def _strip_json(text: str) -> str:
@@ -112,17 +151,18 @@ def _prompt(data: Any, variant: str) -> str:
 
 def chat(messages: list[dict[str, str]], temperature: float = 0.4, max_tokens: int = 1400) -> tuple[str, dict[str, int]]:
     if not available():
-        raise LLMError("未启用 live 模型：检查 YF_MODEL_MODE / YF_MODEL_BASE_URL / YF_MODEL_API_KEY")
-    url = settings.model_base_url.rstrip("/") + "/chat/completions"
+        raise LLMError("未启用 live 模型：检查 YF_MODEL_MODE，以及 MCP 管理台或 .env 里的模型地址/Key")
+    config = _config()
+    url = config["base_url"].rstrip("/") + "/chat/completions"
     try:
         response = httpx.post(
             url,
             headers={
-                "Authorization": f"Bearer {settings.model_api_key}",
+                "Authorization": f"Bearer {config['api_key']}",
                 "Content-Type": "application/json",
             },
             json={
-                "model": settings.model_name or "deepseek-chat",
+                "model": config["model"],
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens,

@@ -26,6 +26,7 @@ import java.util.List;
 public class AdminUpstreamApiService {
     private static final String MCP_HTTP = "MCP_HTTP";
     private static final String REST = "REST";
+    private static final String OPENAI = "OPENAI";
 
     private final McpUpstreamApiMapper mapper;
     private final AES apiKeyAes;
@@ -48,7 +49,7 @@ public class AdminUpstreamApiService {
         if (req.getApiKey() == null || req.getApiKey().isBlank()) {
             throw new BusinessException(400, "新建上游时必须填写 API Key");
         }
-        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol());
+        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol(), req.getModelName());
 
         McpUpstreamApiEntity entity = toEntity(req);
         entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(req.getApiKey().trim()));
@@ -74,7 +75,7 @@ public class AdminUpstreamApiService {
         if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
             plainKey = req.getApiKey().trim();
         }
-        probe(req.getBaseUrl(), plainKey, req.getProtocol());
+        probe(req.getBaseUrl(), plainKey, req.getProtocol(), req.getModelName());
 
         McpUpstreamApiEntity entity = toEntity(req);
         entity.setId(id);
@@ -97,7 +98,7 @@ public class AdminUpstreamApiService {
         if (key.isBlank()) {
             throw new BusinessException(400, "该上游未配置 Key，运行时会回退到后端 .env；请填写 Key 后再测试");
         }
-        probe(entity.getBaseUrl(), key, entity.getProtocol());
+        probe(entity.getBaseUrl(), key, entity.getProtocol(), entity.getModelName());
     }
 
     public void test(AdminUpstreamApiSaveReq req) {
@@ -105,7 +106,7 @@ public class AdminUpstreamApiService {
         if (req.getApiKey() == null || req.getApiKey().isBlank()) {
             throw new BusinessException(400, "测试连接时请填写 API Key");
         }
-        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol());
+        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol(), req.getModelName());
     }
 
     /** 供内部服务拉取当前生效配置。 */
@@ -131,7 +132,11 @@ public class AdminUpstreamApiService {
         }
     }
 
-    private void probe(String baseUrl, String apiKey, String protocol) {
+    private void probe(String baseUrl, String apiKey, String protocol, String modelName) {
+        if (OPENAI.equalsIgnoreCase(protocol)) {
+            probeOpenAi(baseUrl, apiKey, modelName);
+            return;
+        }
         if (REST.equalsIgnoreCase(protocol)) {
             probeRest(baseUrl, apiKey);
             return;
@@ -211,12 +216,62 @@ public class AdminUpstreamApiService {
         }
     }
 
+    /** OPENAI 兼容协议：发一次最小 chat 请求，确认地址、Key 与模型名都可用。 */
+    private void probeOpenAi(String baseUrl, String apiKey, String modelName) {
+        String model = modelName == null ? "" : modelName.trim();
+        if (model.isBlank()) {
+            throw new BusinessException(400, "OPENAI 协议必须填写模型名，例如 deepseek-chat");
+        }
+        String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        String url = root + "/chat/completions";
+        String body = "{\"model\":\"" + model.replace("\"", "") + "\","
+                + "\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],"
+                + "\"max_tokens\":8,\"stream\":false}";
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(6))
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            String text = response.body() == null ? "" : response.body();
+            if (status == 401 || status == 403) {
+                throw new BusinessException(400, "模型鉴权失败（HTTP " + status + "），请检查 API Key");
+            }
+            if (status == 402) {
+                throw new BusinessException(400, "模型额度不足（HTTP 402）：" + snippet(text));
+            }
+            if (status == 404) {
+                throw new BusinessException(400, "模型或接口不存在（HTTP 404），请检查服务地址与模型名：" + snippet(text));
+            }
+            if (status == 429) {
+                throw new BusinessException(400, "模型限流（HTTP 429），请稍后再试");
+            }
+            if (status >= 400) {
+                throw new BusinessException(400, "模型请求失败（HTTP " + status + "）：" + snippet(text));
+            }
+            if (!text.contains("\"choices\"")) {
+                throw new BusinessException(400, "模型响应格式异常：" + snippet(text));
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(400, "模型连接失败：" + e.getMessage());
+        }
+    }
+
     private McpUpstreamApiEntity toEntity(AdminUpstreamApiSaveReq req) {
         McpUpstreamApiEntity entity = new McpUpstreamApiEntity();
         entity.setProviderKey(req.getProviderKey());
         entity.setName(req.getName());
         entity.setProtocol(req.getProtocol());
         entity.setBaseUrl(req.getBaseUrl());
+        entity.setModelName(req.getModelName());
         entity.setIsEnabled(req.getIsEnabled());
         entity.setDescription(req.getDescription());
         return entity;
@@ -229,6 +284,7 @@ public class AdminUpstreamApiService {
         res.setName(entity.getName());
         res.setProtocol(entity.getProtocol());
         res.setBaseUrl(entity.getBaseUrl());
+        res.setModelName(entity.getModelName());
         res.setApiKeyHint(entity.getApiKeyHint());
         res.setApiKeySet(entity.getApiKeyEncrypted() != null && !entity.getApiKeyEncrypted().isBlank());
         res.setIsEnabled(entity.getIsEnabled());
@@ -245,10 +301,15 @@ public class AdminUpstreamApiService {
         req.setBaseUrl(required(req.getBaseUrl(), "服务地址不能为空"));
         String protocol = req.getProtocol() == null || req.getProtocol().isBlank()
                 ? MCP_HTTP : req.getProtocol().trim().toUpperCase();
-        if (!MCP_HTTP.equals(protocol) && !REST.equals(protocol)) {
-            throw new BusinessException(400, "当前仅支持 MCP_HTTP、REST 两种协议");
+        if (!MCP_HTTP.equals(protocol) && !REST.equals(protocol) && !OPENAI.equals(protocol)) {
+            throw new BusinessException(400, "当前仅支持 MCP_HTTP、REST、OPENAI 三种协议");
         }
         req.setProtocol(protocol);
+        String modelName = req.getModelName() == null ? "" : req.getModelName().trim();
+        if (OPENAI.equals(protocol) && modelName.isBlank()) {
+            throw new BusinessException(400, "OPENAI 协议必须填写模型名，例如 deepseek-chat");
+        }
+        req.setModelName(modelName);
         if (req.getIsEnabled() == null) {
             req.setIsEnabled(1);
         }

@@ -24,6 +24,8 @@ class UpstreamConfig:
     api_key: str
     source: str
     synced_at: float
+    # 仅 OPENAI 协议（Agent 模型）使用；其它上游为空
+    model: str = ""
 
 
 _lock = threading.Lock()
@@ -39,7 +41,28 @@ def _env_config(provider: str) -> UpstreamConfig:
             source="env",
             synced_at=time.time(),
         )
+    if provider == "model":
+        return UpstreamConfig(
+            provider=provider,
+            base_url=settings.model_base_url,
+            api_key=settings.model_api_key,
+            source="env",
+            synced_at=time.time(),
+            model=settings.model_name,
+        )
     return UpstreamConfig(provider=provider, base_url="", api_key="", source="env", synced_at=time.time())
+
+
+def _env_api_key(provider: str) -> str:
+    if provider == "zhixia":
+        return settings.zhixia_api_key
+    if provider == "model":
+        return settings.model_api_key
+    return ""
+
+
+def _env_model(provider: str) -> str:
+    return settings.model_name if provider == "model" else ""
 
 
 def _fetch(provider: str) -> UpstreamConfig:
@@ -57,16 +80,18 @@ def _fetch(provider: str) -> UpstreamConfig:
         payload = response.json() or {}
         base_url = str(payload.get("baseUrl") or "").strip()
         api_key = str(payload.get("apiKey") or "").strip()
+        model = str(payload.get("modelName") or "").strip()
         if not base_url:
             return _env_config(provider)
         if not api_key:
-            api_key = settings.zhixia_api_key if provider == "zhixia" else ""
+            api_key = _env_api_key(provider)
         return UpstreamConfig(
             provider=provider,
             base_url=base_url,
             api_key=api_key,
             source="platform" if payload.get("apiKey") else "env",
             synced_at=time.time(),
+            model=model or _env_model(provider),
         )
     except Exception:
         return _env_config(provider)

@@ -41,6 +41,7 @@ public class InternalUpstreamController {
         payload.put("providerKey", entity.getProviderKey());
         payload.put("protocol", entity.getProtocol());
         payload.put("baseUrl", entity.getBaseUrl());
+        payload.put("modelName", entity.getModelName());
         payload.put("apiKey", service.plainKey(entity));
         payload.put("enabled", entity.getIsEnabled());
         payload.put("updatedAt", entity.getUpdateTime());
