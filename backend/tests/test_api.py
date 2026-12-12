@@ -545,5 +545,37 @@ class ImageRuleTest(unittest.TestCase):
         self.assertEqual(issues[0].rule_id, "shopee.listing.images.max")
 
 
+class McpPlatformStatusTest(unittest.TestCase):
+    """打开 MCP 管理台前的探活：不可用时必须明确报出来，不能开出空白标签页。"""
+
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+        self.client.__enter__()
+        self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        self.addCleanup(self.client.__exit__, None, None, None)
+
+    def test_ready_reports_both_checks(self) -> None:
+        with mock.patch(
+            "app.main._probe",
+            side_effect=[(True, "HTTP 404"), (True, "HTTP 200")],
+        ):
+            data = self.client.get("/api/mcp-platform/status").json()
+        self.assertTrue(data["ready"])
+        self.assertEqual([check["name"] for check in data["checks"]], ["api", "console"])
+        self.assertEqual(data["hint"], "")
+        self.assertTrue(data["console_url"].endswith("5174"))
+
+    def test_console_down_returns_hint(self) -> None:
+        with mock.patch(
+            "app.main._probe",
+            side_effect=[(True, "HTTP 404"), (False, "ConnectError")],
+        ):
+            data = self.client.get("/api/mcp-platform/status").json()
+        self.assertFalse(data["ready"])
+        console = next(check for check in data["checks"] if check["name"] == "console")
+        self.assertFalse(console["ready"])
+        self.assertIn("dev.ps1", data["hint"])
+
+
 if __name__ == "__main__":
     unittest.main()

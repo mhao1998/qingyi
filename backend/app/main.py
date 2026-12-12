@@ -2247,6 +2247,49 @@ def shopee_word_ranking(
         raise _shopee_error(exc)
 
 
+def _probe(url: str, require_ok: bool) -> tuple[bool, str]:
+    """探活：拿到响应就算进程在；require_ok 时还要求 2xx/3xx。"""
+
+    try:
+        response = httpx.get(url, timeout=2.5, follow_redirects=True)
+    except httpx.HTTPError as exc:
+        return False, type(exc).__name__
+    if require_ok and response.status_code >= 400:
+        return False, f"HTTP {response.status_code}"
+    return True, f"HTTP {response.status_code}"
+
+
+@app.get("/api/mcp-platform/status")
+def mcp_platform_status() -> dict:
+    """MCP 平台 / 管理台可用性：前端打开管理台前先探一次，避免点出空白标签页。"""
+
+    api_ready, api_detail = _probe(settings.mcp_admin_url, require_ok=False)
+    console_ready, console_detail = _probe(settings.mcp_console_url, require_ok=True)
+    checks = [
+        {
+            "name": "api",
+            "label": "MCP 平台 API",
+            "url": settings.mcp_admin_url,
+            "ready": api_ready,
+            "detail": api_detail,
+        },
+        {
+            "name": "console",
+            "label": "MCP 管理台",
+            "url": settings.mcp_console_url,
+            "ready": console_ready,
+            "detail": console_detail,
+        },
+    ]
+    ready = api_ready and console_ready
+    return {
+        "ready": ready,
+        "console_url": settings.mcp_console_url,
+        "checks": checks,
+        "hint": "" if ready else "执行 scripts/dev.ps1 start -Only mcp-platform,mcp-admin 后再试",
+    }
+
+
 @app.get("/api/mcp-platform/tools")
 def mcp_platform_tools() -> dict:
     """Agent 视角的 MCP 工具目录，business=true 为 6 个业务工具。"""

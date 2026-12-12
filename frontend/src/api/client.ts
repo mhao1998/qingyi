@@ -55,6 +55,8 @@ export const api = {
   listRules: (platform = '') =>
     http.get<Record<string, any>>('/rules', { params: { platform } }).then((r) => r.data),
   getPlatformTools: () => http.get<Record<string, any>>('/mcp-platform/tools').then((r) => r.data),
+  getPlatformStatus: () =>
+    http.get<Record<string, any>>('/mcp-platform/status', { timeout: 10000 }).then((r) => r.data),
   searchPlatformTools: (q: string, limit = 5) =>
     http.get<Record<string, any>>('/mcp-platform/tools/search', { params: { q, limit } }).then((r) => r.data),
   getSkills: () => http.get<Record<string, any>>('/skills').then((r) => r.data),

@@ -1,7 +1,8 @@
 import { ApiOutlined, SafetyCertificateOutlined, ToolOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Input, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
+import { errorText } from '../error-text';
 import { PageHead, StatGrid } from './ui';
 import './ops.css';
 
@@ -15,10 +16,42 @@ export default function McpPage() {
   const [data, setData] = useState<any>({ tools: [] });
   const [keyword, setKeyword] = useState('');
   const [businessOnly, setBusinessOnly] = useState(false);
+  const [status, setStatus] = useState<Record<string, any>>();
+  const [checking, setChecking] = useState(false);
+
+  const checkStatus = async (openWhenReady: boolean) => {
+    setChecking(true);
+    try {
+      const next = await api.getPlatformStatus();
+      setStatus(next);
+      if (!openWhenReady) return next;
+      if (next.ready) {
+        window.open(next.console_url, '_blank', 'noopener');
+      } else {
+        const down = (next.checks || [])
+          .filter((check: any) => !check.ready)
+          .map((check: any) => check.label)
+          .join('、');
+        // 不可用时不打开标签页，直接说清楚缺什么
+        message.warning(`${down || 'MCP 服务'} 未启动，${next.hint || '请先启动后再试'}`);
+      }
+      return next;
+    } catch (error) {
+      setStatus(undefined);
+      if (openWhenReady) message.error(errorText(error, 'MCP 平台状态检测失败'));
+      return undefined;
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useEffect(() => {
     api.getPlatformTools().then(setData).catch(() => setData({ tools: [] }));
+    void checkStatus(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const downChecks = (status?.checks || []).filter((check: any) => !check.ready);
 
   const tools = useMemo(() => {
     const key = keyword.trim().toLowerCase();
@@ -40,11 +73,35 @@ export default function McpPage() {
         title="MCP 工具目录"
         sub="FastAPI 暴露的工具清单：业务域、Scope、风险级别和入参 Schema。"
         actions={
-          <Button type="primary" href="http://127.0.0.1:5174" target="_blank" rel="noreferrer">
-            打开 MCP 中台
-          </Button>
+          <Space>
+            {status ? (
+              <Tag color={status.ready ? 'green' : 'red'}>
+                {status.ready ? '管理台在线' : '管理台离线'}
+              </Tag>
+            ) : null}
+            <Button type="primary" loading={checking} onClick={() => { void checkStatus(true); }}>
+              打开 MCP 中台
+            </Button>
+          </Space>
         }
       />
+
+      {downChecks.length ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 14 }}
+          message="MCP 管理台当前不可用"
+          description={`${downChecks
+            .map((check: any) => `${check.label}（${check.url}）：${check.detail}`)
+            .join('；')}。${status?.hint || ''}`}
+          action={
+            <Button size="small" loading={checking} onClick={() => { void checkStatus(false); }}>
+              重新检测
+            </Button>
+          }
+        />
+      ) : null}
 
       <StatGrid
         items={[

@@ -55,6 +55,8 @@ class Settings(BaseSettings):
 
     # MCP 管理台：上游 API 配置从这里读取，换 Key 无需改 .env、无需重启。
     mcp_admin_url: str = "http://127.0.0.1:8190"
+    # MCP 管理台前端页面：打开前先探活，避免点出空白标签页
+    mcp_console_url: str = "http://127.0.0.1:5174"
     mcp_admin_internal_token: str = "yf_internal_dev"
     upstream_sync_seconds: float = 30.0
 
