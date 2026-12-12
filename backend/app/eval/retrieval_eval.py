@@ -40,11 +40,13 @@ def evaluate(
     fusion_mode: str,
     embedding_provider: EmbeddingProvider | None = None,
     reranker: Reranker | None = None,
+    dense_weight: float | None = None,
 ) -> dict[str, float]:
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     # 显式传空实现：评测默认不依赖外部服务，结果可复现
     backend = LocalHybridBackend(
         fusion_mode=fusion_mode,
+        dense_weight=dense_weight,
         embedding_provider=embedding_provider or NoneEmbeddingProvider(),
         reranker=reranker or NoneReranker(),
     )

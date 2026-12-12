@@ -283,6 +283,12 @@ py -3.11 -m app.eval.retrieval_eval --upgrade  # 额外跑配置中的 embedding
 
 当前 20 条评测集：weighted 词法基线 Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95；hashing 稠密层 NDCG@5 0.9662。
 
+真实 DashScope 工作空间实测（`text-embedding-v3` + `gte-rerank-v2`）：
+
+- **工具检索**：4 条自然语言 query 的 Top1 全对；其中「有没有便宜一点的替代货源」与工具标签没有词面重合，仍召回 `supplier_quote`，说明语义层在扩召回上有实际作用。热请求约 0.3–0.4s，冷启动首次约 3s（含 13 个工具文档向量化）。
+- **素材 RAG**：同一 20 条小评测集上，`openai` 稠密层 Recall@5 0.975 / NDCG@5 0.9438 / MRR 0.95，加精排后 0.975 / 0.9253 / 0.925，**没有超过词法基线**。原因是素材库只有 8 条、query 与标签词面高度重合，语义与精排引入的噪声大于收益。
+- 因此本机配置按链路取舍：工具检索启用 `openai + dashscope`，素材 RAG 保持 `none`；两处都只需改 `YF_*` / `BEAR_TOOL_*` 开关即可切换，仓库默认全部关闭。
+
 ## 候选驱动任务（不再固定 fixture）
 
 选品页每一行新增「建任务」：

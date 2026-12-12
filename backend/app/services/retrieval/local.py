@@ -24,6 +24,8 @@ from .rerank import Reranker, get_reranker
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 STOPWORDS = {"the", "a", "an", "and", "or", "for", "with", "to", "of", "in", "on", "by", "is", "are"}
+# 精排时保留的融合分先验权重，防止纯 rerank 覆盖强词法证据
+RERANK_PRIOR_WEIGHT = 0.3
 
 
 def _tokens(text: str) -> list[str]:
@@ -140,7 +142,11 @@ class LocalHybridBackend:
             return hits
         if not scores or len(scores) != len(candidates):
             return hits
-        order = sorted(range(len(candidates)), key=lambda index: scores[index], reverse=True)
+        # 精排分做主序，融合分留 30% 先验：避免纯 rerank 把强词法命中的素材挤下去
+        def blended(index: int) -> float:
+            return (1 - RERANK_PRIOR_WEIGHT) * scores[index] + RERANK_PRIOR_WEIGHT * candidates[index].score
+
+        order = sorted(range(len(candidates)), key=blended, reverse=True)
         reranked: list[RetrievalHit] = []
         for index in order:
             hit = candidates[index]
