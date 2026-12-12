@@ -334,6 +334,24 @@ npm run typecheck; npm test; npm run build
 
 测试覆盖：口令哈希与 JWT 校验、鉴权中间件与角色越权、任务主链路（建任务 → G1 → G2 → 内容编辑 → 审核过期 → 重新审核）、重复 Gate 提交冲突、任务级并发锁、列表分页。CI 见 `.github/workflows/ci.yml`，依赖用 `backend/requirements.lock.txt` 锁定。
 
+### 候选任务的真实市场数据
+
+候选/手工任务默认用内置试用样本（3 个竞品、14 条评论）。要换成真实数据，把采集结果放到 `data/inputs/market/<candidate_id>.json`（找不到再按商品名前 40 个字符匹配）：
+
+```json
+{
+  "competitors": [
+    {"id": "c1", "asin": "B000", "price": 25.9, "rating": 4.2, "review_count": 120,
+     "bullets": ["Folds flat"], "snapshot_date": "2026-11-30"}
+  ],
+  "reviews": [
+    {"competitor_id": "c1", "rating": 2, "title": "Flimsy", "body": "The frame bends when full."}
+  ]
+}
+```
+
+有导入就用导入，缺失或格式不对时回退试用样本；卖点依据里会写明「本地导入」还是「试用样本」。
+
 
 > 素材库页面已按反馈移除；素材数据仍用于合格判定第二关，数据引擎与管理台能力保留。
 

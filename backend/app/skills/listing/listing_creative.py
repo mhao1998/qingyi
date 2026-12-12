@@ -55,6 +55,35 @@ def _search_terms(plan: KeywordPlan, used_text: str) -> str:
     return ", ".join(chosen)
 
 
+# 方案里的使用场景（中文）→ 英文五点文案里的搭配词组
+SCENARIO_EN: dict[str, str] = {
+    "衣柜顶部": "closet top shelves",
+    "床底": "under-bed spaces",
+    "宿舍储物": "dorm storage",
+    "衣柜": "closets",
+    "玄关": "entryways",
+    "储物间": "storage rooms",
+    "家庭": "home use",
+    "礼物": "gifting",
+    "替换场景": "replacement use",
+    "台面收纳": "countertops",
+    "橱柜整理": "cabinets",
+    "居家使用": "home use",
+    "外出携带": "on-the-go use",
+}
+
+
+def _scenario_text(scenarios: list[str] | None, limit: int = 3) -> str:
+    """把 brief 的使用场景拼成英文短语，让五点跟着方案走。"""
+
+    mapped = [SCENARIO_EN[item] for item in (scenarios or []) if item in SCENARIO_EN][:limit]
+    if not mapped:
+        return ""
+    if len(mapped) == 1:
+        return mapped[0]
+    return ", ".join(mapped[:-1]) + " and " + mapped[-1]
+
+
 def create(
     task_id: str,
     brief: ProductBrief,
@@ -67,6 +96,7 @@ def create(
     locale_en = brief.target_locale.lower().startswith("en")
     is_organizer = "organizer" in brief.product_name.lower()
     specs = brief.spec_table
+    scenarios = _scenario_text(brief.usage_scenarios)
     # 只保留不含中文的规格值，避免把中文占位写进英文文案
     clean_spec_values = [
         str(value).strip() for value in specs.values() if value and not CN_RE.search(str(value))
@@ -122,14 +152,14 @@ def create(
             "3-TIER STORAGE: This 3 tier organizer creates vertical space for clothes, shoes, and bags.",
             f"5KG PER TIER: Bamboo shelves and a steel frame hold up to {specs.get('单层承重', '5kg')} per tier without bending.",
             f"TOOL-FREE ASSEMBLY: Labeled parts and clear instructions get it set up in about {specs.get('组装时间', '15 minutes')}.",
-            f"FITS SMALL SPACES: {specs.get('尺寸', '60 x 30 x 90cm')} footprint works as a closet storage rack in closets, entryways, and dorms.",
+            f"FITS SMALL SPACES: {specs.get('尺寸', '60 x 30 x 90cm')} footprint works as a closet storage rack in {scenarios or 'closets, entryways, and dorms'}.",
             "NATURAL BAMBOO FINISH: This dorm closet organizer matches wood furniture and keeps the closet looking clean.",
         ]
         description = (
             f"HomeNest 3-tier closet organizer adds vertical storage without a bulky cabinet. "
             f"Bamboo shelves and a steel frame support up to {specs.get('单层承重', '5kg')} per tier, "
             f"while the open design keeps clothes, shoes, and bags easy to reach. "
-            f"The {specs.get('尺寸', '60 x 30 x 90cm')} footprint fits small closets, entryways, and dorms."
+            f"The {specs.get('尺寸', '60 x 30 x 90cm')} footprint fits {scenarios or 'small closets, entryways, and dorms'}."
         )
         a_plus = [
             "Brand story: HomeNest makes small-space storage simple",
@@ -146,13 +176,13 @@ def create(
             f"{specs.get('容量', '60L')} LARGE CAPACITY: A large storage box for blankets, sweaters, and seasonal clothes; ideal for blanket storage.",
             f"{specs.get('材质', '600D Oxford fabric')}: Thicker and more wear-resistant than standard non-woven bags.",
             "STACKABLE STORAGE BINS: Reinforced frame lets these stackable storage bins stack safely; clear window helps you find items fast.",
-            f"FITS SMALL SPACES: {specs.get('尺寸', '50 x 40 x 30cm')} size works for under bed storage, closet shelves, and dorm storage.",
+            f"FITS SMALL SPACES: {specs.get('尺寸', '50 x 40 x 30cm')} size works for {scenarios or 'under bed storage, closet shelves, and dorm storage'}.",
         ]
         description = (
             f"HomeNest {specs.get('容量', '60L')} foldable storage box keeps seasonal clothes, blankets, "
             f"and dorm essentials organized. This large storage box uses {specs.get('材质', '600D Oxford fabric')} "
             f"that resists wear, a reinforced frame that stacks safely, and a clear window that helps you find "
-            f"what you need. Folds flat in seconds when not in use."
+            f"what you need. Folds flat in seconds when not in use, and fits {scenarios or 'under-bed spaces and closet shelves'}."
         )
         a_plus = [
             "Brand story: HomeNest makes small-space storage simple",

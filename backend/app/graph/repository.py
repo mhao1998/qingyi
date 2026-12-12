@@ -800,3 +800,54 @@ def list_events(task_id: str, limit: int = 100) -> list[dict[str, Any]]:
             (task_id, limit),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def record_brief_history(
+    task_id: str,
+    version: int,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    changed_fields: list[str],
+    operator: str,
+    reason: str,
+) -> None:
+    """记录方案编辑前后快照；失败不影响主流程。"""
+
+    try:
+        with get_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO product_brief_history (
+                    task_id, version, before_json, after_json,
+                    changed_fields_json, operator, reason
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    task_id,
+                    version,
+                    json.dumps(before, ensure_ascii=False),
+                    json.dumps(after, ensure_ascii=False),
+                    json.dumps(changed_fields, ensure_ascii=False),
+                    operator,
+                    reason,
+                ),
+            )
+    except Exception:
+        return
+
+
+def list_brief_history(task_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, 100))
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM product_brief_history WHERE task_id = ? ORDER BY id DESC LIMIT ?",
+            (task_id, limit),
+        ).fetchall()
+    history: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["before"] = json.loads(item.pop("before_json") or "{}")
+        item["after"] = json.loads(item.pop("after_json") or "{}")
+        item["changed_fields"] = json.loads(item.pop("changed_fields_json") or "[]")
+        history.append(item)
+    return history

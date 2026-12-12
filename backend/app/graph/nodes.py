@@ -30,6 +30,7 @@ from ..skills.listing import keyword_research, listing_creative, listing_lint, s
 from ..skills.selection import (
     competitor_analysis,
     market_research,
+    market_source,
     product_strategy,
     review_insight,
     selling_points,
@@ -174,13 +175,12 @@ def _candidate_brief(state: ListingTaskState, candidate: dict[str, Any]) -> dict
         specs["成本与目标价"] = "待人工补充"
         specs["材质与承重"] = "待人工补充"
 
-    # 候选/手工任务没有竞品与评论数据源，用试用样本兜底，卖点不再是空白占位
+    # 候选/手工任务没有竞品与评论数据源：优先读本地导入，没有就用试用样本
     product_stub = {"id": f"trial_{candidate.get('id') or task_id}", "name": title}
-    market = market_research.analyze(task_id, product_stub, trial_data.COMPETITORS)
-    competitor = competitor_analysis.analyze(
-        task_id, product_stub, trial_data.COMPETITORS, trial_data.REVIEWS
-    )
-    review = review_insight.analyze(task_id, product_stub, trial_data.REVIEWS)
+    competitors, reviews, source_note = market_source.load_inputs(candidate)
+    market = market_research.analyze(task_id, product_stub, competitors)
+    competitor = competitor_analysis.analyze(task_id, product_stub, competitors, reviews)
+    review = review_insight.analyze(task_id, product_stub, reviews)
     for evidence in (market.evidence, competitor.evidence, review.evidence):
         repo.upsert_evidence(task_id, evidence)
     target_user, scenarios = trial_data.audience(title, category)
@@ -191,7 +191,7 @@ def _candidate_brief(state: ListingTaskState, candidate: dict[str, Any]) -> dict
         review,
         competitor,
     )
-    basis = [trial_data.TRIAL_NOTE, *plan.basis]
+    basis = [source_note, *plan.basis]
     if manual:
         basis.append("手工任务：成本与规格仍需人工补充")
     trial_evidence_ids = [market.evidence_id, competitor.evidence_id, review.evidence_id]

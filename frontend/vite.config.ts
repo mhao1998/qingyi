@@ -19,6 +19,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // antd 与 rc-*、@ant-design/icons 互相引用，强行拆包会触发 circular chunk；
+    // 这里保留一个 antd vendor chunk，并把告警阈值调到该体积之上。
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         manualChunks: {

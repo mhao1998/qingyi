@@ -13,7 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import AgentPipeline from '../ops/AgentPipeline';
@@ -27,6 +27,7 @@ import {
 import GateCard from '../ops/task-detail/GateCard';
 import {
   AgentTables,
+  BriefHistoryCard,
   CheckpointCard,
   OpportunityCards,
   ShopeeSnapshotCard,
@@ -61,12 +62,14 @@ export default function TaskDetailPage() {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [materialReview, setMaterialReview] = useState<Record<string, any>>();
   const [listingImages, setListingImages] = useState<any[]>([]);
+  const [briefHistory, setBriefHistory] = useState<Array<Record<string, any>>>([]);
   const [loading, setLoading] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState<string>();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
   const [ignoreReason, setIgnoreReason] = useState('');
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefForm] = Form.useForm();
+  const briefSource = useRef<Record<string, any> | null>(null);
   const watchedPrice = Form.useWatch('target_price', briefForm);
   const [activeTab, setActiveTab] = useState('overview');
   const [packageText, setPackageText] = useState('');
@@ -81,6 +84,7 @@ export default function TaskDetailPage() {
       setStateResponse(stateData);
       api.getEvidence(taskId).then(setEvidence).catch(() => setEvidence([]));
       api.getEvents(taskId).then(setEvents).catch(() => setEvents([]));
+      api.getBriefHistory(taskId).then(setBriefHistory).catch(() => setBriefHistory([]));
       api
         .getTaskMaterials(taskId)
         .then((data) => {
@@ -365,15 +369,27 @@ export default function TaskDetailPage() {
       .catch((error) => message.error(errorText(error, '下载上架包失败')));
   };
 
-  const openBriefEditor = () => {
+  const openBriefEditor = (source?: Record<string, any>) => {
+    briefSource.current = source || null;
+    setBriefOpen(true);
+  };
+
+  // 弹窗首次挂载后再回填，避免 Form 尚未挂载时 setFieldsValue 丢失
+  useEffect(() => {
+    if (!briefOpen) return;
+    const data = briefSource.current || brief;
     briefForm.setFieldsValue({
-      target_price: brief?.target_price,
-      target_margin: brief?.target_margin,
-      core_selling_point: brief?.core_selling_point,
-      secondary_points: (brief?.secondary_points || []).join('\n'),
+      target_price: data?.target_price,
+      target_margin: data?.target_margin,
+      core_selling_point: data?.core_selling_point,
+      secondary_points: (data?.secondary_points || []).join('\n'),
       reason: '',
     });
-    setBriefOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefOpen]);
+
+  const rollbackBrief = (record: Record<string, any>) => {
+    openBriefEditor(record.after);
   };
 
   const costTotal = ['product', 'shipping', 'commission', 'fba', 'ads', 'returns', 'tax'].reduce(
@@ -503,6 +519,11 @@ export default function TaskDetailPage() {
         comparison={values.supplier_comparison}
         canSwitch={gate === 'G2'}
         onSwitch={switchSupplier}
+      />
+      <BriefHistoryCard
+        history={briefHistory}
+        canRollback={gate === 'G2'}
+        onRollback={rollbackBrief}
       />
     </Space>
   );
@@ -645,6 +666,7 @@ export default function TaskDetailPage() {
       <Modal
         title="编辑产品方案（G2）"
         open={briefOpen}
+        forceRender
         onCancel={() => setBriefOpen(false)}
         onOk={saveBrief}
         okText="保存"

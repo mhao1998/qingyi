@@ -469,6 +469,67 @@ export function SupplierComparisonCard({
   );
 }
 
+export function BriefHistoryCard({
+  history,
+  canRollback,
+  onRollback,
+}: {
+  history: Array<Record<string, any>>;
+  canRollback?: boolean;
+  onRollback?: (record: Record<string, any>) => void;
+}) {
+  if (!history.length) return null;
+  return (
+    <Card
+      size="small"
+      title={`方案版本（${history.length}）`}
+      extra={<Text type="secondary">每次编辑保留 before/after 快照</Text>}
+    >
+      <Table
+        size="small"
+        rowKey="id"
+        pagination={false}
+        dataSource={history}
+        columns={[
+          { title: '版本', dataIndex: 'version', width: 70, render: (value: number) => `v${value}` },
+          {
+            title: '时间',
+            dataIndex: 'created_at',
+            width: 180,
+            render: (value: string) => String(value || '').replace('T', ' ').slice(0, 19),
+          },
+          { title: '操作人', dataIndex: 'operator', width: 120 },
+          {
+            title: '变更字段',
+            dataIndex: 'changed_fields',
+            render: (value: string[]) => (
+              <Space wrap size={4}>
+                {(value || []).map((field) => (
+                  <Tag key={field}>{field}</Tag>
+                ))}
+              </Space>
+            ),
+          },
+          { title: '原因', dataIndex: 'reason', render: (value: string) => value || '—' },
+          ...(canRollback && onRollback
+            ? [
+                {
+                  title: '操作',
+                  width: 110,
+                  render: (_: unknown, record: Record<string, any>) => (
+                    <Button size="small" onClick={() => onRollback(record)}>
+                      回填此版本
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+    </Card>
+  );
+}
+
 export function OpportunityCards({
   candidates,
   brief,

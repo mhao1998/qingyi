@@ -222,6 +222,18 @@ CREATE TABLE IF NOT EXISTS product_brief (
     FOREIGN KEY (task_id) REFERENCES listing_task(id)
 );
 
+CREATE TABLE IF NOT EXISTS product_brief_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    before_json TEXT NOT NULL,
+    after_json TEXT NOT NULL,
+    changed_fields_json TEXT NOT NULL DEFAULT '[]',
+    operator TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS supplier (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

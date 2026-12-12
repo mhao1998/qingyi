@@ -30,6 +30,8 @@ export const api = {
   getState: (id: string) => http.get<TaskStateResponse>(`/tasks/${id}/state`).then((r) => r.data),
   updateTaskBrief: (id: string, payload: Record<string, unknown>) =>
     http.put<TaskStateResponse>(`/tasks/${id}/brief`, payload).then((r) => r.data),
+  getBriefHistory: (id: string) =>
+    http.get<Array<Record<string, any>>>(`/tasks/${id}/brief/history`).then((r) => r.data),
   resumeGate: (id: string, gate: string, body: Record<string, unknown>) =>
     http.post<TaskStateResponse>(`/tasks/${id}/gates/${gate}/resume`, body).then((r) => r.data),
   regenerateMaterial: (id: string, needId: string) =>

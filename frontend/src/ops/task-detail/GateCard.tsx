@@ -85,7 +85,7 @@ export default function GateCard({
             <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>
               确认方案
             </Button>
-            {onEdit ? <Button onClick={onEdit}>编辑方案</Button> : null}
+            {onEdit ? <Button onClick={() => onEdit()}>编辑方案</Button> : null}
           </Space>
         </Space>
       )}

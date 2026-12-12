@@ -320,6 +320,15 @@ class TaskFlowApiTest(unittest.TestCase):
         events = self.client.get(f"/api/tasks/{task_id}/events").json()["events"]
         self.assertTrue(any(event["event_type"] == "BRIEF_UPDATED" for event in events))
 
+        history = self.client.get(f"/api/tasks/{task_id}/brief/history").json()
+        self.assertEqual(len(history), 1)
+        record = history[0]
+        self.assertEqual(record["version"], next_brief["version"])
+        self.assertIn("target_price", record["changed_fields"])
+        self.assertIn("core_selling_point", record["changed_fields"])
+        self.assertTrue(record["operator"])
+        self.assertNotEqual(record["before"]["target_price"], record["after"]["target_price"])
+
     def test_update_brief_rejects_price_below_break_even(self) -> None:
         task_id = self._create_and_run()
         self._approve_g1(task_id)

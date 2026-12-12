@@ -1838,6 +1838,21 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
         if comparison_updates:
             next_values["supplier_comparison"] = {**comparison_raw, **comparison_updates}
         get_service().update_values(task_id, next_values)
+        after = brief.model_dump(mode="json")
+        changed_fields = sorted(
+            key
+            for key in after
+            if key != "version" and brief_raw.get(key) != after.get(key)
+        )
+        graph_repo.record_brief_history(
+            task_id,
+            int(brief.version),
+            brief_raw,
+            after,
+            changed_fields,
+            operator,
+            payload.reason,
+        )
         graph_repo.record_event(
             task_id,
             "gate_g2",
@@ -1846,6 +1861,15 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
             output_summary=f"by {operator}：{payload.reason or 'G2 人工修改方案'}",
         )
         return get_service().get_state(task_id)
+
+
+@app.get("/api/tasks/{task_id}/brief/history")
+def get_brief_history(task_id: str, limit: int = 20) -> list[dict]:
+    """方案编辑历史：每次编辑的前后快照，用于对比与回填。"""
+
+    if graph_repo.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="task_not_found")
+    return graph_repo.list_brief_history(task_id, limit)
 
 
 class ContentUpdatePayload(BaseModel):

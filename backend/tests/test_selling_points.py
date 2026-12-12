@@ -10,7 +10,13 @@ from __future__ import annotations
 import unittest
 
 from app.domain.schemas import CostBreakdown, SupplierQuote
-from app.skills.listing.listing_creative import PAIN_TO_BULLET_EN, _apply_pain_bullet
+from app.skills.listing import listing_creative
+from app.skills.listing.keyword_research import plan as keyword_plan
+from app.skills.listing.listing_creative import (
+    PAIN_TO_BULLET_EN,
+    _apply_pain_bullet,
+    _scenario_text,
+)
 from app.skills.selection import product_strategy
 from app.skills.selection.competitor_analysis import CompetitorAnalysisResult
 from app.skills.selection.market_research import MarketResearchResult
@@ -170,8 +176,8 @@ class BuildBriefTest(unittest.TestCase):
             evidence={"evidence_id": "ev_market"},
         )
 
-    def test_brief_带上痛点卖点与依据(self) -> None:
-        brief, comparison = product_strategy.build_brief(
+    def _build_brief(self):
+        return product_strategy.build_brief(
             task_id="task_test",
             product={"id": "prod_box_001", "name": "Foldable Storage Box 60L", "brand": "HomeNest"},
             facts=[{"name": "capacity", "value": "60", "unit": "L"}],
@@ -184,6 +190,9 @@ class BuildBriefTest(unittest.TestCase):
             site="US",
             locale="en-US",
         )
+
+    def test_brief_带上痛点卖点与依据(self) -> None:
+        brief, comparison = self._build_brief()
         self.assertIn("加固拉链与提手，反复开合不掉件", brief.secondary_points)
         self.assertTrue(brief.selling_point_basis)
         self.assertTrue(any("结构不稳" in line for line in brief.selling_point_basis))
@@ -191,6 +200,15 @@ class BuildBriefTest(unittest.TestCase):
         self.assertIn("拉链/提手", brief.pain_points)
         brief.ensure_ready_for_listing()
         self.assertEqual(comparison.recommended_supplier_id, "sup1")
+
+    def test_场景写进Listing描述(self) -> None:
+        brief, _ = self._build_brief()
+        plan = keyword_plan(
+            [{"keyword": "storage box", "search_volume": 100, "supply_demand": 1, "growth": 0}]
+        )
+        draft = listing_creative.create("task_test", brief, plan, 1)
+        self.assertIn("closet top shelves", draft.description)
+        self.assertIn("under-bed spaces", draft.description)
 
 
 class ListingPainBulletTest(unittest.TestCase):
@@ -220,6 +238,15 @@ class ListingPainBulletTest(unittest.TestCase):
         text = PAIN_TO_BULLET_EN["结构不稳"]
         bullets = ["a", "b", text, "d", "e"]
         self.assertEqual(_apply_pain_bullet(bullets, ["结构不稳"]), bullets)
+
+    def test_场景文案跟着方案走(self) -> None:
+        self.assertEqual(
+            _scenario_text(["衣柜顶部", "床底", "宿舍储物"]),
+            "closet top shelves, under-bed spaces and dorm storage",
+        )
+        self.assertEqual(_scenario_text(["台面收纳"]), "countertops")
+        self.assertEqual(_scenario_text([]), "")
+        self.assertEqual(_scenario_text(["未映射场景"]), "")
 
 
 if __name__ == "__main__":
