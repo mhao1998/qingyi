@@ -1,11 +1,13 @@
 package com.bear.mcp.single.gateway;
 
 import com.bear.mcp.single.core.audit.AuditLogService;
+import com.bear.mcp.single.core.context.McpDomainContext;
 import com.bear.mcp.single.core.dynamic.DynamicToolService;
 import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
 import com.bear.mcp.single.core.groovy.ScriptResult;
 import com.bear.mcp.single.core.selection.ToolSelectionService;
+import com.bear.mcp.single.core.tools.ToolCatalogTools;
 import com.bear.mcp.single.core.tools.ToolResultLimiter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -87,6 +89,19 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
         // 无论内置还是动态工具，tools/call 都要经过同一套严格权限校验。
         String toolName = toolNameOf(body);
         McpUserContext context = McpUserContextHolder.get();
+
+        // /mcp/{domain} 是逻辑分区端点：只允许调用该业务域的工具，跨域直接拒绝。
+        String domain = McpDomainContext.get();
+        if (domain != null && toolName != null && !toolName.isBlank() && !inDomain(toolName, domain)) {
+            long startedAt = System.currentTimeMillis();
+            String errorMessage = "工具 " + toolName + " 不属于 /mcp/" + domain + " 业务域";
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write(buildJsonRpcResponse(requestIdOf(body),
+                    ScriptResult.failure(errorMessage, 0)));
+            recordToolCall(context, toolName, "ERROR", startedAt, argumentsOf(body), null, errorMessage);
+            return;
+        }
+
         if (toolName != null && !toolName.isBlank() && !canCall(context, toolName)) {
             long startedAt = System.currentTimeMillis();
             String errorMessage = "当前 Token 未获授权调用工具: " + toolName;
@@ -210,6 +225,12 @@ public class McpToolsCallFilter extends OncePerRequestFilter {
         return context != null
                 && context.allowedTools().contains(toolName)
                 && toolSelectionService.isToolSelected(context.tokenId(), toolName);
+    }
+
+    /** 工具的业务域来自内置目录；动态工具不在目录里，因此域端点不可调用。 */
+    private boolean inDomain(String toolName, String domain) {
+        ToolCatalogTools.ToolMeta meta = ToolCatalogTools.metaOf(toolName);
+        return meta != null && domain.equals(meta.domain());
     }
 
     /**

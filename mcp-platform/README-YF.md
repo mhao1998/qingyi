@@ -61,6 +61,23 @@ Python 后端 `backend/app/amazon/llm.py` 每次调用前读 `upstream.current("
 - 平台额外暴露 `call_tool(toolName, arguments)`：客户端只需认识这一个入口，就能按需调用其他已授权工具，适合在 `initialize` 时只缓存一次 `tools/list` 的 MCP 客户端。内部会再次校验「角色资格 + Token 选择」，并禁止递归调用自身。
 - 工具结果超过 `bear.tool.result-max-chars`（默认 8000，可用环境变量 `BEAR_TOOL_RESULT_MAX_CHARS` 调整）时保留首尾并标注原始长度；JSON-RPC 响应只截断 `result.content[].text` 与 `error.message`，不破坏协议结构。
 
+## 逻辑分区：/mcp/{domain}
+
+物理上仍是同一个实例，只是按业务域拆成多个 MCP 端点，减少 `tools/list` 的 Schema 占用与误选：
+
+| 端点 | 可见工具 |
+|---|---|
+| `/mcp` 或 `/mcp/all` | 当前 Token 的全部工具（含动态工具） |
+| `/mcp/catalog` | `product_search`、`competitor_snapshot`、`review_sample` |
+| `/mcp/compliance` | `platform_rule_search`、`listing_validate` |
+| `/mcp/market` | Shopee / Amazon 市场类工具 |
+| `/mcp/sourcing` | `supplier_quote` |
+| `/mcp/platform` | `search_tools`、`call_tool` |
+
+- 复用 `/mcp` 的鉴权、Session 与审计；`tools/call` 跨域会被拒绝并落审计（`ERROR`）。
+- 未知域返回 404：`{"error":"unknown_mcp_domain","domain":"x"}`。
+- 动态工具没有业务域归属，只在 `/mcp` 全量端点可见。
+
 ## 工具清单
 
 平台工具：
@@ -69,7 +86,8 @@ Python 后端 `backend/app/amazon/llm.py` 每次调用前读 `upstream.current("
 - `current_time`
 - `system_info`
 - `calculate`
-- `search_tools`：按自然语言检索业务工具，返回 TopN 的 domain / scopes / tags / risk_level
+- `search_tools`：按自然语言检索业务工具（BM25 + 中英混合分词 + 名称/标签加权），支持 `domain` 限定，返回 TopN 的 domain / scopes / tags / risk_level
+- `call_tool`：按名称调用其他已授权工具
 
 业务工具（对接 Python Agent `/api/mcp/*`）：
 

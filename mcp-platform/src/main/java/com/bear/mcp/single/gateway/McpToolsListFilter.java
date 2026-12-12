@@ -1,9 +1,11 @@
 package com.bear.mcp.single.gateway;
 
+import com.bear.mcp.single.core.context.McpDomainContext;
 import com.bear.mcp.single.core.context.McpUserContext;
 import com.bear.mcp.single.core.context.McpUserContextHolder;
 import com.bear.mcp.single.core.dynamic.DynamicToolService;
 import com.bear.mcp.single.core.dynamic.ToolInfo;
+import com.bear.mcp.single.core.tools.ToolCatalogTools;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
@@ -161,6 +163,23 @@ public class McpToolsListFilter extends OncePerRequestFilter {
                 dynamicTool.put("inputSchema", defaultInputSchema());
             }
             newTools.add(dynamicTool);
+        }
+
+        // 批量下拉的 Schemas 太多，按业务域拆逻辑 Server：/mcp/{domain} 只暴露该域工具。
+        // 动态工具没有业务域归属，只在 /mcp 全量端点可见，避免被误判到某个域。
+        String domain = McpDomainContext.get();
+        if (domain != null) {
+            JSONArray domainTools = new JSONArray();
+            for (Object item : newTools) {
+                if (!(item instanceof JSONObject tool)) {
+                    continue;
+                }
+                ToolCatalogTools.ToolMeta meta = ToolCatalogTools.metaOf(tool.getString("name"));
+                if (meta != null && domain.equals(meta.domain())) {
+                    domainTools.add(tool);
+                }
+            }
+            newTools = domainTools;
         }
 
         // 用过滤后的工具数组替换原来的 result.tools。

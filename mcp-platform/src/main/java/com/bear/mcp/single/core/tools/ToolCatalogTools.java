@@ -5,12 +5,15 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Tool Discovery：按自然语言检索当前 Token 可见的业务工具。
@@ -58,7 +61,13 @@ public class ToolCatalogTools {
                     "查询 Shopee 类目热搜词榜单：搜索指数、销量、GMV 和推荐价格。"),
             new ToolMeta("amazon_product_search", "market", List.of("market:read"),
                     List.of("Amazon", "ASIN", "搜索", "选品", "amazon", "product"), "LOW",
-                    "按关键词搜索 Amazon 在售商品，返回 ASIN、价格、评分和评论数。")
+                    "按关键词搜索 Amazon 在售商品，返回 ASIN、价格、评分和评论数。"),
+            new ToolMeta("call_tool", "platform", List.of("platform:tool"),
+                    List.of("调用", "路由", "元工具", "call", "dispatch", "tool"), "MEDIUM",
+                    "按名称调用其他已授权工具；客户端只暴露少量入口时用它做渐进式调用。"),
+            new ToolMeta("search_tools", "platform", List.of("platform:tool"),
+                    List.of("检索", "工具发现", "搜索", "search", "discovery", "tool"), "LOW",
+                    "按自然语言检索当前可见的业务工具，返回工具名、业务域、Scope 和风险级别。")
     );
 
     public static ToolMeta metaOf(String toolName) {
@@ -68,50 +77,47 @@ public class ToolCatalogTools {
                 .orElse(null);
     }
 
+    /** 当前目录里出现过的业务域，供 /mcp/{domain} 端点提示。 */
+    public static List<String> domains() {
+        return CATALOG.stream().map(ToolMeta::domain).distinct().sorted().toList();
+    }
+
     @Tool(name = "search_tools",
-            description = "按自然语言检索当前可见的跨境业务工具，返回 TopN 工具名、业务域、Scope、标签和风险级别。工具较多时先检索再调用。")
+            description = "按自然语言检索当前可见的跨境业务工具，返回 TopN 工具名、业务域、Scope、标签和风险级别。"
+                    + "工具较多时先检索，再用 call_tool 按名称调用。")
     public Map<String, Object> searchTools(
             @ToolParam(description = "任务描述或关键词，例如 查询竞品价格、校验 Listing 禁词") String query,
+            @ToolParam(description = "可选：限定业务域，例如 catalog / compliance / market / platform", required = false)
+            String domain,
             @ToolParam(description = "返回条数，默认 5，最大 10") int limit) {
 
         int size = Math.max(1, Math.min(limit <= 0 ? 5 : limit, 10));
-        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<String> tokens = normalized.isEmpty()
-                ? List.of()
-                : Arrays.stream(normalized.split("\\s+")).filter(token -> !token.isBlank()).toList();
+        String domainFilter = domain == null ? "" : domain.trim().toLowerCase(Locale.ROOT);
+        List<ToolMeta> pool = domainFilter.isEmpty()
+                ? CATALOG
+                : CATALOG.stream().filter(meta -> meta.domain().equalsIgnoreCase(domainFilter)).toList();
+        List<String> queryTokens = tokenize(query);
+
+        Map<String, List<String>> documents = new LinkedHashMap<>();
+        Map<String, Integer> documentFrequency = new HashMap<>();
+        int totalLength = 0;
+        for (ToolMeta meta : pool) {
+            List<String> docTokens = documentTokens(meta);
+            documents.put(meta.name(), docTokens);
+            totalLength += docTokens.size();
+            for (String token : new LinkedHashSet<>(docTokens)) {
+                documentFrequency.merge(token, 1, Integer::sum);
+            }
+        }
+        double averageLength = documents.isEmpty() ? 0 : (double) totalLength / documents.size();
+        String phrase = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
 
         List<Map<String, Object>> scored = new ArrayList<>();
-        for (ToolMeta meta : CATALOG) {
-            double score = 0;
-            String name = meta.name().toLowerCase(Locale.ROOT);
-            String description = meta.description().toLowerCase(Locale.ROOT);
-            String tags = String.join(" ", meta.tags()).toLowerCase(Locale.ROOT);
-            for (String token : tokens) {
-                if (name.contains(token)) {
-                    score += 3;
-                }
-                if (tags.contains(token)) {
-                    score += 2;
-                } else {
-                    // 中文查询通常没有空格，例如“竞品价格”，需要按标签做子串匹配。
-                    for (String tag : meta.tags()) {
-                        String normalizedTag = tag.toLowerCase(Locale.ROOT);
-                        if (normalizedTag.length() >= 2
-                                && (normalizedTag.contains(token) || token.contains(normalizedTag))) {
-                            score += 2;
-                        }
-                    }
-                }
-                if (description.contains(token)) {
-                    score += 1;
-                }
-                if (meta.domain().toLowerCase(Locale.ROOT).contains(token)) {
-                    score += 1;
-                }
-            }
-            if (tokens.isEmpty()) {
-                score = 1;
-            }
+        for (ToolMeta meta : pool) {
+            double score = queryTokens.isEmpty()
+                    ? 1
+                    : bm25(documents.get(meta.name()), queryTokens, documentFrequency, documents.size(), averageLength)
+                    + boost(meta, queryTokens, phrase);
             if (score <= 0) {
                 continue;
             }
@@ -132,9 +138,90 @@ public class ToolCatalogTools {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
+        result.put("domain", domainFilter.isEmpty() ? "all" : domainFilter);
         result.put("count", top.size());
         result.put("tools", top);
-        result.put("note", "Tool Discovery：先检索 TopN，再按需获取 Schema 调用。");
+        result.put("note", "Tool Discovery：BM25 + 领域加权排序；调用时用 call_tool(toolName, arguments)。");
         return result;
+    }
+
+    private static final double K1 = 1.2;
+    private static final double B = 0.75;
+    private static final Pattern LATIN = Pattern.compile("[a-z0-9_]+");
+    private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]+");
+
+    /** 中英混合分词：英文按词切分，中文按二元组切分，避免无空格中文查询召回为 0。 */
+    private static List<String> tokenize(String text) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        LinkedHashSet<String> tokens = new LinkedHashSet<>();
+        Matcher latin = LATIN.matcher(lower);
+        while (latin.find()) {
+            if (latin.group().length() >= 2) {
+                tokens.add(latin.group());
+            }
+        }
+        Matcher cjk = CJK.matcher(lower);
+        while (cjk.find()) {
+            String run = cjk.group();
+            if (run.length() == 1) {
+                tokens.add(run);
+                continue;
+            }
+            for (int i = 0; i + 1 < run.length(); i++) {
+                tokens.add(run.substring(i, i + 2));
+            }
+        }
+        return new ArrayList<>(tokens);
+    }
+
+    private static List<String> documentTokens(ToolMeta meta) {
+        return tokenize(meta.name().replace('_', ' ') + " " + meta.domain() + " "
+                + String.join(" ", meta.tags()) + " " + meta.description());
+    }
+
+    private static double bm25(List<String> document, List<String> queryTokens,
+                               Map<String, Integer> documentFrequency, int documentCount, double averageLength) {
+        if (document == null || document.isEmpty() || queryTokens.isEmpty()) {
+            return 0;
+        }
+        Map<String, Integer> termFrequency = new HashMap<>();
+        for (String token : document) {
+            termFrequency.merge(token, 1, Integer::sum);
+        }
+        double score = 0;
+        for (String term : new LinkedHashSet<>(queryTokens)) {
+            int frequency = termFrequency.getOrDefault(term, 0);
+            if (frequency == 0) {
+                continue;
+            }
+            int frequencyInDocs = documentFrequency.getOrDefault(term, 0);
+            double idf = Math.log(1 + (documentCount - frequencyInDocs + 0.5) / (frequencyInDocs + 0.5));
+            double denominator = frequency + K1 * (1 - B + B * document.size() / Math.max(1.0, averageLength));
+            score += idf * frequency * (K1 + 1) / denominator;
+        }
+        return score;
+    }
+
+    /** 名称与标签命中额外加权，避免长描述把精确命中的工具挤下去。 */
+    private static double boost(ToolMeta meta, List<String> queryTokens, String phrase) {
+        double extra = 0;
+        String name = meta.name().toLowerCase(Locale.ROOT);
+        String tags = String.join(" ", meta.tags()).toLowerCase(Locale.ROOT);
+        for (String token : queryTokens) {
+            if (name.contains(token)) {
+                extra += 0.8;
+            }
+            if (tags.contains(token)) {
+                extra += 0.4;
+            }
+        }
+        if (!phrase.isEmpty()
+                && (tags.contains(phrase) || meta.description().toLowerCase(Locale.ROOT).contains(phrase))) {
+            extra += 1.0;
+        }
+        return extra;
     }
 }
