@@ -480,6 +480,13 @@ export default function TaskDetailPage() {
     { title: '类型', dataIndex: 'issue_type', width: 110 },
     { title: '字段', dataIndex: 'target_field', width: 160 },
     { title: '问题', dataIndex: 'message' },
+    {
+      title: '命中规则',
+      dataIndex: 'rule_id',
+      width: 190,
+      render: (value: string | null | undefined) =>
+        value ? <span className="ops-mono">{value}</span> : <Text type="secondary">—</Text>,
+    },
     { title: '建议', dataIndex: 'suggestion' },
   ];
 
@@ -1095,6 +1102,73 @@ export default function TaskDetailPage() {
             <Text type="secondary">无</Text>
           )}
         </div>
+      </Card>
+      <Card
+        size="small"
+        title={
+          report.status
+            ? `本次审核规则（${report.rule_count ?? (report.rules || []).length} 条）`
+            : '审核规则（尚未执行）'
+        }
+        extra={
+          <Space wrap size={4}>
+            {report.platform ? <Tag color="blue">{report.platform}</Tag> : null}
+            {(report.rule_versions || []).map((version: number) => (
+              <Tag key={version}>v{version}</Tag>
+            ))}
+            <Link to={`/rules?task=${taskId}`}>去规则库</Link>
+          </Space>
+        }
+      >
+        {(report.rules || []).length ? (
+          <Table
+            size="small"
+            rowKey="id"
+            pagination={false}
+            dataSource={report.rules}
+            columns={[
+              {
+                title: '规则 ID',
+                dataIndex: 'id',
+                width: 300,
+                render: (value: string) => <span className="ops-mono">{value}</span>,
+              },
+              { title: '类型', dataIndex: 'type', width: 110 },
+              { title: '要求值', dataIndex: 'value', width: 160 },
+              {
+                title: '版本',
+                dataIndex: 'version',
+                width: 70,
+                render: (value: number) => `v${value}`,
+              },
+              {
+                title: '本次结果',
+                width: 100,
+                render: (_: unknown, rule: any) =>
+                  (report.hit_rule_ids || []).includes(rule.id) ? (
+                    <Tag color="red">命中</Tag>
+                  ) : (
+                    <Tag color="green">通过</Tag>
+                  ),
+              },
+            ]}
+          />
+        ) : (
+          <Alert
+            type={report.status ? 'warning' : 'info'}
+            showIcon
+            message={report.status ? '这份报告没有记录规则快照' : '还没有跑过机器审核'}
+            description={
+              report.status
+                ? '旧版本产生的报告只存了问题计数；重新运行审核（或内容改动后再审）会写入本次使用的规则 ID 与版本。'
+                : '规则会在「合规审核」节点随 Listing 生成后执行；现在可以先去规则库核对本平台的规则版本与要求值。'
+            }
+            action={<Link to={`/rules?task=${taskId}`}>查看平台规则库</Link>}
+          />
+        )}
+        <Text type="secondary" style={{ fontSize: 11 }}>
+          规则来自 compliance_rule 表；「命中」按 review_issue.rule_id 回溯。规则之外还会跑参数一致性、声明证据、IP 与语义检查。
+        </Text>
       </Card>
       <Card title="审核流程">
         <Steps

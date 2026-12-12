@@ -2335,6 +2335,8 @@ def eval_task(task_id: str) -> dict:
 
     bullets = draft.get("bullet_points") or []
     lint_issues = draft.get("lint_issues") or []
+    rule_count = int(report.get("rule_count") or len(report.get("rules") or []))
+    rule_versions = report.get("rule_versions") or []
     metrics = {
         "evidence_count": len(evidence),
         "material_matches": len(materials),
@@ -2344,11 +2346,23 @@ def eval_task(task_id: str) -> dict:
         "compliance_status": report.get("status") or "NOT_RUN",
         "compliance_errors": int(report.get("error_count") or 0),
         "compliance_warnings": int(report.get("warning_count") or 0),
+        "rule_count": rule_count,
+        "hit_rule_count": len(report.get("hit_rule_ids") or []),
         "gate_total": len(gates),
         "gate_approved": sum(1 for gate in gates if gate["status"] == "APPROVED"),
     }
     compliance_status = str(report.get("status") or "NOT_RUN")
     stale = bool(report.get("stale"))
+    rule_check = {
+        "name": "审核规则",
+        "value": f"{rule_count} 条 · v{'/'.join(str(item) for item in rule_versions)}"
+        if rule_count
+        else "未记录规则快照",
+        "status": "pass" if rule_count else "pending",
+        "hint": "规则来自 compliance_rule；命中明细可在规则库按任务反查"
+        if rule_count
+        else "旧报告只存计数，重新审核后会写入规则 ID 与版本",
+    }
     compliance_label = {"PASSED": "通过", "WARNING": "有警告", "ERROR": "不通过"}.get(
         compliance_status, "未运行"
     )
@@ -2384,6 +2398,7 @@ def eval_task(task_id: str) -> dict:
             "hint": "禁用词、字符数、规格一致性",
         },
         compliance_check,
+        rule_check,
         {
             "name": "人工 Gate",
             "value": f"{metrics['gate_approved']}/{len(gates)} 已通过",

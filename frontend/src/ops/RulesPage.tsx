@@ -157,7 +157,7 @@ export default function RulesPage() {
         product: task?.product_name || taskId,
         productId: taskId,
         rule: issue.message,
-        ruleId: issue.code || issue.field,
+        ruleId: issue.rule_id || issue.code || issue.field,
         result: issue.level === 'ERROR' ? 'FAIL' : 'WARN',
         stage: issue.field,
         at: `r${revision}`,
@@ -165,6 +165,15 @@ export default function RulesPage() {
     }
     return DATA.ruleHits;
   }, [taskId, lintIssues, task, revision]);
+
+  const hitCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    lintIssues.forEach((issue: any) => {
+      const ruleId = issue.rule_id;
+      if (ruleId) counts[ruleId] = (counts[ruleId] || 0) + 1;
+    });
+    return counts;
+  }, [lintIssues]);
 
   const exportRules = () => {
     if (!activeRules.length) {
@@ -354,6 +363,21 @@ export default function RulesPage() {
                 { title: '说明', dataIndex: 'statement' },
                 { title: '校验', dataIndex: 'verifiedAt', width: 90 },
                 { title: '版本', dataIndex: 'version', width: 70, render: (value: number) => `v${value}` },
+                {
+                  key: 'hits',
+                  title: taskId ? '本任务命中' : '命中',
+                  width: 100,
+                  render: (_: any, rule: any) =>
+                    taskId ? (
+                      hitCounts[rule.id] ? (
+                        <Tag color="red">{hitCounts[rule.id]} 次</Tag>
+                      ) : (
+                        <Tag color="green">通过</Tag>
+                      )
+                    ) : (
+                      <Typography.Text type="secondary">—</Typography.Text>
+                    ),
+                },
               ]}
             />
           </>

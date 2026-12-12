@@ -250,6 +250,7 @@ class LintIssue(BaseModel):
     level: IssueLevel
     field: str = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=1000)
+    rule_id: str | None = Field(default=None, max_length=100)
 
 
 class ListingDraft(BaseModel):
@@ -292,6 +293,7 @@ class ReviewIssue(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     suggestion: str = Field(default="", max_length=1000)
     evidence_ids: list[str] = Field(default_factory=list)
+    rule_id: str | None = Field(default=None, max_length=100)
     status: IssueStatus = "OPEN"
 
 

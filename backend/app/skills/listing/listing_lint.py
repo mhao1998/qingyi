@@ -9,26 +9,42 @@ from ...domain.schemas import ListingDraft, LintIssue
 from .keyword_research import KeywordPlan
 
 
-def _find_rule(rules: list[dict[str, Any]], needle: str, rule_type: str | None = None) -> int | None:
+def _find_rule(
+    rules: list[dict[str, Any]],
+    needle: str,
+    rule_type: str | None = None,
+) -> dict[str, Any] | None:
     for rule in rules:
         rule_id = (rule.get("id") or "").lower()
         if needle in rule_id and (rule_type is None or rule.get("rule_type") == rule_type):
-            try:
-                return int(float(rule["value"]))
-            except (TypeError, ValueError):
-                return None
+            return rule
     return None
 
 
-def _forbidden_words(rules: list[dict[str, Any]]) -> list[str]:
-    words: list[str] = []
+def _rule_limit(rule: dict[str, Any] | None) -> int | None:
+    if not rule:
+        return None
+    try:
+        return int(float(rule["value"]))
+    except (TypeError, ValueError):
+        return None
+
+
+def _rule_id(rule: dict[str, Any] | None) -> str | None:
+    return str(rule.get("id")) if rule else None
+
+
+def _forbidden_words(rules: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """返回 (禁用词, 规则 ID)，命中时能回溯到规则库里的具体条目。"""
+
+    words: list[tuple[str, str]] = []
     for rule in rules:
         if rule.get("rule_type") != "forbidden":
             continue
         for part in str(rule.get("value", "")).split(","):
             word = part.strip()
             if word:
-                words.append(word)
+                words.append((word, str(rule.get("id") or "")))
     return words
 
 
@@ -41,36 +57,43 @@ def check(
     issues: list[LintIssue] = []
     text = " ".join([draft.title, *draft.bullet_points, draft.description])
 
-    title_limit = _find_rule(rules, "title", "max_length")
+    title_rule = _find_rule(rules, "title", "max_length")
+    title_limit = _rule_limit(title_rule)
     if title_limit and len(draft.title) > title_limit:
         issues.append(LintIssue(
             code="TITLE_TOO_LONG", level="ERROR", field="title",
             message=f"标题 {len(draft.title)} 字符，超过平台上限 {title_limit}。",
+            rule_id=_rule_id(title_rule),
         ))
 
-    bullet_limit = _find_rule(rules, "bullet", "max_length")
+    bullet_rule = _find_rule(rules, "bullet", "max_length")
+    bullet_limit = _rule_limit(bullet_rule)
     if bullet_limit:
         for index, bullet in enumerate(draft.bullet_points, start=1):
             if len(bullet) > bullet_limit:
                 issues.append(LintIssue(
                     code="BULLET_TOO_LONG", level="ERROR", field=f"bullet_points[{index}]",
                     message=f"第 {index} 条五点 {len(bullet)} 字符，超过平台上限 {bullet_limit}。",
+                    rule_id=_rule_id(bullet_rule),
                 ))
 
-    search_limit = _find_rule(rules, "search_terms", "max_bytes")
+    search_rule = _find_rule(rules, "search_terms", "max_bytes")
+    search_limit = _rule_limit(search_rule)
     if search_limit:
         size = len(draft.search_terms.encode("utf-8"))
         if size > search_limit:
             issues.append(LintIssue(
                 code="SEARCH_TERMS_TOO_LONG", level="ERROR", field="search_terms",
                 message=f"Search Terms {size} 字节，超过平台上限 {search_limit}。",
+                rule_id=_rule_id(search_rule),
             ))
 
-    for word in _forbidden_words(rules):
+    for word, rule_id in _forbidden_words(rules):
         if re.search(r"\b" + re.escape(word) + r"\b", text, re.IGNORECASE):
             issues.append(LintIssue(
                 code="FORBIDDEN_WORD", level="ERROR", field="title/bullets/description",
                 message=f"命中平台禁用词：{word}",
+                rule_id=rule_id or None,
             ))
 
     if locale.lower().startswith("en") and re.search(r"[\u4e00-\u9fff]", text):

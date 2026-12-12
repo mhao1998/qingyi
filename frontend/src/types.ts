@@ -79,6 +79,7 @@ export interface LintIssue {
   level: string;
   field: string;
   message: string;
+  rule_id?: string | null;
 }
 
 export interface ListingDraft {
@@ -123,6 +124,7 @@ export interface ReviewIssue {
   message: string;
   suggestion: string;
   evidence_ids: string[];
+  rule_id?: string | null;
   status: string;
 }
 

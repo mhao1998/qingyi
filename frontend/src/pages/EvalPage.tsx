@@ -233,6 +233,11 @@ export default function EvalPage() {
                 },
                 { key: 'errors', label: '合规 ERROR', children: taskEval.metrics.compliance_errors },
                 {
+                  key: 'rules',
+                  label: '审核规则',
+                  children: `${taskEval.metrics.rule_count || 0} 条 · 命中 ${taskEval.metrics.hit_rule_count || 0}`,
+                },
+                {
                   key: 'gates',
                   label: 'Gate',
                   children: `${taskEval.metrics.gate_approved}/${taskEval.metrics.gate_total} 通过`,
