@@ -1906,14 +1906,14 @@ def get_brief_advice(task_id: str) -> dict:
 
 @app.get("/api/tasks/{task_id}/gate-advice")
 def get_gate_advice(task_id: str) -> dict:
-    """G1/G3/G4 的 Gate 建议：规则生成，带证据与可选 apply。"""
+    """G1/G3/G4 的 Gate 建议：规则兜底，配置模型时由模型生成并经字段校验。"""
 
     if graph_repo.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="task_not_found")
     state = get_service().get_state(task_id)
     gate = (state.get("gate") or {}).get("code")
     if not gate:
-        return {"gate": None, "source": "rule", "items": []}
+        return {"gate": None, "source": "rule", "model": None, "items": []}
     values = state["state"]
     pending: list[str] = []
     if gate == "G3":
@@ -1926,7 +1926,8 @@ def get_gate_advice(task_id: str) -> dict:
             if reviews.get(match.get("need_id")) != "APPROVED"
         ]
     open_errors = graph_repo.count_open_error_issues(task_id) if gate == "G4" else 0
-    return gate_advice.advise(values, gate, pending, open_errors)
+    cache_key = f"gate:{task_id}:{gate}:{len(pending)}:{open_errors}:{values.get('content_revision') or 0}"
+    return gate_advice.advise(values, gate, pending, open_errors, cache_key=cache_key)
 
 
 class ContentUpdatePayload(BaseModel):

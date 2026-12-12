@@ -1,10 +1,42 @@
-"""G1 / G3 / G4 的 Gate 建议：规则生成，带可核对依据与可选 apply。"""
+"""G1 / G3 / G4 的 Gate 建议：规则兜底 + 可选 LLM 生成，条目要带可核对依据。
+
+原则与 G2 建议一致：
+- 规则建议先算一遍，作为安全网，带 apply 的条目始终保留；
+- 配置了模型时，让模型只在给定数据内给建议，输出必须带 evidence 字段名；
+- 模型不可用、超时或输出不合法时，回退规则建议，不影响人工确认。
+"""
 
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 
+from ..amazon import llm
+from ..config import settings
+
 MAX_ISSUES = 3
+MAX_LLM_ITEMS = 3
+MAX_MERGED = 4
+
+ALLOWED_EVIDENCE = {
+    "opportunity_candidates",
+    "score",
+    "recommended_action",
+    "price_band",
+    "risks",
+    "material_matches",
+    "need_id",
+    "status",
+    "asset_type",
+    "compliance_report",
+    "review_issues",
+    "issue_type",
+    "target_field",
+}
+
+LEVELS = {"info", "warning"}
+_CACHE: dict[str, dict[str, Any]] = {}
 
 
 def advise_g1(state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -132,18 +164,193 @@ def advise_g4(state: dict[str, Any], open_errors: int = 0) -> list[dict[str, Any
     return items
 
 
+def _payload(
+    state: dict[str, Any],
+    gate: str,
+    pending_needs: list[str] | None,
+    open_errors: int,
+) -> tuple[dict[str, Any], list[str]]:
+    """裁剪给模型看的输入，同时返回该 Gate 允许引用的证据字段。"""
+
+    if gate == "G1":
+        candidates = [
+            {
+                "opportunity_id": item.get("opportunity_id"),
+                "product_name": item.get("product_name"),
+                "score": item.get("score"),
+                "recommended_action": item.get("recommended_action"),
+                "price_band": item.get("price_band"),
+                "risks": (item.get("risks") or [])[:3],
+            }
+            for item in (state.get("opportunity_candidates") or [])[:3]
+        ]
+        return {"opportunity_candidates": candidates}, [
+            "opportunity_candidates",
+            "score",
+            "recommended_action",
+            "price_band",
+            "risks",
+        ]
+
+    if gate == "G3":
+        matches = [
+            {
+                "need_id": match.get("need_id"),
+                "status": match.get("status"),
+                "asset_type": match.get("asset_type"),
+            }
+            for match in (state.get("material_matches") or [])[:8]
+        ]
+        return {"material_matches": matches, "pending_needs": pending_needs or []}, [
+            "material_matches",
+            "need_id",
+            "status",
+            "asset_type",
+        ]
+
+    report = state.get("compliance_report") or {}
+    issues = [
+        {
+            "level": issue.get("level"),
+            "issue_type": issue.get("issue_type"),
+            "target_field": issue.get("target_field"),
+        }
+        for issue in (state.get("review_issues") or [])[:6]
+    ]
+    return {
+        "compliance_report": {
+            "status": report.get("status"),
+            "warning_count": report.get("warning_count"),
+            "stale": bool(report.get("stale")),
+        },
+        "review_issues": issues,
+        "open_errors": open_errors,
+    }, ["compliance_report", "review_issues", "issue_type", "target_field"]
+
+
+def _prompt(
+    state: dict[str, Any],
+    gate: str,
+    pending_needs: list[str] | None,
+    open_errors: int,
+) -> str:
+    payload, allowed = _payload(state, gate, pending_needs, open_errors)
+    role = {
+        "G1": "你是跨境选品评审助手，帮运营判断该选哪张机会卡。",
+        "G3": "你是跨境上架素材评审助手，帮运营判断素材是否够格放行。",
+        "G4": "你是跨境上架合规评审助手，帮运营判断能否完成终审。",
+    }[gate]
+    return (
+        f"{role}只根据输入 JSON 给 1-3 条建议，不要编造机会、素材、分数或问题。\n"
+        "输出严格 JSON：{\"items\":[{\"code\":\"...\",\"level\":\"info|warning\","
+        "\"title\":\"不超过40字\",\"detail\":\"不超过120字\",\"evidence\":[\"字段名\"]}]}\n"
+        f"evidence 只能取：{', '.join(allowed)}。\n"
+        f"输入：{json.dumps(payload, ensure_ascii=False)}"
+    )
+
+
+def _parse_items(text: str, allowed: set[str] | None = None) -> list[dict[str, Any]]:
+    whitelist = allowed or ALLOWED_EVIDENCE
+    match = re.search(r"\{.*\}", text, re.S)
+    if not match:
+        return []
+    data = json.loads(match.group(0))
+    rows = data.get("items") if isinstance(data, dict) else None
+    items: list[dict[str, Any]] = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("code") or "").strip()[:40]
+        level = str(row.get("level") or "info").strip()
+        title = str(row.get("title") or "").strip()[:80]
+        detail = str(row.get("detail") or "").strip()[:300]
+        evidence = [str(field) for field in (row.get("evidence") or []) if str(field) in whitelist]
+        if not code or not title or not detail or level not in LEVELS or not evidence:
+            continue
+        items.append(
+            {"code": code, "level": level, "title": title, "detail": detail, "evidence": evidence}
+        )
+        if len(items) >= MAX_LLM_ITEMS:
+            break
+    return items
+
+
+def _llm_items(
+    state: dict[str, Any],
+    gate: str,
+    pending_needs: list[str] | None,
+    open_errors: int,
+) -> list[dict[str, Any]]:
+    _payload_data, allowed = _payload(state, gate, pending_needs, open_errors)
+    text, _usage = llm.chat(
+        [{"role": "user", "content": _prompt(state, gate, pending_needs, open_errors)}],
+        temperature=0.2,
+    )
+    return _parse_items(text, set(allowed))
+
+
+def _merge(rules: list[dict[str, Any]], generated: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """规则里的阻塞项与可执行项固定排在前面，剩余位置给模型建议，避免模型盖掉 Gate 阻塞。"""
+
+    primary = [item for item in rules if item.get("apply") or item["level"] == "warning"]
+    seen = {item["code"] for item in primary}
+    return (primary + [item for item in generated if item["code"] not in seen])[:MAX_MERGED]
+
+
 def advise(
     state: dict[str, Any],
     gate: str,
     pending_needs: list[str] | None = None,
     open_errors: int = 0,
+    cache_key: str | None = None,
 ) -> dict[str, Any]:
+    """返回 {gate, source, model, items}；模型不可用时回退规则建议。"""
+
+    if gate not in {"G1", "G3", "G4"}:
+        return {"gate": gate, "source": "rule", "model": None, "items": []}
+
+    if cache_key and cache_key in _CACHE:
+        return _CACHE[cache_key]
+
     if gate == "G1":
-        items = advise_g1(state)
+        rules = advise_g1(state)
     elif gate == "G3":
-        items = advise_g3(state, pending_needs)
-    elif gate == "G4":
-        items = advise_g4(state, open_errors)
+        rules = advise_g3(state, pending_needs)
     else:
-        items = []
-    return {"gate": gate, "source": "rule", "items": items}
+        rules = advise_g4(state, open_errors)
+
+    if not llm.available():
+        result: dict[str, Any] = {"gate": gate, "source": "rule", "model": None, "items": rules}
+    else:
+        try:
+            generated = _llm_items(state, gate, pending_needs, open_errors)
+        except Exception:
+            result = {
+                "gate": gate,
+                "source": "rule",
+                "model": settings.model_name,
+                "items": rules,
+                "fallback": "llm_error",
+            }
+        else:
+            if generated:
+                result = {
+                    "gate": gate,
+                    "source": "llm",
+                    "model": settings.model_name,
+                    "items": _merge(rules, generated),
+                }
+            else:
+                result = {
+                    "gate": gate,
+                    "source": "rule",
+                    "model": settings.model_name,
+                    "items": rules,
+                    "fallback": "llm_invalid",
+                }
+
+    if cache_key:
+        if len(_CACHE) >= 200:
+            _CACHE.clear()
+        _CACHE[cache_key] = result
+    return result
