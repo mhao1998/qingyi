@@ -25,6 +25,97 @@ def load_json(name: str) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+# fixture 里「按平台写死限额」的字段 → 合规规则
+LIMIT_RULES: tuple[tuple[str, str, str, str], ...] = (
+    ("default_title_limit", "listing.title.max_length", "max_length", "标题不超过 {value} 字符，建议 150 字符以内。"),
+    ("title_limit", "listing.title.max_length", "max_length", "标题不超过 {value} 字符。"),
+    ("bullet_limit", "listing.bullet.max_length", "max_length", "每条五点不超过 {value} 字符，建议 200-300 字符。"),
+    ("description_limit", "listing.description.max_length", "max_length", "商品描述不超过 {value} 字符。"),
+    ("search_terms_bytes", "listing.search_terms.max_bytes", "max_bytes", "后台 Search Terms 不超过 {value} 字节。"),
+    ("recommended_images", "listing.images.recommended", "count", "建议上传 {value} 张图片。"),
+    ("max_images", "listing.images.max", "count", "最多上传 {value} 张图片。"),
+)
+
+# 平台固定的图片规格要求（不随 fixture 变化）
+IMAGE_RULES: dict[str, dict[str, str]] = {
+    "amazon": {"min_size": "1000x1000", "background": "white_background"},
+    "tiktok_shop": {"min_size": "800x800"},
+    "shopee": {"min_size": "500x500"},
+    "shopify": {"min_size": "800x800"},
+}
+
+
+def normalize_rule_packs(raw: Any) -> list[dict[str, Any]]:
+    """把两种 fixture 形态统一成 ``[{platform, rules: [...]}]``。
+
+    旧形态是直接的规则包列表；新形态是「平台 → 限额字段」的字典，
+    这里按限额派生等价规则，保证空库首次 seed 也能得到可用的规则库。
+    """
+
+    if isinstance(raw, list):
+        return [pack for pack in raw if isinstance(pack, dict)]
+
+    packs: list[dict[str, Any]] = []
+    for platform, limits in (raw or {}).items():
+        if not isinstance(limits, dict):
+            continue
+        rules: list[dict[str, Any]] = []
+        for field, suffix, rule_type, template in LIMIT_RULES:
+            value = limits.get(field)
+            if value is None:
+                continue
+            rules.append(
+                {
+                    "id": f"{platform}.us.{suffix}",
+                    "rule_type": rule_type,
+                    "value": value,
+                    "statement": template.format(value=value),
+                    "source": "fixture:platform_rules.json",
+                    "verified_at": "2026-08",
+                    "version": 1,
+                }
+            )
+        if platform == "amazon":
+            rules.append(
+                {
+                    "id": "amazon.us.listing.bullets.count",
+                    "rule_type": "count",
+                    "value": 5,
+                    "statement": "五点描述固定 5 条。",
+                    "source": "fixture:platform_rules.json",
+                    "verified_at": "2026-08",
+                    "version": 1,
+                }
+            )
+        image_spec = IMAGE_RULES.get(platform)
+        if image_spec:
+            rules.append(
+                {
+                    "id": f"{platform}.us.listing.main_image.min_size",
+                    "rule_type": "image",
+                    "value": image_spec["min_size"],
+                    "statement": f"主图短边不低于 {image_spec['min_size']}。",
+                    "source": "fixture:platform_rules.json",
+                    "verified_at": "2026-08",
+                    "version": 1,
+                }
+            )
+            if image_spec.get("background"):
+                rules.append(
+                    {
+                        "id": f"{platform}.us.listing.main_image.white_background",
+                        "rule_type": "image",
+                        "value": image_spec["background"],
+                        "statement": "主图必须纯白底，商品主体占画面 85% 左右。",
+                        "source": "fixture:platform_rules.json",
+                        "verified_at": "2026-08",
+                        "version": 1,
+                    }
+                )
+        packs.append({"platform": platform, "rules": rules})
+    return packs
+
+
 def seed() -> dict[str, int]:
     """导入全部 fixtures，返回各表行数。"""
 
@@ -161,8 +252,8 @@ def seed() -> dict[str, int]:
             )
 
         # 4. 平台规则
-        for pack in platform_rules:
-            for rule in pack.get("rules", []):
+        for pack in normalize_rule_packs(platform_rules):
+            for rule in pack["rules"]:
                 conn.execute(
                     """
                     INSERT INTO compliance_rule (

@@ -385,7 +385,8 @@ def auth_login(payload: LoginIn) -> Response:
         max_age=result["expires_in"],
         httponly=True,
         samesite="lax",
-        secure=settings.app_env not in {"local", "dev"},
+        # 只有明确的生产环境才强制 HTTPS Cookie；本地/容器内是 http，否则 Cookie 不会被回传
+        secure=settings.app_env in {"prod", "production"},
         path="/",
     )
     return response

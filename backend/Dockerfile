@@ -6,9 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# 依赖单独一层，改业务代码不会触发重装
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# 依赖单独一层，改业务代码不会触发重装；锁文件保证构建可复现
+COPY requirements.txt requirements.lock.txt ./
+RUN pip install --no-cache-dir -r requirements.lock.txt
 
 COPY app ./app
 COPY scripts ./scripts
