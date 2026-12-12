@@ -296,6 +296,15 @@ class TaskFlowApiTest(unittest.TestCase):
         next_brief = body["state"]["product_brief"]
         self.assertEqual(next_brief["version"], brief["version"] + 1)
         self.assertAlmostEqual(next_brief["target_price"], brief["target_price"] + 5, places=2)
+        # 没手动传 target_margin 时，按成本表把毛利率一起折算
+        cost = brief["cost_breakdown"]
+        total_cost = sum(
+            float(cost.get(key) or 0)
+            for key in ("product", "shipping", "commission", "fba", "ads", "returns", "tax")
+        )
+        price = brief["target_price"] + 5
+        expected_margin = round(max(0.0, min(1.0, (price - total_cost) / price)), 4)
+        self.assertAlmostEqual(next_brief["target_margin"], expected_margin, places=4)
         self.assertEqual(next_brief["core_selling_point"], "免安装折叠，60L 大容量，适合小户型")
         self.assertEqual(len(next_brief["secondary_points"]), 3)
         events = self.client.get(f"/api/tasks/{task_id}/events").json()["events"]

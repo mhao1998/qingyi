@@ -51,7 +51,7 @@ def _forbidden_words(rules: list[dict[str, Any]]) -> list[tuple[str, str]]:
 def applied_rules(rules: list[dict[str, Any]]) -> list[str]:
     """本 lint 真正会执行的规则 ID。
 
-    image / gating / video / disclosure / count 这些类型目前只登记、不自动校验，
+    image / gating / video / disclosure 这些类型目前只登记、不自动校验，
     审核报告里要单独标出来，避免把「没检查」显示成「通过」。
     """
 
@@ -59,6 +59,7 @@ def applied_rules(rules: list[dict[str, Any]]) -> list[str]:
     for needle, rule_type in (
         ("title", "max_length"),
         ("bullet", "max_length"),
+        ("bullets.count", "count"),
         ("search_terms", "max_bytes"),
         ("description", "max_length"),
     ):
@@ -97,6 +98,15 @@ def check(
                     message=f"第 {index} 条五点 {len(bullet)} 字符，超过平台上限 {bullet_limit}。",
                     rule_id=_rule_id(bullet_rule),
                 ))
+
+    count_rule = _find_rule(rules, "bullets.count", "count")
+    count_limit = _rule_limit(count_rule)
+    if count_limit and len(draft.bullet_points) != count_limit:
+        issues.append(LintIssue(
+            code="BULLET_COUNT_MISMATCH", level="ERROR", field="bullet_points",
+            message=f"五点 {len(draft.bullet_points)} 条，平台要求 {count_limit} 条。",
+            rule_id=_rule_id(count_rule),
+        ))
 
     search_rule = _find_rule(rules, "search_terms", "max_bytes")
     search_limit = _rule_limit(search_rule)

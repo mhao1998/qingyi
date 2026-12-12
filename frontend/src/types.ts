@@ -58,6 +58,8 @@ export interface ProductBrief {
   core_selling_point: string;
   secondary_points: string[];
   selling_point_basis?: string[];
+  pain_points?: string[];
+  cost_breakdown?: Record<string, number>;
   spec_table: Record<string, string>;
   target_price: number;
   break_even_price: number;

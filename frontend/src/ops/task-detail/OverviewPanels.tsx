@@ -386,6 +386,68 @@ export function CheckpointCard({
   );
 }
 
+export function SupplierComparisonCard({
+  comparison,
+}: {
+  comparison?: {
+    quotes?: Array<Record<string, any>>;
+    recommended_supplier_id?: string;
+    reason?: string;
+  };
+}) {
+  const quotes = comparison?.quotes || [];
+  const recommended = comparison?.recommended_supplier_id;
+  if (!quotes.length) return null;
+  return (
+    <Card
+      size="small"
+      title="供应商比价"
+      extra={<Tag color="green">推荐 {recommended || '—'}</Tag>}
+    >
+      <Table
+        size="small"
+        rowKey="supplier_id"
+        pagination={false}
+        dataSource={quotes}
+        columns={[
+          {
+            title: '供应商',
+            dataIndex: 'name',
+            render: (value: string, record: any) => (
+              <Space size={4}>
+                <Text strong={record.supplier_id === recommended}>{value}</Text>
+                {record.supplier_id === recommended ? <Tag color="green">采用</Tag> : null}
+                {!record.verified ? <Tag color="gold">未验证</Tag> : null}
+              </Space>
+            ),
+          },
+          {
+            title: '报价',
+            dataIndex: 'price',
+            width: 110,
+            render: (value: number, record: any) => `${value} ${record.currency || ''}`,
+          },
+          { title: '运费', dataIndex: 'shipping_cost', width: 90 },
+          { title: 'MOQ', dataIndex: 'moq', width: 80 },
+          { title: '交期(天)', dataIndex: 'lead_time_days', width: 90 },
+          { title: '信任分', dataIndex: 'trust_score', width: 80 },
+          {
+            title: '报价+运费',
+            width: 110,
+            render: (_, record: any) =>
+              Number(record.price || 0) + Number(record.shipping_cost || 0),
+          },
+        ]}
+      />
+      {comparison?.reason ? (
+        <div style={{ marginTop: 8 }}>
+          <Text type="secondary">推荐理由：{comparison.reason}</Text>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 export function OpportunityCards({
   candidates,
   brief,

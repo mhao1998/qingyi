@@ -30,6 +30,7 @@ import {
   CheckpointCard,
   OpportunityCards,
   ShopeeSnapshotCard,
+  SupplierComparisonCard,
   TaskSourceCard,
 } from '../ops/task-detail/OverviewPanels';
 import { downloadUrl } from '../download';
@@ -48,7 +49,7 @@ import type {
 } from '../types';
 import { errorText } from '../error-text';
 
-const { Title } = Typography;
+const { Text, Title } = Typography;
 
 export default function TaskDetailPage() {
   const { taskId = '' } = useParams();
@@ -65,6 +66,7 @@ export default function TaskDetailPage() {
   const [ignoreReason, setIgnoreReason] = useState('');
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefForm] = Form.useForm();
+  const watchedPrice = Form.useWatch('target_price', briefForm);
   const [activeTab, setActiveTab] = useState('overview');
   const [packageText, setPackageText] = useState('');
   const [packageFormat, setPackageFormat] = useState<'json' | 'markdown'>('json');
@@ -373,19 +375,30 @@ export default function TaskDetailPage() {
     setBriefOpen(true);
   };
 
+  const costTotal = ['product', 'shipping', 'commission', 'fba', 'ads', 'returns', 'tax'].reduce(
+    (sum, key) => sum + Number(brief?.cost_breakdown?.[key] || 0),
+    0,
+  );
+  const autoMargin =
+    watchedPrice && costTotal ? (Number(watchedPrice) - costTotal) / Number(watchedPrice) : undefined;
+
   const saveBrief = async () => {
     try {
       const values = await briefForm.validateFields();
-      await api.updateTaskBrief(taskId, {
+      const payload: Record<string, unknown> = {
         target_price: Number(values.target_price),
-        target_margin: Number(values.target_margin),
         core_selling_point: String(values.core_selling_point).trim(),
         secondary_points: String(values.secondary_points || '')
           .split('\n')
           .map((item) => item.trim())
           .filter(Boolean),
         reason: String(values.reason || '').trim(),
-      });
+      };
+      // 没手动改毛利时交给后端按成本表折算，避免价格与毛利率脱节
+      if (briefForm.isFieldTouched('target_margin')) {
+        payload.target_margin = Number(values.target_margin);
+      }
+      await api.updateTaskBrief(taskId, payload);
       message.success('方案已更新，确认后继续');
       setBriefOpen(false);
       await load();
@@ -472,6 +485,7 @@ export default function TaskDetailPage() {
         nextNodes={stateResponse?.next}
       />
       <OpportunityCards candidates={candidates} brief={brief} />
+      <SupplierComparisonCard comparison={values.supplier_comparison} />
     </Space>
   );
 
@@ -632,6 +646,13 @@ export default function TaskDetailPage() {
               <InputNumber min={0} max={1} step={0.01} style={{ width: 160 }} />
             </Form.Item>
           </Space>
+          {autoMargin !== undefined ? (
+            <div style={{ marginTop: -8, marginBottom: 12 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                按当前成本表折算毛利率 {(autoMargin * 100).toFixed(1)}%；不手动改毛利时保存会自动采用。
+              </Text>
+            </div>
+          ) : null}
           <Form.Item name="core_selling_point" label="主卖点" rules={[{ required: true }]}>
             <Input.TextArea rows={2} />
           </Form.Item>

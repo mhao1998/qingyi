@@ -1776,6 +1776,17 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
         if not updates:
             raise HTTPException(status_code=400, detail="empty_update")
 
+        # 只改价、没手动改毛利时，按当前成本表折算一次，避免价格与毛利率脱节
+        if "target_price" in updates and "target_margin" not in updates:
+            cost = brief_raw.get("cost_breakdown") or {}
+            total_cost = sum(
+                float(cost.get(key) or 0)
+                for key in ("product", "shipping", "commission", "fba", "ads", "returns", "tax")
+            )
+            price = float(updates["target_price"])
+            if price > 0:
+                updates["target_margin"] = round(max(0.0, min(1.0, (price - total_cost) / price)), 4)
+
         merged = {**brief_raw, **updates, "version": int(brief_raw.get("version") or 1) + 1}
         try:
             brief = ProductBrief.model_validate(merged)
