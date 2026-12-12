@@ -56,17 +56,28 @@ def main() -> int:
             return 0
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         try:
-            page.goto(base, wait_until="networkidle", timeout=30000)
-            if page.locator("input[placeholder='admin']").count():
+            page.goto(base, wait_until="domcontentloaded", timeout=30000)
+            login_input = page.locator("input[placeholder='admin']")
+            try:
+                login_input.wait_for(state="visible", timeout=20000)
+            except Exception:  # noqa: BLE001
+                pass  # 已有登录态时不会渲染登录表单
+            if login_input.count():
                 page.fill("input[placeholder='admin']", args.username)
                 page.fill("input[placeholder='请输入口令']", args.password)
-                page.get_by_role("button", name="登录").click()
-                page.wait_for_url("**/tasks", timeout=30000)
-                print("PASS login")
+                # antd 会在两个中文字之间插空格（"登 录"），按 submit 角色定位更稳
+                page.locator("button[type='submit']").first.click()
+                try:
+                    page.wait_for_url("**/tasks", timeout=30000)
+                    print("PASS login")
+                except Exception:  # noqa: BLE001
+                    shot = _screenshot(page, "login")
+                    failures.append(f"登录后未跳转 /tasks，截图 {shot}")
+                    print("FAIL login")
 
             for path, heading in PAGES:
-                page.goto(base + path, wait_until="networkidle", timeout=30000)
                 try:
+                    page.goto(base + path, wait_until="domcontentloaded", timeout=30000)
                     page.get_by_text(heading, exact=False).first.wait_for(timeout=20000)
                     print(f"PASS {path}\t{heading}")
                 except Exception:  # noqa: BLE001
