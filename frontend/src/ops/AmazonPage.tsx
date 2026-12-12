@@ -29,6 +29,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { downloadUrl } from '../download';
+import { errorText } from '../error-text';
 import { PageHead } from './ui';
 import './ops.css';
 
@@ -519,25 +521,22 @@ export default function AmazonPage() {
     download(`amazon_${result.input.product_name}_package.md`, `${result.markdown}${review}`, 'text/markdown');
   };
 
-  const exportZip = () => {
+  const downloadRunFile = async (path: string, label: string) => {
     const runId = result?.run?.id;
     if (!runId) {
       message.warning('先生成上架包');
       return;
     }
-    window.open(`/api/amazon/runs/${runId}/package.zip`, '_blank', 'noopener');
-    message.success('已开始下载上架包 ZIP');
+    try {
+      const filename = await downloadUrl(`/api/amazon/runs/${runId}/${path}`);
+      message.success(`${label}已保存：${filename}`);
+    } catch (error) {
+      // 不跳新标签页，失败就在原地提示
+      message.error(errorText(error, `${label}下载失败`));
+    }
   };
 
-  const downloadPlatform = (path: string, label: string) => {
-    const runId = result?.run?.id;
-    if (!runId) {
-      message.warning('先生成上架包');
-      return;
-    }
-    window.open(`/api/amazon/runs/${runId}/${path}`, '_blank', 'noopener');
-    message.success(`已开始下载${label}`);
-  };
+  const exportZip = () => downloadRunFile('package.zip', '上架包 ZIP');
 
   const loadRuns = async () => {
     try {
@@ -1199,8 +1198,8 @@ export default function AmazonPage() {
                   <Tag color="blue">{result.generation.variant} 版</Tag>
                 ) : null}
                 <Button size="small" type="primary" icon={<DownloadOutlined />} onClick={exportZip}>上架包 ZIP</Button>
-                <Button size="small" onClick={() => downloadPlatform('flat-file?format=csv', ' Amazon Flat File')}>Flat File</Button>
-                <Button size="small" onClick={() => downloadPlatform('shopee-template.xlsx', ' Shopee 模板')}>Shopee 模板</Button>
+                <Button size="small" onClick={() => downloadRunFile('flat-file?format=csv', 'Amazon Flat File')}>Flat File</Button>
+                <Button size="small" onClick={() => downloadRunFile('shopee-template.xlsx', 'Shopee 模板')}>Shopee 模板</Button>
                 <Button size="small" icon={<DownloadOutlined />} onClick={exportJson}>JSON</Button>
                 <Button size="small" icon={<DownloadOutlined />} onClick={exportMarkdown}>MD</Button>
                 <Button

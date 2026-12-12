@@ -31,6 +31,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import AgentPipeline from '../ops/AgentPipeline';
+import { downloadUrl } from '../download';
 import { complianceStatusLabel, taskStatusColor, taskStatusLabel } from '../status';
 import type {
   EvidenceItem,
@@ -884,6 +885,12 @@ export default function TaskDetailPage() {
     </Space>
   );
 
+  const downloadRunZip = (runId: string) => {
+    downloadUrl(`/api/amazon/runs/${runId}/package.zip`)
+      .then((filename) => message.success(`已保存：${filename}`))
+      .catch((error) => message.error(errorText(error, '下载上架包失败')));
+  };
+
   const imageMaxRule = (report.rules || []).find((rule: any) => String(rule.id).includes('images.max'));
   const imageRecommendRule = (report.rules || []).find((rule: any) =>
     String(rule.id).includes('images.recommended'),
@@ -917,8 +924,7 @@ export default function TaskDetailPage() {
               </Button>
               <Button
                 size="small"
-                href={`/api/amazon/runs/${values.amazon_run.run_id}/package.zip`}
-                target="_blank"
+                onClick={() => downloadRunZip(values.amazon_run.run_id)}
               >
                 下载 ZIP
               </Button>
