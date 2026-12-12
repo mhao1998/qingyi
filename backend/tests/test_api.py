@@ -5,22 +5,11 @@
 
 from __future__ import annotations
 
-import os
 import tempfile
 import unittest
 import uuid
 from pathlib import Path
 from unittest import mock
-
-# 用 mkdtemp 而不是 TemporaryDirectory：Windows 上退出时 SQLite 句柄还没释放，
-# 自动清理会抛 WinError 32，交给系统清理临时目录更稳妥。
-_TMP_DIR = Path(tempfile.mkdtemp(prefix="qingyi_api_test_"))
-os.environ.setdefault("YF_APP_ENV", "test")
-os.environ["YF_DATABASE_PATH"] = str(_TMP_DIR / "api_test.db")
-os.environ["YF_CHECKPOINTS_PATH"] = str(_TMP_DIR / "api_checkpoints.db")
-os.environ["YF_AUTH_ENABLED"] = "true"
-os.environ["YF_AUTH_SECRET"] = "api-test-secret"
-os.environ["YF_AUTH_DEFAULT_PASSWORD"] = "qingyi123"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -267,6 +256,60 @@ class TaskFlowApiTest(unittest.TestCase):
         self.assertIsNone(state.get("candidate"))
         names = [card["product_name"] for card in state["opportunity_candidates"]]
         self.assertTrue(any("HomeNest" in name for name in names), names)
+
+    def _approve_g1(self, task_id: str) -> None:
+        state = self.client.get(f"/api/tasks/{task_id}/state").json()
+        opportunity_id = state["state"]["opportunity_candidates"][0]["opportunity_id"]
+        approved = self.client.post(
+            f"/api/tasks/{task_id}/gates/G1/resume",
+            json={
+                "gate_code": "G1",
+                "action": "APPROVE",
+                "operator": "tester",
+                "reason": "",
+                "payload": {"opportunity_id": opportunity_id},
+            },
+        )
+        self.assertEqual(approved.status_code, 200)
+
+    def test_update_brief_only_at_g2(self) -> None:
+        task_id = self._create_and_run()
+        rejected = self.client.put(f"/api/tasks/{task_id}/brief", json={"target_price": 30.0})
+        self.assertEqual(rejected.status_code, 409)
+
+    def test_update_brief_at_g2(self) -> None:
+        task_id = self._create_and_run()
+        self._approve_g1(task_id)
+        brief = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]["product_brief"]
+        updated = self.client.put(
+            f"/api/tasks/{task_id}/brief",
+            json={
+                "target_price": round(brief["target_price"] + 5, 2),
+                "core_selling_point": "免安装折叠，60L 大容量，适合小户型",
+                "secondary_points": ["加厚面料耐磨", "折叠后仅 5cm", "透明视窗好找物"],
+                "reason": "人工调整定价与卖点",
+            },
+        )
+        self.assertEqual(updated.status_code, 200)
+        body = updated.json()
+        self.assertEqual(body["gate"]["code"], "G2")
+        next_brief = body["state"]["product_brief"]
+        self.assertEqual(next_brief["version"], brief["version"] + 1)
+        self.assertAlmostEqual(next_brief["target_price"], brief["target_price"] + 5, places=2)
+        self.assertEqual(next_brief["core_selling_point"], "免安装折叠，60L 大容量，适合小户型")
+        self.assertEqual(len(next_brief["secondary_points"]), 3)
+        events = self.client.get(f"/api/tasks/{task_id}/events").json()["events"]
+        self.assertTrue(any(event["event_type"] == "BRIEF_UPDATED" for event in events))
+
+    def test_update_brief_rejects_price_below_break_even(self) -> None:
+        task_id = self._create_and_run()
+        self._approve_g1(task_id)
+        brief = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]["product_brief"]
+        updated = self.client.put(
+            f"/api/tasks/{task_id}/brief",
+            json={"target_price": round(float(brief["break_even_price"]) - 1, 2)},
+        )
+        self.assertEqual(updated.status_code, 422)
 
     def test_duplicate_gate_resume_rejected(self) -> None:
         task_id = self._create_and_run()

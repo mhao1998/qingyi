@@ -25,7 +25,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .auth import service as auth_service
 from .auth import store as auth_store
@@ -1738,6 +1738,63 @@ def revoke_material_decision(task_id: str, need_id: str) -> dict:
         raise HTTPException(status_code=404, detail="task_not_found")
     graph_repo.delete_material_review(task_id, need_id)
     return {"task_id": task_id, "need_id": need_id, "revoked": True}
+
+
+class BriefUpdatePayload(BaseModel):
+    """G2 人工改价/改卖点；只允许改这几项，规格与成本仍由规则产出。"""
+
+    target_price: float | None = Field(default=None, gt=0)
+    target_margin: float | None = Field(default=None, ge=0, le=1)
+    core_selling_point: str | None = Field(default=None, min_length=1, max_length=300)
+    secondary_points: list[str] | None = Field(default=None, min_length=3, max_length=5)
+    reason: str = Field(default="", max_length=200)
+
+
+@app.put("/api/tasks/{task_id}/brief")
+def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Request) -> dict:
+    """人工修改产品方案：校验后写回图状态，版本 +1，仍由 G2 确认放行。"""
+
+    user = getattr(request.state, "user", None)
+    operator = (user or {}).get("display_name") or (user or {}).get("username") or "workbench"
+
+    with task_lock(task_id, "方案编辑"):
+        if graph_repo.get_task(task_id) is None:
+            raise HTTPException(status_code=404, detail="task_not_found")
+        current = get_service().get_state(task_id)
+        if (current.get("gate") or {}).get("code") != "G2":
+            raise HTTPException(status_code=409, detail="只有在 G2 等待确认时才能修改产品方案")
+        brief_raw = current["state"].get("product_brief")
+        if not brief_raw:
+            raise HTTPException(status_code=409, detail="product_brief_not_ready")
+
+        updates = payload.model_dump(exclude_none=True)
+        updates.pop("reason", None)
+        if "secondary_points" in updates:
+            updates["secondary_points"] = [
+                str(item).strip() for item in updates["secondary_points"] if str(item).strip()
+            ]
+        if not updates:
+            raise HTTPException(status_code=400, detail="empty_update")
+
+        merged = {**brief_raw, **updates, "version": int(brief_raw.get("version") or 1) + 1}
+        try:
+            brief = ProductBrief.model_validate(merged)
+        except ValidationError as exc:
+            first = exc.errors()[0] if exc.errors() else {}
+            raise HTTPException(
+                status_code=422,
+                detail=f"方案校验失败：{first.get('msg', '字段不合法')}",
+            ) from exc
+
+        get_service().update_values(task_id, {"product_brief": brief.model_dump(mode="json")})
+        graph_repo.record_event(
+            task_id,
+            "gate_g2",
+            "BRIEF_UPDATED",
+            "WAITING_GATE",
+            output_summary=f"by {operator}：{payload.reason or 'G2 人工修改方案'}",
+        )
+        return get_service().get_state(task_id)
 
 
 class ContentUpdatePayload(BaseModel):

@@ -92,7 +92,7 @@
 
 ```powershell
 cd backend
-py -3.11 -m unittest discover -s tests -v   # 15 个单测
+py -3.11 -m unittest discover -s tests -t . -v   # 111 个单测
 py -3.11 scripts/cost_report.py             # 生成 Markdown + JSON + SVG 成本瀑布
 ```
 
@@ -320,7 +320,7 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/app/data" qingyi-backend
 
 ```powershell
 cd backend
-python -m unittest discover -s tests          # 80 条，约 3 秒
+python -m unittest discover -s tests -t .     # 111 条，约 6 秒；-t . 让测试库走临时目录
 cd ..\frontend
 npm run typecheck; npm run build
 ```

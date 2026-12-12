@@ -5,6 +5,7 @@ import {
   Card,
   Form,
   Input,
+  InputNumber,
   Modal,
   Space,
   Tabs,
@@ -62,6 +63,8 @@ export default function TaskDetailPage() {
   const [selectedOpportunity, setSelectedOpportunity] = useState<string>();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
   const [ignoreReason, setIgnoreReason] = useState('');
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [briefForm] = Form.useForm();
   const [activeTab, setActiveTab] = useState('overview');
   const [packageText, setPackageText] = useState('');
   const [packageFormat, setPackageFormat] = useState<'json' | 'markdown'>('json');
@@ -359,6 +362,39 @@ export default function TaskDetailPage() {
       .catch((error) => message.error(errorText(error, '下载上架包失败')));
   };
 
+  const openBriefEditor = () => {
+    briefForm.setFieldsValue({
+      target_price: brief?.target_price,
+      target_margin: brief?.target_margin,
+      core_selling_point: brief?.core_selling_point,
+      secondary_points: (brief?.secondary_points || []).join('\n'),
+      reason: '',
+    });
+    setBriefOpen(true);
+  };
+
+  const saveBrief = async () => {
+    try {
+      const values = await briefForm.validateFields();
+      await api.updateTaskBrief(taskId, {
+        target_price: Number(values.target_price),
+        target_margin: Number(values.target_margin),
+        core_selling_point: String(values.core_selling_point).trim(),
+        secondary_points: String(values.secondary_points || '')
+          .split('\n')
+          .map((item) => item.trim())
+          .filter(Boolean),
+        reason: String(values.reason || '').trim(),
+      });
+      message.success('方案已更新，确认后继续');
+      setBriefOpen(false);
+      await load();
+    } catch (error: any) {
+      if (error?.errorFields) return;
+      message.error(errorText(error, '方案保存失败'));
+    }
+  };
+
   const materialNodeStatus = (node: string) => {
     if (node === 'analyze_material_needs' && materials.length) return '完成';
     if (node === 'match_materials' && materials.length) return '完成';
@@ -413,6 +449,7 @@ export default function TaskDetailPage() {
         onApprove={approve}
         onIgnore={() => setIgnoreOpen(true)}
         onRun={runTask}
+        onEdit={openBriefEditor}
       />
       <TaskSourceCard task={task} candidate={candidate} />
       {values.shopee_market ? <ShopeeSnapshotCard market={values.shopee_market} /> : null}
@@ -569,6 +606,44 @@ export default function TaskDetailPage() {
               onChange={(event) => setIgnoreReason(event.target.value)}
               placeholder="例如：专利风险已由法务确认不落入权利要求"
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="编辑产品方案（G2）"
+        open={briefOpen}
+        onCancel={() => setBriefOpen(false)}
+        onOk={saveBrief}
+        okText="保存"
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="保存只改方案本身；G2 仍要点「确认方案」才会继续跑 Listing。"
+        />
+        <Form form={briefForm} layout="vertical">
+          <Space style={{ display: 'flex' }} align="start">
+            <Form.Item name="target_price" label="目标价" rules={[{ required: true }]}>
+              <InputNumber min={0.01} step={0.5} style={{ width: 140 }} />
+            </Form.Item>
+            <Form.Item name="target_margin" label="目标毛利（0-1）" rules={[{ required: true }]}>
+              <InputNumber min={0} max={1} step={0.01} style={{ width: 160 }} />
+            </Form.Item>
+          </Space>
+          <Form.Item name="core_selling_point" label="主卖点" rules={[{ required: true }]}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item
+            name="secondary_points"
+            label="副卖点（一行一条，3-5 条）"
+            rules={[{ required: true }]}
+          >
+            <Input.TextArea rows={5} />
+          </Form.Item>
+          <Form.Item name="reason" label="修改原因（写入任务事件）">
+            <Input placeholder="例如：目标价按竞品中位价上调 5 美元" />
           </Form.Item>
         </Form>
       </Modal>

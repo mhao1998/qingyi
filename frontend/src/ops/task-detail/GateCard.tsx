@@ -18,6 +18,7 @@ interface GateCardProps {
   onApprove: () => void;
   onIgnore: () => void;
   onRun: () => void;
+  onEdit?: () => void;
 }
 
 export default function GateCard({
@@ -32,6 +33,7 @@ export default function GateCard({
   onApprove,
   onIgnore,
   onRun,
+  onEdit,
 }: GateCardProps) {
   if (!status) return null;
   if (status === 'COMPLETED') {
@@ -79,9 +81,12 @@ export default function GateCard({
         <Space direction="vertical" style={{ width: '100%' }}>
           <Text>方案：{brief.product_name}</Text>
           <Text>目标价：{brief.target_price} / 目标毛利：{brief.target_margin}</Text>
-          <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>
-            确认方案
-          </Button>
+          <Space>
+            <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>
+              确认方案
+            </Button>
+            {onEdit ? <Button onClick={onEdit}>编辑方案</Button> : null}
+          </Space>
         </Space>
       )}
       {gate === 'G3' && (

@@ -28,6 +28,8 @@ export const api = {
   cancelTask: (id: string) => http.post<Task>(`/tasks/${id}/cancel`).then((r) => r.data),
   deleteTask: (id: string) => http.delete(`/tasks/${id}`).then(() => undefined),
   getState: (id: string) => http.get<TaskStateResponse>(`/tasks/${id}/state`).then((r) => r.data),
+  updateTaskBrief: (id: string, payload: Record<string, unknown>) =>
+    http.put<TaskStateResponse>(`/tasks/${id}/brief`, payload).then((r) => r.data),
   resumeGate: (id: string, gate: string, body: Record<string, unknown>) =>
     http.post<TaskStateResponse>(`/tasks/${id}/gates/${gate}/resume`, body).then((r) => r.data),
   regenerateMaterial: (id: string, needId: string) =>
