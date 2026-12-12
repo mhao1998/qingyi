@@ -25,6 +25,13 @@ $sql | & $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp
 ```
 
 3. JDK17 与 Maven：本机默认 `D:\03-JDK17`、`D:\develop\apache-maven-3.8.8`。
+4. （可选）导入演示记录：模块账号、配置变更历史、工具调用审计（不含 Token 与 API Key）。在仓库根目录执行：
+
+```powershell
+& $mysql -u root -proot --default-character-set=utf8mb4 yf_listing_mcp -e "source mcp-platform/docs/mysql-demo-records.sql"
+```
+
+模块 Token 仍需要 `py -3.11 scripts/team_setup.py` 重新签发（明文只打印一次）。
 
 ## 启动
 

@@ -1,0 +1,21 @@
+{
+  "type": "video_manifest",
+  "duration_ms": 15000,
+  "scenes": [
+    {
+      "start": 0,
+      "end": 3,
+      "text": "Fold in 3 seconds"
+    },
+    {
+      "start": 3,
+      "end": 8,
+      "text": "60L capacity"
+    },
+    {
+      "start": 8,
+      "end": 15,
+      "text": "Fits under the bed"
+    }
+  ]
+}

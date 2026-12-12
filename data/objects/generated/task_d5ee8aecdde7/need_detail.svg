@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#f8f4ee"/>
+      <stop offset="100%" stop-color="#f0e8dc"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <rect x="56" y="56" width="1088" height="1088" rx="28" fill="none" stroke="#b39674" stroke-width="2" stroke-dasharray="12 10" opacity="0.35"/>
+  <rect x="84" y="84" width="246" height="46" rx="23" fill="#faf4ea" stroke="#b39674" stroke-width="2"/>
+  <text x="207" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" font-weight="600" text-anchor="middle" fill="#4a3521">细节图 · 工艺特写</text>
+  <text x="1100" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="18" text-anchor="end" fill="#4a3521" opacity="0.7">need_detail</text>
+  <circle cx="600" cy="540" r="190" fill="#faf4ea" stroke="#b39674" stroke-width="4"/>
+<rect x="482" y="517" width="236" height="53" rx="27" fill="none" stroke="#4a3521" stroke-width="8" opacity="0.55"/>
+<line x1="482" y1="544" x2="718" y2="544" stroke="#4a3521" stroke-width="2" stroke-dasharray="10 8" opacity="0.45"/>
+<line x1="657" y1="340" x2="800" y2="436" stroke="#b39674" stroke-width="2"/>
+<circle cx="657" cy="340" r="6" fill="#b39674"/>
+<circle cx="800" cy="436" r="6" fill="#b39674"/>
+  <text x="600" y="1050" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#4a3521">猫窝猫睡袋狗窝小型犬秋冬季保暖半封闭猫房猫屋猫咪窝宠物用品</text>
+  <text x="600" y="1114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" text-anchor="middle" fill="#4a3521" opacity="0.72">卖点与规格需人工补充: 来源: 候选商品页</text>
+  <line x1="120" y1="1138" x2="1080" y2="1138" stroke="#b39674" stroke-width="2" opacity="0.4"/>
+  <text x="600" y="1170" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="16" text-anchor="middle" fill="#4a3521" opacity="0.55">示意占位图 · 替换真实素材后自动继承该 need · 1200×1200</text>
+</svg>

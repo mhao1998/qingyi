@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#f3f5ef"/>
+      <stop offset="100%" stop-color="#e7ece0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <rect x="56" y="56" width="1088" height="1088" rx="28" fill="none" stroke="#9aa88f" stroke-width="2" stroke-dasharray="12 10" opacity="0.35"/>
+  <rect x="84" y="84" width="246" height="46" rx="23" fill="#f3f7ec" stroke="#9aa88f" stroke-width="2"/>
+  <text x="207" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" font-weight="600" text-anchor="middle" fill="#2f3d2c">场景图 · 生活场景</text>
+  <text x="1100" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="18" text-anchor="end" fill="#2f3d2c" opacity="0.7">need_scene</text>
+  <rect x="0" y="816" width="1200" height="384" fill="#e7ece0"/>
+<line x1="0" y1="816" x2="1200" y2="816" stroke="#9aa88f" stroke-width="2" opacity="0.35"/>
+<rect x="96" y="624" width="1008" height="192" rx="16" fill="#e2ead9" opacity="0.45"/>
+<ellipse cx="600" cy="936" rx="360" ry="72" fill="#c9d5bd" opacity="0.5"/><ellipse cx="600" cy="723" rx="235" ry="22" fill="#000000" opacity="0.08"/>
+<polygon points="390,390 810,390 877,340 457,340" fill="#f3f7ec" stroke="#9aa88f" stroke-width="3"/>
+<polygon points="810,390 877,340 877,628 810,678" fill="#c9d5bd" stroke="#9aa88f" stroke-width="3"/>
+<rect x="449" y="419" width="302" height="236" rx="18" fill="#e2ead9" stroke="#9aa88f" stroke-width="3"/>
+<rect x="545" y="465" width="109" height="29" rx="14" fill="none" stroke="#9aa88f" stroke-width="5"/>
+<line x1="457" y1="436" x2="743" y2="436" stroke="#9aa88f" stroke-width="2" stroke-dasharray="8 6" opacity="0.7"/>
+<circle cx="491" cy="597" r="6" fill="#9aa88f" opacity="0.65"/>
+<circle cx="524" cy="597" r="6" fill="#9aa88f" opacity="0.45"/>
+<circle cx="558" cy="597" r="6" fill="#9aa88f" opacity="0.3"/><rect x="904" y="716" width="52" height="54" rx="10" fill="#c9d5bd" stroke="#9aa88f" stroke-width="2"/>
+<path d="M930,710 q-18,-46 -34,-58 q6,40 34,58" fill="#e2ead9" stroke="#9aa88f" stroke-width="2"/>
+<path d="M930,708 q16,-50 40,-62 q-4,44 -40,62" fill="#f3f7ec" stroke="#9aa88f" stroke-width="2"/>
+  <text x="600" y="1050" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#2f3d2c">猫窝猫睡袋狗窝小型犬秋冬季保暖半封闭猫房猫屋猫咪窝宠物用品</text>
+  <text x="600" y="1114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" text-anchor="middle" fill="#2f3d2c" opacity="0.72">PACKAGE: 候选商品页包装信息待补充</text>
+  <line x1="120" y1="1138" x2="1080" y2="1138" stroke="#9aa88f" stroke-width="2" opacity="0.4"/>
+  <text x="600" y="1170" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="16" text-anchor="middle" fill="#2f3d2c" opacity="0.55">示意占位图 · 替换真实素材后自动继承该 need · 1200×1200</text>
+</svg>

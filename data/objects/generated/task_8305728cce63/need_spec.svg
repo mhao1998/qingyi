@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#f3f6fa"/>
+      <stop offset="100%" stop-color="#e8eef6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <rect x="56" y="56" width="1088" height="1088" rx="28" fill="none" stroke="#8fa9c2" stroke-width="2" stroke-dasharray="12 10" opacity="0.35"/>
+  <rect x="84" y="84" width="246" height="46" rx="23" fill="#f5f9ff" stroke="#8fa9c2" stroke-width="2"/>
+  <text x="207" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" font-weight="600" text-anchor="middle" fill="#233a52">规格图 · 尺寸参数</text>
+  <text x="1100" y="114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="18" text-anchor="end" fill="#233a52" opacity="0.7">need_spec</text>
+  <ellipse cx="600" cy="702" rx="241" ry="23" fill="#000000" opacity="0.08"/>
+<polygon points="385,350 815,350 884,297 454,297" fill="#f5f9ff" stroke="#8fa9c2" stroke-width="3"/>
+<polygon points="815,350 884,297 884,601 815,654" fill="#c6d8e9" stroke="#8fa9c2" stroke-width="3"/>
+<rect x="445" y="380" width="310" height="249" rx="18" fill="#e4edf7" stroke="#8fa9c2" stroke-width="3"/>
+<rect x="544" y="429" width="112" height="30" rx="15" fill="none" stroke="#8fa9c2" stroke-width="5"/>
+<line x1="454" y1="399" x2="746" y2="399" stroke="#8fa9c2" stroke-width="2" stroke-dasharray="8 6" opacity="0.7"/>
+<circle cx="488" cy="569" r="6" fill="#8fa9c2" opacity="0.65"/>
+<circle cx="523" cy="569" r="6" fill="#8fa9c2" opacity="0.45"/>
+<circle cx="557" cy="569" r="6" fill="#8fa9c2" opacity="0.3"/><line x1="385" y1="742" x2="815" y2="742" stroke="#8fa9c2" stroke-width="2"/>
+<line x1="385" y1="730" x2="385" y2="754" stroke="#8fa9c2" stroke-width="2"/>
+<line x1="815" y1="730" x2="815" y2="754" stroke="#8fa9c2" stroke-width="2"/>
+<line x1="861" y1="388" x2="861" y2="692" stroke="#8fa9c2" stroke-width="2"/>
+<line x1="849" y1="388" x2="873" y2="388" stroke="#8fa9c2" stroke-width="2"/>
+<line x1="849" y1="692" x2="873" y2="692" stroke="#8fa9c2" stroke-width="2"/>
+  <text x="600" y="1050" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#233a52">โต๊ะ โต๊ะสนามแคมป์ โต๊ะพับอลุมิเนียม THAI SUN SPORT</text><text x="600" y="1090" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#233a52">Camping table (YA08691)</text>
+  <text x="600" y="1114" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="20" text-anchor="middle" fill="#233a52" opacity="0.72">候选页价格与类目信息: โต๊ะ โต๊ะสนามแคมป์ โต๊ะพับอลุมิเนียม THAI SUN SPORT Camping table (YA08691)（候选页信息，卖点待补充）</text>
+  <line x1="120" y1="1138" x2="1080" y2="1138" stroke="#8fa9c2" stroke-width="2" opacity="0.4"/>
+  <text x="600" y="1170" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', Arial, sans-serif" font-size="16" text-anchor="middle" fill="#233a52" opacity="0.55">示意占位图 · 替换真实素材后自动继承该 need · 1200×1200</text>
+</svg>

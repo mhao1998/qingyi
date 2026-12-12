@@ -7,8 +7,7 @@ __pycache__/
 *.env.local
 data/*.db
 data/*.db-*
-data/objects/*
-!data/objects/.gitkeep
+# 演示素材（占位图/上传图）随仓库提供，clone 后可直接展示
 data/logs/
 data/reports/
 data/exports/

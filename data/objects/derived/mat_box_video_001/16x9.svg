@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="#f7f9fb"/>
+  <rect x="80" y="80" width="1760" height="920" fill="#e6eef7" stroke="#8a9bb0" stroke-width="8"/>
+  <text x="960" y="540" font-size="40" font-family="Arial, sans-serif" text-anchor="middle" fill="#243b53">16:9 VARIANT</text>
+</svg>

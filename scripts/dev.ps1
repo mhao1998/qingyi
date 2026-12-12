@@ -71,6 +71,20 @@ function Get-Selected {
   return $Services | Where-Object { $_.Name -in $Only }
 }
 
+function Restore-DemoRecords {
+  # clone 后首次启动：仓库自带的演示任务与断点复制到运行目录
+  $demoDb = Join-Path $Root 'data\demo\app.db'
+  $appDb = Join-Path $Root 'data\app.db'
+  if (-not (Test-Path $demoDb) -or (Test-Path $appDb)) { return }
+  Copy-Item $demoDb $appDb
+  $demoCheckpoints = Join-Path $Root 'data\demo\checkpoints.db'
+  $checkpoints = Join-Path $Root 'data\checkpoints.db'
+  if ((Test-Path $demoCheckpoints) -and -not (Test-Path $checkpoints)) {
+    Copy-Item $demoCheckpoints $checkpoints
+  }
+  Write-Output '演示记录  已从 data\demo 恢复（最近 20 条任务 + 断点）'
+}
+
 function Get-PortOwner([int]$Port) {
   $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue |
     Select-Object -First 1
@@ -115,6 +129,7 @@ function Start-Service2($svc) {
     Write-Output ("{0,-13} 已在运行，跳过" -f $svc.Name)
     return
   }
+  if ($svc.Name -eq 'backend') { Restore-DemoRecords }
   $logFile = Join-Path $LogDir ("{0}.out.log" -f $svc.Name)
   $envPrefix = ''
   if ($svc.Env) {

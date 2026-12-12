@@ -261,6 +261,14 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 `status` 的健康列口径：后端 / 前端 / 管理台要求 2xx；MCP 平台根路径返回 404 属正常，
 拿到任意 HTTP 响应即视为可达（显示为 `404（可达）`），与 `/api/mcp-platform/status` 一致。
 
+仓库自带演示记录，clone 后首次启动会自动恢复：
+
+- `data/demo/app.db`：最近 20 条任务（含黄金演示的 G1 任务与 COMPLETED 成果页）
+- `data/demo/checkpoints.db`：这些任务的 LangGraph 断点，可继续执行
+- `data/objects/`：演示素材图片（占位图 + 上传图）
+
+重新导出当前数据：`py -3.11 scripts/demo_records.py export --latest 20`；MCP 管理台的审计与配置历史见 [mysql-demo-records.sql](mcp-platform/docs/mysql-demo-records.sql)。
+
 ### 方式二：Docker（一条命令）
 
 ```powershell
