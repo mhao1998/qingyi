@@ -1925,7 +1925,56 @@ def _platform_error(exc: McpClientError) -> HTTPException:
 
 
 def _shopee_error(exc: ZhixiaError) -> HTTPException:
+    if settings.external_fallback:
+        return HTTPException(
+            status_code=503,
+            detail={
+                "code": "ZHIXIA_UNAVAILABLE",
+                "degraded": True,
+                "message": f"知虾暂不可用，已回退到本地快照：{exc}",
+            },
+        )
     return HTTPException(status_code=502, detail=f"zhixia_unavailable: {exc}")
+
+
+@app.get("/api/system/dependencies")
+def system_dependencies() -> dict:
+    """外部依赖总览：哪些可用、哪些降级，前端据此显示提示条而不是整页报错。"""
+
+    from .services import upstream
+    from .services.zhixia import get_zhixia_client
+
+    zhixia_config = upstream.current("zhixia")
+    amazon_config = upstream.current("amazon")
+    zhixia_ready = bool(settings.zhixia_enabled and get_zhixia_client().configured)
+    amazon_ready = bool(
+        settings.amazon_enabled and amazon_config.base_url and amazon_config.api_key
+    )
+    return {
+        "fallback_mode": settings.external_fallback,
+        "dependencies": [
+            {
+                "name": "llm",
+                "ready": settings.model_mode == "mock" or bool(settings.model_api_key),
+                "mode": settings.model_mode,
+                "detail": "mock 模式不请求外网" if settings.model_mode == "mock" else "已配置模型 Key",
+            },
+            {
+                "name": "zhixia",
+                "ready": zhixia_ready,
+                "enabled": settings.zhixia_enabled,
+                "source": zhixia_config.source,
+                "detail": "已配置知虾 MCP Key" if zhixia_ready else "未配置 Key 或已关闭",
+            },
+            {
+                "name": "amazon",
+                "ready": amazon_ready,
+                "enabled": settings.amazon_enabled,
+                "source": amazon_config.source,
+                "detail": "已配置 Amazon 上游" if amazon_ready else "未配置上游 Key 或已关闭",
+            },
+        ],
+    }
 
 
 @app.get("/api/shopee/status")

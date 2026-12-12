@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     auth_default_username: str = "admin"
     auth_default_password: str = "qingyi123"
 
+    # 外部依赖降级：任一方不可用时，页面回退到本地快照并把状态标记为 degraded，
+    # 而不是整页报错；把 external_fallback 置 false 可让调用方直接拿到错误码。
+    external_fallback: bool = True
+    zhixia_enabled: bool = True
+    amazon_enabled: bool = True
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / "backend" / ".env",
         env_prefix="YF_",
