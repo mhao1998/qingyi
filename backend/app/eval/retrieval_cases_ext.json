@@ -1,0 +1,842 @@
+[
+  {
+    "query": "小狗狗上拉屎厕所小型犬宠物用 白底图",
+    "product_id": "sn_12094089939",
+    "expected_ids": [
+      "ext_sn_12094089939_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色塑料宠物清洁 场景图",
+    "product_id": "sn_12094089939",
+    "expected_ids": [
+      "ext_sn_12094089939_image_scene"
+    ]
+  },
+  {
+    "query": "米白PP 树脂宠物卫生 去背图",
+    "product_id": "sn_12094089939",
+    "expected_ids": [
+      "ext_sn_12094089939_image_white_bg"
+    ]
+  },
+  {
+    "query": "小型白色宠物清洁 尺寸图 小狗狗上拉屎厕所",
+    "product_id": "sn_12094089939",
+    "expected_ids": [
+      "ext_sn_12094089939_image_size"
+    ]
+  },
+  {
+    "query": "white plastic pet cleaning lifestyle scene photo",
+    "product_id": "sn_12094089939",
+    "expected_ids": [
+      "ext_sn_12094089939_image_scene"
+    ]
+  },
+  {
+    "query": "狗狗厕所柯基小型犬自动宠物用 白底图",
+    "product_id": "sn_12094090973",
+    "expected_ids": [
+      "ext_sn_12094090973_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色塑料宠物清洁 场景图",
+    "product_id": "sn_12094090973",
+    "expected_ids": [
+      "ext_sn_12094090973_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰PP 树脂宠物卫生 氛围图",
+    "product_id": "sn_12094090973",
+    "expected_ids": [
+      "ext_sn_12094090973_image_scene"
+    ]
+  },
+  {
+    "query": "小型灰色宠物清洁 尺寸图 狗狗厕所柯基小型",
+    "product_id": "sn_12094090973",
+    "expected_ids": [
+      "ext_sn_12094090973_image_size"
+    ]
+  },
+  {
+    "query": "gray plastic pet cleaning detail close up photo",
+    "product_id": "sn_12094090973",
+    "expected_ids": [
+      "ext_sn_12094090973_image_detail"
+    ]
+  },
+  {
+    "query": "仓鼠水果干金丝熊龙猫兔子荷兰 白底图",
+    "product_id": "sn_11926725818",
+    "expected_ids": [
+      "ext_sn_11926725818_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色塑料宠物用品 场景图",
+    "product_id": "sn_11926725818",
+    "expected_ids": [
+      "ext_sn_11926725818_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝PP 树脂宠物用品 微距局部",
+    "product_id": "sn_11926725818",
+    "expected_ids": [
+      "ext_sn_11926725818_image_detail"
+    ]
+  },
+  {
+    "query": "小型蓝色宠物用品 尺寸图 仓鼠水果干金丝熊",
+    "product_id": "sn_11926725818",
+    "expected_ids": [
+      "ext_sn_11926725818_image_size"
+    ]
+  },
+  {
+    "query": "blue plastic pet supplies size chart dimensions",
+    "product_id": "sn_11926725818",
+    "expected_ids": [
+      "ext_sn_11926725818_image_size"
+    ]
+  },
+  {
+    "query": "狗窝冬天保暖大型中型小型宠物 白底图",
+    "product_id": "sn_12361396034",
+    "expected_ids": [
+      "ext_sn_12361396034_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色塑料宠物窝垫 场景图",
+    "product_id": "sn_12361396034",
+    "expected_ids": [
+      "ext_sn_12361396034_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉PP 树脂宠物用品 参数表",
+    "product_id": "sn_12361396034",
+    "expected_ids": [
+      "ext_sn_12361396034_image_size"
+    ]
+  },
+  {
+    "query": "小型粉色宠物窝垫 尺寸图 狗窝冬天保暖大型",
+    "product_id": "sn_12361396034",
+    "expected_ids": [
+      "ext_sn_12361396034_image_size"
+    ]
+  },
+  {
+    "query": "pink plastic pet supplies white background product photo",
+    "product_id": "sn_12361396034",
+    "expected_ids": [
+      "ext_sn_12361396034_image_white_bg"
+    ]
+  },
+  {
+    "query": "狗窝猫窝宠物用品冬天保暖四季 白底图",
+    "product_id": "sn_11623502361",
+    "expected_ids": [
+      "ext_sn_11623502361_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色不锈钢宠物窝垫 场景图",
+    "product_id": "sn_11623502361",
+    "expected_ids": [
+      "ext_sn_11623502361_image_scene"
+    ]
+  },
+  {
+    "query": "米白钢制金属宠物用品 去背图",
+    "product_id": "sn_11623502361",
+    "expected_ids": [
+      "ext_sn_11623502361_image_white_bg"
+    ]
+  },
+  {
+    "query": "小型白色宠物窝垫 尺寸图 狗窝猫窝宠物用品",
+    "product_id": "sn_11623502361",
+    "expected_ids": [
+      "ext_sn_11623502361_image_size"
+    ]
+  },
+  {
+    "query": "white stainless steel pet supplies lifestyle scene photo",
+    "product_id": "sn_11623502361",
+    "expected_ids": [
+      "ext_sn_11623502361_image_scene"
+    ]
+  },
+  {
+    "query": "猫窝猫睡袋狗窝小型犬秋冬季保 白底图",
+    "product_id": "sn_11634353463",
+    "expected_ids": [
+      "ext_sn_11634353463_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色不锈钢宠物窝垫 场景图",
+    "product_id": "sn_11634353463",
+    "expected_ids": [
+      "ext_sn_11634353463_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰钢制金属宠物用品 氛围图",
+    "product_id": "sn_11634353463",
+    "expected_ids": [
+      "ext_sn_11634353463_image_scene"
+    ]
+  },
+  {
+    "query": "小型灰色宠物窝垫 尺寸图 猫窝猫睡袋狗窝小",
+    "product_id": "sn_11634353463",
+    "expected_ids": [
+      "ext_sn_11634353463_image_size"
+    ]
+  },
+  {
+    "query": "gray stainless steel pet supplies detail close up photo",
+    "product_id": "sn_11634353463",
+    "expected_ids": [
+      "ext_sn_11634353463_image_detail"
+    ]
+  },
+  {
+    "query": "猫窝四季通用猫咪封闭式猫屋别 白底图",
+    "product_id": "sn_11634353405",
+    "expected_ids": [
+      "ext_sn_11634353405_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色不锈钢宠物窝垫 场景图",
+    "product_id": "sn_11634353405",
+    "expected_ids": [
+      "ext_sn_11634353405_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝钢制金属宠物用品 微距局部",
+    "product_id": "sn_11634353405",
+    "expected_ids": [
+      "ext_sn_11634353405_image_detail"
+    ]
+  },
+  {
+    "query": "小型蓝色宠物窝垫 尺寸图 猫窝四季通用猫咪",
+    "product_id": "sn_11634353405",
+    "expected_ids": [
+      "ext_sn_11634353405_image_size"
+    ]
+  },
+  {
+    "query": "blue stainless steel pet supplies size chart dimensions",
+    "product_id": "sn_11634353405",
+    "expected_ids": [
+      "ext_sn_11634353405_image_size"
+    ]
+  },
+  {
+    "query": "猫窝冬季保暖狗窝四季通用小型 白底图",
+    "product_id": "sn_11634353330",
+    "expected_ids": [
+      "ext_sn_11634353330_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色不锈钢宠物窝垫 场景图",
+    "product_id": "sn_11634353330",
+    "expected_ids": [
+      "ext_sn_11634353330_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉钢制金属宠物用品 参数表",
+    "product_id": "sn_11634353330",
+    "expected_ids": [
+      "ext_sn_11634353330_image_size"
+    ]
+  },
+  {
+    "query": "小型粉色宠物窝垫 尺寸图 猫窝冬季保暖狗窝",
+    "product_id": "sn_11634353330",
+    "expected_ids": [
+      "ext_sn_11634353330_image_size"
+    ]
+  },
+  {
+    "query": "pink stainless steel pet supplies white background product photo",
+    "product_id": "sn_11634353330",
+    "expected_ids": [
+      "ext_sn_11634353330_image_white_bg"
+    ]
+  },
+  {
+    "query": "狗窝猫窝四季通用法斗中大小型 白底图",
+    "product_id": "sn_11634571894",
+    "expected_ids": [
+      "ext_sn_11634571894_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色布艺宠物窝垫 场景图",
+    "product_id": "sn_11634571894",
+    "expected_ids": [
+      "ext_sn_11634571894_image_scene"
+    ]
+  },
+  {
+    "query": "米白织物面料宠物用品 去背图",
+    "product_id": "sn_11634571894",
+    "expected_ids": [
+      "ext_sn_11634571894_image_white_bg"
+    ]
+  },
+  {
+    "query": "小型白色宠物窝垫 尺寸图 狗窝猫窝四季通用",
+    "product_id": "sn_11634571894",
+    "expected_ids": [
+      "ext_sn_11634571894_image_size"
+    ]
+  },
+  {
+    "query": "white fabric pet supplies lifestyle scene photo",
+    "product_id": "sn_11634571894",
+    "expected_ids": [
+      "ext_sn_11634571894_image_scene"
+    ]
+  },
+  {
+    "query": "狗窝冬天保暖四季通用可拆洗小 白底图",
+    "product_id": "sn_11634571381",
+    "expected_ids": [
+      "ext_sn_11634571381_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色布艺宠物窝垫 场景图",
+    "product_id": "sn_11634571381",
+    "expected_ids": [
+      "ext_sn_11634571381_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰织物面料宠物用品 氛围图",
+    "product_id": "sn_11634571381",
+    "expected_ids": [
+      "ext_sn_11634571381_image_scene"
+    ]
+  },
+  {
+    "query": "小型灰色宠物窝垫 尺寸图 狗窝冬天保暖四季",
+    "product_id": "sn_11634571381",
+    "expected_ids": [
+      "ext_sn_11634571381_image_size"
+    ]
+  },
+  {
+    "query": "gray fabric pet supplies detail close up photo",
+    "product_id": "sn_11634571381",
+    "expected_ids": [
+      "ext_sn_11634571381_image_detail"
+    ]
+  },
+  {
+    "query": "猫窝封闭式小型犬狗窝冬季冬天 白底图",
+    "product_id": "sn_11634572065",
+    "expected_ids": [
+      "ext_sn_11634572065_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色布艺宠物窝垫 场景图",
+    "product_id": "sn_11634572065",
+    "expected_ids": [
+      "ext_sn_11634572065_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝织物面料宠物用品 微距局部",
+    "product_id": "sn_11634572065",
+    "expected_ids": [
+      "ext_sn_11634572065_image_detail"
+    ]
+  },
+  {
+    "query": "小型蓝色宠物窝垫 尺寸图 猫窝封闭式小型犬",
+    "product_id": "sn_11634572065",
+    "expected_ids": [
+      "ext_sn_11634572065_image_size"
+    ]
+  },
+  {
+    "query": "blue fabric pet supplies size chart dimensions",
+    "product_id": "sn_11634572065",
+    "expected_ids": [
+      "ext_sn_11634572065_image_size"
+    ]
+  },
+  {
+    "query": "防雨防风保暖户外炭化木狗屋狗 白底图",
+    "product_id": "sn_11634772853",
+    "expected_ids": [
+      "ext_sn_11634772853_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色布艺宠物窝垫 场景图",
+    "product_id": "sn_11634772853",
+    "expected_ids": [
+      "ext_sn_11634772853_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉织物面料宠物用品 参数表",
+    "product_id": "sn_11634772853",
+    "expected_ids": [
+      "ext_sn_11634772853_image_size"
+    ]
+  },
+  {
+    "query": "小型粉色宠物窝垫 尺寸图 防雨防风保暖户外",
+    "product_id": "sn_11634772853",
+    "expected_ids": [
+      "ext_sn_11634772853_image_size"
+    ]
+  },
+  {
+    "query": "pink fabric pet supplies white background product photo",
+    "product_id": "sn_11634772853",
+    "expected_ids": [
+      "ext_sn_11634772853_image_white_bg"
+    ]
+  },
+  {
+    "query": "猫笼子别墅大号方管猫咪笼子大 白底图",
+    "product_id": "sn_12392634070",
+    "expected_ids": [
+      "ext_sn_12392634070_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色塑料宠物窝垫 场景图",
+    "product_id": "sn_12392634070",
+    "expected_ids": [
+      "ext_sn_12392634070_image_scene"
+    ]
+  },
+  {
+    "query": "米白PP 树脂宠物用品 去背图",
+    "product_id": "sn_12392634070",
+    "expected_ids": [
+      "ext_sn_12392634070_image_white_bg"
+    ]
+  },
+  {
+    "query": "中型白色宠物窝垫 尺寸图 猫笼子别墅大号方",
+    "product_id": "sn_12392634070",
+    "expected_ids": [
+      "ext_sn_12392634070_image_size"
+    ]
+  },
+  {
+    "query": "white plastic pet supplies lifestyle scene photo",
+    "product_id": "sn_12392634070",
+    "expected_ids": [
+      "ext_sn_12392634070_image_scene"
+    ]
+  },
+  {
+    "query": "虎皮牡丹玄凤鹦鹉鸟笼珍珠鸟文 白底图",
+    "product_id": "sn_11926728517",
+    "expected_ids": [
+      "ext_sn_11926728517_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色塑料宠物笼具 场景图",
+    "product_id": "sn_11926728517",
+    "expected_ids": [
+      "ext_sn_11926728517_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰PP 树脂宠物用品 氛围图",
+    "product_id": "sn_11926728517",
+    "expected_ids": [
+      "ext_sn_11926728517_image_scene"
+    ]
+  },
+  {
+    "query": "中型灰色宠物笼具 尺寸图 虎皮牡丹玄凤鹦鹉",
+    "product_id": "sn_11926728517",
+    "expected_ids": [
+      "ext_sn_11926728517_image_size"
+    ]
+  },
+  {
+    "query": "gray plastic pet supplies detail close up photo",
+    "product_id": "sn_11926728517",
+    "expected_ids": [
+      "ext_sn_11926728517_image_detail"
+    ]
+  },
+  {
+    "query": "龙猫笼子实木龙猫柜笼超大号龙 白底图",
+    "product_id": "sn_12365161519",
+    "expected_ids": [
+      "ext_sn_12365161519_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色塑料宠物笼具 场景图",
+    "product_id": "sn_12365161519",
+    "expected_ids": [
+      "ext_sn_12365161519_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝PP 树脂宠物用品 微距局部 sn_12365161519",
+    "product_id": "sn_12365161519",
+    "expected_ids": [
+      "ext_sn_12365161519_image_detail"
+    ]
+  },
+  {
+    "query": "中型蓝色宠物笼具 尺寸图 龙猫笼子实木龙猫",
+    "product_id": "sn_12365161519",
+    "expected_ids": [
+      "ext_sn_12365161519_image_size"
+    ]
+  },
+  {
+    "query": "blue plastic pet supplies size chart dimensions sn_12365161519",
+    "product_id": "sn_12365161519",
+    "expected_ids": [
+      "ext_sn_12365161519_image_size"
+    ]
+  },
+  {
+    "query": "[补贴10%]撸猫手套狗毛梳 白底图",
+    "product_id": "sn_12432255723",
+    "expected_ids": [
+      "ext_sn_12432255723_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色塑料宠物美容 场景图",
+    "product_id": "sn_12432255723",
+    "expected_ids": [
+      "ext_sn_12432255723_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉PP 树脂宠物护理 参数表",
+    "product_id": "sn_12432255723",
+    "expected_ids": [
+      "ext_sn_12432255723_image_size"
+    ]
+  },
+  {
+    "query": "中型粉色宠物美容 尺寸图 [补贴10%]撸",
+    "product_id": "sn_12432255723",
+    "expected_ids": [
+      "ext_sn_12432255723_image_size"
+    ]
+  },
+  {
+    "query": "pink plastic pet grooming white background product photo",
+    "product_id": "sn_12432255723",
+    "expected_ids": [
+      "ext_sn_12432255723_image_white_bg"
+    ]
+  },
+  {
+    "query": "狗狗梳子猫咪梳毛刷泰迪专用宠 白底图",
+    "product_id": "sn_12346932072",
+    "expected_ids": [
+      "ext_sn_12346932072_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色不锈钢宠物美容 场景图",
+    "product_id": "sn_12346932072",
+    "expected_ids": [
+      "ext_sn_12346932072_image_scene"
+    ]
+  },
+  {
+    "query": "米白钢制金属宠物护理 去背图",
+    "product_id": "sn_12346932072",
+    "expected_ids": [
+      "ext_sn_12346932072_image_white_bg"
+    ]
+  },
+  {
+    "query": "中型白色宠物美容 尺寸图 狗狗梳子猫咪梳毛",
+    "product_id": "sn_12346932072",
+    "expected_ids": [
+      "ext_sn_12346932072_image_size"
+    ]
+  },
+  {
+    "query": "white stainless steel pet grooming lifestyle scene photo",
+    "product_id": "sn_12346932072",
+    "expected_ids": [
+      "ext_sn_12346932072_image_scene"
+    ]
+  },
+  {
+    "query": "狗狗梳子猫咪蓬松按摩针梳泰迪 白底图",
+    "product_id": "sn_11962787469",
+    "expected_ids": [
+      "ext_sn_11962787469_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色不锈钢宠物美容 场景图",
+    "product_id": "sn_11962787469",
+    "expected_ids": [
+      "ext_sn_11962787469_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰钢制金属宠物护理 氛围图",
+    "product_id": "sn_11962787469",
+    "expected_ids": [
+      "ext_sn_11962787469_image_scene"
+    ]
+  },
+  {
+    "query": "中型灰色宠物美容 尺寸图 狗狗梳子猫咪蓬松",
+    "product_id": "sn_11962787469",
+    "expected_ids": [
+      "ext_sn_11962787469_image_size"
+    ]
+  },
+  {
+    "query": "gray stainless steel pet grooming detail close up photo",
+    "product_id": "sn_11962787469",
+    "expected_ids": [
+      "ext_sn_11962787469_image_detail"
+    ]
+  },
+  {
+    "query": "猫梳子狗毛梳子开结梳毛刷宠物 白底图",
+    "product_id": "sn_12057811942",
+    "expected_ids": [
+      "ext_sn_12057811942_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色不锈钢宠物美容 场景图",
+    "product_id": "sn_12057811942",
+    "expected_ids": [
+      "ext_sn_12057811942_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝钢制金属宠物护理 微距局部",
+    "product_id": "sn_12057811942",
+    "expected_ids": [
+      "ext_sn_12057811942_image_detail"
+    ]
+  },
+  {
+    "query": "中型蓝色宠物美容 尺寸图 猫梳子狗毛梳子开",
+    "product_id": "sn_12057811942",
+    "expected_ids": [
+      "ext_sn_12057811942_image_size"
+    ]
+  },
+  {
+    "query": "blue stainless steel pet grooming size chart dimensions",
+    "product_id": "sn_12057811942",
+    "expected_ids": [
+      "ext_sn_12057811942_image_size"
+    ]
+  },
+  {
+    "query": "小佩(PETKIT)宠物指甲 白底图",
+    "product_id": "sn_12349619921",
+    "expected_ids": [
+      "ext_sn_12349619921_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色不锈钢宠物美容 场景图",
+    "product_id": "sn_12349619921",
+    "expected_ids": [
+      "ext_sn_12349619921_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉钢制金属宠物护理 参数表",
+    "product_id": "sn_12349619921",
+    "expected_ids": [
+      "ext_sn_12349619921_image_size"
+    ]
+  },
+  {
+    "query": "中型粉色宠物美容 尺寸图 小佩(PETKI",
+    "product_id": "sn_12349619921",
+    "expected_ids": [
+      "ext_sn_12349619921_image_size"
+    ]
+  },
+  {
+    "query": "pink stainless steel pet grooming white background product photo",
+    "product_id": "sn_12349619921",
+    "expected_ids": [
+      "ext_sn_12349619921_image_white_bg"
+    ]
+  },
+  {
+    "query": "宠物狗狗梳子梳毛猫咪刷子柴犬 白底图",
+    "product_id": "sn_12346930966",
+    "expected_ids": [
+      "ext_sn_12346930966_image_white_bg"
+    ]
+  },
+  {
+    "query": "白色布艺宠物美容 场景图",
+    "product_id": "sn_12346930966",
+    "expected_ids": [
+      "ext_sn_12346930966_image_scene"
+    ]
+  },
+  {
+    "query": "米白织物面料宠物护理 去背图",
+    "product_id": "sn_12346930966",
+    "expected_ids": [
+      "ext_sn_12346930966_image_white_bg"
+    ]
+  },
+  {
+    "query": "中型白色宠物美容 尺寸图 宠物狗狗梳子梳毛",
+    "product_id": "sn_12346930966",
+    "expected_ids": [
+      "ext_sn_12346930966_image_size"
+    ]
+  },
+  {
+    "query": "white fabric pet grooming lifestyle scene photo",
+    "product_id": "sn_12346930966",
+    "expected_ids": [
+      "ext_sn_12346930966_image_scene"
+    ]
+  },
+  {
+    "query": "沐森堂黑金1号钢镀钛哑面磨砂 白底图",
+    "product_id": "sn_12452241521",
+    "expected_ids": [
+      "ext_sn_12452241521_image_white_bg"
+    ]
+  },
+  {
+    "query": "灰色布艺宠物美容 场景图",
+    "product_id": "sn_12452241521",
+    "expected_ids": [
+      "ext_sn_12452241521_image_scene"
+    ]
+  },
+  {
+    "query": "炭灰织物面料宠物护理 氛围图",
+    "product_id": "sn_12452241521",
+    "expected_ids": [
+      "ext_sn_12452241521_image_scene"
+    ]
+  },
+  {
+    "query": "中型灰色宠物美容 尺寸图 沐森堂黑金1号钢",
+    "product_id": "sn_12452241521",
+    "expected_ids": [
+      "ext_sn_12452241521_image_size"
+    ]
+  },
+  {
+    "query": "gray fabric pet grooming detail close up photo",
+    "product_id": "sn_12452241521",
+    "expected_ids": [
+      "ext_sn_12452241521_image_detail"
+    ]
+  },
+  {
+    "query": "小佩(PETKIT)猫狗去毛 白底图",
+    "product_id": "sn_12349623305",
+    "expected_ids": [
+      "ext_sn_12349623305_image_white_bg"
+    ]
+  },
+  {
+    "query": "蓝色布艺宠物美容 场景图",
+    "product_id": "sn_12349623305",
+    "expected_ids": [
+      "ext_sn_12349623305_image_scene"
+    ]
+  },
+  {
+    "query": "雾蓝织物面料宠物护理 微距局部",
+    "product_id": "sn_12349623305",
+    "expected_ids": [
+      "ext_sn_12349623305_image_detail"
+    ]
+  },
+  {
+    "query": "中型蓝色宠物美容 尺寸图 小佩(PETKI",
+    "product_id": "sn_12349623305",
+    "expected_ids": [
+      "ext_sn_12349623305_image_size"
+    ]
+  },
+  {
+    "query": "blue fabric pet grooming size chart dimensions",
+    "product_id": "sn_12349623305",
+    "expected_ids": [
+      "ext_sn_12349623305_image_size"
+    ]
+  },
+  {
+    "query": "小佩(PETKIT)2合1宠 白底图",
+    "product_id": "sn_12349628620",
+    "expected_ids": [
+      "ext_sn_12349628620_image_white_bg"
+    ]
+  },
+  {
+    "query": "粉色布艺宠物美容 场景图",
+    "product_id": "sn_12349628620",
+    "expected_ids": [
+      "ext_sn_12349628620_image_scene"
+    ]
+  },
+  {
+    "query": "樱花粉织物面料宠物护理 参数表",
+    "product_id": "sn_12349628620",
+    "expected_ids": [
+      "ext_sn_12349628620_image_size"
+    ]
+  },
+  {
+    "query": "中型粉色宠物美容 尺寸图 小佩(PETKI sn_12349628620",
+    "product_id": "sn_12349628620",
+    "expected_ids": [
+      "ext_sn_12349628620_image_size"
+    ]
+  },
+  {
+    "query": "pink fabric pet grooming white background product photo",
+    "product_id": "sn_12349628620",
+    "expected_ids": [
+      "ext_sn_12349628620_image_white_bg"
+    ]
+  }
+]

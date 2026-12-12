@@ -277,17 +277,28 @@ START → analyze_material_needs → match_materials → finalize_materials → 
 
 ```powershell
 cd backend
-py -3.11 -m app.eval.retrieval_eval            # 词法基线 + 离线 hashing
-py -3.11 -m app.eval.retrieval_eval --upgrade  # 额外跑配置中的 embedding / reranker
+py -3.11 scripts/build_retrieval_eval_set.py                 # 生成 216 素材 / 120 query 扩展集
+py -3.11 -m app.eval.retrieval_eval                          # 20 条 fixture 集（回归）
+py -3.11 -m app.eval.retrieval_eval --extended               # 216 素材 / 120 query
+py -3.11 -m app.eval.retrieval_eval --extended --upgrade     # 额外跑在线 embedding / rerank
 ```
 
-当前 20 条评测集：weighted 词法基线 Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95；hashing 稠密层 NDCG@5 0.9662。
+20 条小集（回归）：weighted 词法 Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95；hashing NDCG@5 0.9662。
+
+扩展集（24 个真实候选 × 9 类素材 = 216 素材，120 条中英文 query，含 24 条刻意避开标签词的同义词 query）：
+
+| 配置 | Recall@5 | NDCG@5 | MRR |
+|---|---|---|---|
+| 词法 weighted | 0.95 | 0.8781 | 0.8542 |
+| hashing 离线 | 0.9417 | 0.8987 | 0.8843 |
+| DashScope embedding | 1.0 | 0.9732 | 0.9639 |
+| embedding + gte-rerank | 1.0 | 0.9788 | 0.9715 |
 
 真实 DashScope 工作空间实测（`text-embedding-v3` + `gte-rerank-v2`）：
 
-- **工具检索**：4 条自然语言 query 的 Top1 全对；其中「有没有便宜一点的替代货源」与工具标签没有词面重合，仍召回 `supplier_quote`，说明语义层在扩召回上有实际作用。热请求约 0.3–0.4s，冷启动首次约 3s（含 13 个工具文档向量化）。
-- **素材 RAG**：同一 20 条小评测集上，`openai` 稠密层 Recall@5 0.975 / NDCG@5 0.9438 / MRR 0.95，加精排后 0.975 / 0.9253 / 0.925，**没有超过词法基线**。原因是素材库只有 8 条、query 与标签词面高度重合，语义与精排引入的噪声大于收益。
-- 因此本机配置按链路取舍：工具检索启用 `openai + dashscope`，素材 RAG 保持 `none`；两处都只需改 `YF_*` / `BEAR_TOOL_*` 开关即可切换，仓库默认全部关闭。
+- **工具检索**：4 条自然语言 query 的 Top1 全对；其中「有没有便宜一点的替代货源」与工具标签没有词面重合，仍召回 `supplier_quote`。热请求约 0.3–0.4s，冷启动首次约 3s（含 13 个工具文档向量化）。
+- **素材 RAG**：20 条小集上语义层略低于词法（Recall@5 0.975 / NDCG@5 0.9438）；扩到 216 素材 / 120 query 后明显反超（NDCG@5 0.8781 → 0.9788）。说明小语料词法足够，素材库上量后语义层才有收益。
+- 因此本机默认启用 `openai + dashscope`，仓库默认仍可一键切回 `none`；`/health` 会返回当前两层。
 
 ## 候选驱动任务（不再固定 fixture）
 
@@ -435,18 +446,22 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/data" qingyi-backend
 ```powershell
 scripts\test.ps1                 # 后端单测 + 前端 typecheck/test/build
 scripts\test.ps1 -Only backend   # 只跑后端
+
+scripts\smoke.ps1                # 运行中的服务：API 矩阵 + 页面冒烟
+scripts\smoke.ps1 -ApiOnly       # 只跑 API（61 项检查，允许 SKIP）
+py -3.11 scripts\smoke_api.py --skip-mcp   # CI 模式：不依赖 MCP 平台
 ```
 
 等价的手动命令：
 
 ```powershell
 cd backend
-python -m unittest discover -s tests -t .     # 111 条，约 6 秒；-t . 让测试库走临时目录
+python -m unittest discover -s tests -t .     # 216 条，约 11 秒；-t . 让测试库走临时目录
 cd ..\frontend
 npm run typecheck; npm test; npm run build
 ```
 
-测试覆盖：口令哈希与 JWT 校验、鉴权中间件与角色越权、任务主链路（建任务 → G1 → G2 → 内容编辑 → 审核过期 → 重新审核）、重复 Gate 提交冲突、任务级并发锁、列表分页。CI 见 `.github/workflows/ci.yml`，依赖用 `backend/requirements.lock.txt` 锁定。
+测试覆盖：口令哈希与 JWT 校验、鉴权中间件与角色越权、任务主链路（建任务 → G1 → G2 → 内容编辑 → 审核过期 → 重新审核）、重复 Gate 提交冲突、任务级并发锁、列表分页、检索 embedding/精排与 MCP 会话恢复。CI 见 `.github/workflows/ci.yml` 与 `.github/workflows/smoke.yml`；页面冒烟用 Playwright，未安装时本地自动 SKIP。
 
 ### 候选任务的真实市场数据
 

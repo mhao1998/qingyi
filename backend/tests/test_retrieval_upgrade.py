@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import unittest
 from unittest import mock
@@ -13,8 +14,9 @@ from app.services.retrieval.embedding import (
     NoneEmbeddingProvider,
     OpenAIEmbeddingProvider,
 )
-from app.services.retrieval.local import LocalHybridBackend
+from app.services.retrieval.local import LocalHybridBackend, _tokens
 from app.services.retrieval.rerank import DashScopeReranker, NoneReranker
+from app.eval.retrieval_eval import EXT_CASES_PATH, EXT_CORPUS_PATH, evaluate_extended
 
 MATERIALS = [
     {
@@ -85,6 +87,32 @@ class FixedReranker:
 
 
 class RetrievalUpgradeTest(unittest.TestCase):
+    def test_chinese_query_is_tokenized_by_bigram(self) -> None:
+        tokens = _tokens("宠物清洁场景图")
+
+        self.assertIn("宠物", tokens)
+        self.assertIn("物清", tokens)
+        self.assertIn("场景", tokens)
+        self.assertIn("景图", tokens)
+
+    def test_extended_eval_set_is_large_and_consistent(self) -> None:
+        corpus = json.loads(EXT_CORPUS_PATH.read_text(encoding="utf-8"))
+        cases = json.loads(EXT_CASES_PATH.read_text(encoding="utf-8"))
+
+        self.assertGreaterEqual(len(corpus), 200)
+        self.assertGreaterEqual(len(cases), 100)
+        material_ids = {item["id"] for item in corpus}
+        self.assertEqual(len(material_ids), len(corpus), "素材 id 不能重复")
+        for case in cases:
+            self.assertTrue(set(case["expected_ids"]) <= material_ids)
+            self.assertTrue(case["query"].strip())
+
+    def test_extended_eval_runs_on_lexical_baseline(self) -> None:
+        result = evaluate_extended("weighted")
+
+        self.assertEqual(set(result), {"recall@5", "ndcg@5", "mrr"})
+        self.assertGreaterEqual(result["recall@5"], 0.5)
+
     def test_hashing_is_deterministic_and_normalized(self) -> None:
         provider = HashingEmbeddingProvider(64)
 

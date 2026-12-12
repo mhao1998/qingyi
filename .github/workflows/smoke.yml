@@ -1,0 +1,56 @@
+name: Smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: API + UI smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.lock.txt
+            scripts/requirements-smoke.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.lock.txt
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright
+        run: |
+          pip install -r scripts/requirements-smoke.txt
+          python -m playwright install --with-deps chromium
+      - name: Start services and run smoke
+        env:
+          YF_DATABASE_PATH: ${{ runner.temp }}/smoke.db
+          YF_AUTH_ENABLED: "true"
+          YF_MODEL_MODE: mock
+        run: |
+          (cd backend && nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 > "$RUNNER_TEMP/backend.log" 2>&1 &)
+          (cd frontend && nohup npm run dev -- --host 127.0.0.1 --port 5173 > "$RUNNER_TEMP/frontend.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8010/health >/dev/null && break; sleep 2; done
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5173/ >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8010/health
+          python scripts/smoke_api.py --skip-mcp
+          python scripts/smoke_ui.py --base-url http://127.0.0.1:5173
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-artifacts
+          path: data/logs/ui-smoke-*.png
+          if-no-files-found: ignore

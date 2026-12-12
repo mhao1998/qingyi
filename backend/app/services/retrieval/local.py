@@ -23,13 +23,23 @@ from .embedding import EmbeddingProvider, cosine, get_embedding_provider
 from .rerank import Reranker, get_reranker
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
 STOPWORDS = {"the", "a", "an", "and", "or", "for", "with", "to", "of", "in", "on", "by", "is", "are"}
 # 精排时保留的融合分先验权重，防止纯 rerank 覆盖强词法证据
 RERANK_PRIOR_WEIGHT = 0.3
 
 
 def _tokens(text: str) -> list[str]:
-    return [token for token in TOKEN_RE.findall((text or "").lower()) if token not in STOPWORDS]
+    lower = (text or "").lower()
+    tokens = [token for token in TOKEN_RE.findall(lower) if token not in STOPWORDS]
+    # 中文按二元组切分，否则中文 query 在 BM25 / 词频余弦里召回为 0
+    for match in CJK_RE.finditer(lower):
+        run = match.group()
+        if len(run) == 1:
+            tokens.append(run)
+            continue
+        tokens.extend(run[index:index + 2] for index in range(len(run) - 1))
+    return tokens
 
 
 def material_text(material: dict, tags: list[str]) -> str:
@@ -69,6 +79,7 @@ class LocalHybridBackend:
         rrf_k: int | None = None,
         embedding_provider: EmbeddingProvider | None = None,
         reranker: Reranker | None = None,
+        materials: list[dict] | None = None,
     ) -> None:
         self.fusion_mode = fusion_mode or settings.fusion_mode
         self.dense_weight = settings.fusion_dense_weight if dense_weight is None else dense_weight
@@ -77,9 +88,11 @@ class LocalHybridBackend:
             embedding_provider if embedding_provider is not None else get_embedding_provider()
         )
         self.reranker = reranker if reranker is not None else get_reranker()
+        # 评测可以传入独立语料，避免依赖演示库
+        self.materials = materials
 
     def _documents(self, product_id: str | None) -> list[dict]:
-        materials = repo.get_materials()
+        materials = self.materials if self.materials is not None else repo.get_materials()
         if product_id:
             materials = [m for m in materials if m.get("product_id") == product_id]
         docs = []
