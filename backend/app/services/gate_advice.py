@@ -13,7 +13,6 @@ import re
 from typing import Any
 
 from ..amazon import llm
-from ..config import settings
 
 MAX_ISSUES = 3
 MAX_LLM_ITEMS = 3
@@ -296,6 +295,7 @@ def _llm_items(
     text, _usage = llm.chat(
         [{"role": "user", "content": _prompt(state, gate, pending_needs, open_errors)}],
         temperature=0.2,
+        profile="advice",
     )
     return _parse_items(text, set(allowed))
 
@@ -339,7 +339,7 @@ def advise(
             result = {
                 "gate": gate,
                 "source": "rule",
-                "model": settings.model_name,
+                "model": llm.model_name("advice"),
                 "items": rules,
                 "fallback": "llm_error",
             }
@@ -348,14 +348,14 @@ def advise(
                 result = {
                     "gate": gate,
                     "source": "llm",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": _merge(rules, generated),
                 }
             else:
                 result = {
                     "gate": gate,
                     "source": "rule",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": rules,
                     "fallback": "llm_invalid",
                 }

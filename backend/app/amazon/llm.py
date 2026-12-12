@@ -18,49 +18,79 @@ from ..services import upstream
 
 FORBIDDEN_IN_PROMPT = "best, #1, 100%, guaranteed, cure, FDA, waterproof（除非规格里有）"
 
+# 每个 Agent / 建议层可以单独配模型：model_<profile>，留空即跟随默认 model
+PROFILES = ("default", "listing", "material", "compliance", "advice")
+
 
 class LLMError(RuntimeError):
     pass
 
 
-def _config() -> dict[str, str]:
-    """当前生效的模型配置：平台配置优先，缺项回退 .env。"""
+def _provider_key(profile: str) -> str:
+    return "model" if profile in ("", "default") else f"model_{profile}"
 
-    resolved = upstream.current("model")
+
+def _config(profile: str = "default") -> dict[str, str]:
+    """当前生效的模型配置：专属配置 → 默认 model → .env，逐级回退。"""
+
+    key = _provider_key(profile)
+    resolved = upstream.current(key)
+    inherited = False
+    if key != "model" and not resolved.base_url:
+        resolved = upstream.current("model")
+        inherited = True
     return {
+        "profile": profile or "default",
         "base_url": (resolved.base_url or settings.model_base_url).strip(),
         "api_key": (resolved.api_key or settings.model_api_key).strip(),
         "model": (resolved.model or settings.model_name or "deepseek-chat").strip(),
         "source": resolved.source if resolved.base_url else "env",
+        "inherited": "1" if inherited else "0",
     }
 
 
-def available() -> bool:
+def available(profile: str = "default") -> bool:
     if settings.model_mode != "live":
         return False
-    config = _config()
+    config = _config(profile)
     return bool(config["api_key"]) and bool(config["base_url"])
 
 
-def describe() -> dict[str, Any]:
-    """给状态接口用：当前用哪个模型、配置来自平台还是 .env。"""
+def describe(profile: str = "default") -> dict[str, Any]:
+    """给状态接口用：当前用哪个模型、配置来自平台还是 .env、是否跟随默认。"""
 
     if settings.model_mode != "live":
         return {
+            "profile": profile or "default",
             "available": False,
             "mode": settings.model_mode,
             "model": "",
             "base_url": "",
             "source": "env",
+            "inherited": False,
         }
-    config = _config()
+    config = _config(profile)
     return {
+        "profile": config["profile"],
         "available": bool(config["api_key"]) and bool(config["base_url"]),
         "mode": settings.model_mode,
         "model": config["model"],
         "base_url": config["base_url"],
         "source": config["source"],
+        "inherited": config["inherited"] == "1",
     }
+
+
+def describe_all() -> list[dict[str, Any]]:
+    """每个 Agent / 建议层的模型配置汇总，供状态接口和管理台排查。"""
+
+    return [describe(profile) for profile in PROFILES]
+
+
+def model_name(profile: str = "default") -> str:
+    """当前实际会用于该 profile 的模型名；mock 模式下为空。"""
+
+    return str(describe(profile)["model"])
 
 
 def _strip_json(text: str) -> str:
@@ -149,43 +179,57 @@ def _prompt(data: Any, variant: str) -> str:
 {{"title":"...","bullets":["...","...","...","...","..."],"description":"...","search_terms":"...","a_plus_outline":["...","...","..."]}}"""
 
 
-def chat(messages: list[dict[str, str]], temperature: float = 0.4, max_tokens: int = 1400) -> tuple[str, dict[str, int]]:
-    if not available():
+def chat(
+    messages: list[dict[str, str]],
+    temperature: float = 0.4,
+    max_tokens: int = 1400,
+    profile: str = "default",
+) -> tuple[str, dict[str, int]]:
+    if not available(profile):
         raise LLMError("未启用 live 模型：检查 YF_MODEL_MODE，以及 MCP 管理台或 .env 里的模型地址/Key")
-    config = _config()
+    config = _config(profile)
     url = config["base_url"].rstrip("/") + "/chat/completions"
-    try:
-        response = httpx.post(
-            url,
-            headers={
-                "Authorization": f"Bearer {config['api_key']}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": config["model"],
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
-            timeout=90,
-        )
-    except httpx.HTTPError as exc:
-        raise LLMError(f"模型请求失败：{type(exc).__name__}") from exc
 
-    if response.status_code >= 400:
-        raise LLMError(f"模型返回 HTTP {response.status_code}: {response.text[:200]}")
+    def _request(tokens: int) -> tuple[str, dict[str, int], str | None]:
+        try:
+            response = httpx.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {config['api_key']}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": config["model"],
+                    "messages": messages,
+                    "temperature": temperature,
+                    "max_tokens": tokens,
+                },
+                timeout=90,
+            )
+        except httpx.HTTPError as exc:
+            raise LLMError(f"模型请求失败：{type(exc).__name__}") from exc
 
-    payload = response.json()
-    try:
-        content = payload["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise LLMError("模型响应结构异常") from exc
-    usage = payload.get("usage") or {}
-    return content, {
-        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-        "completion_tokens": int(usage.get("completion_tokens") or 0),
-        "total_tokens": int(usage.get("total_tokens") or 0),
-    }
+        if response.status_code >= 400:
+            raise LLMError(f"模型返回 HTTP {response.status_code}: {response.text[:200]}")
+
+        payload = response.json()
+        try:
+            choice = payload["choices"][0]
+            content = choice["message"].get("content") or ""
+        except (KeyError, IndexError, TypeError, AttributeError) as exc:
+            raise LLMError("模型响应结构异常") from exc
+        usage = payload.get("usage") or {}
+        return content, {
+            "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+            "completion_tokens": int(usage.get("completion_tokens") or 0),
+            "total_tokens": int(usage.get("total_tokens") or 0),
+        }, choice.get("finish_reason")
+
+    content, usage, finish = _request(max_tokens)
+    # 推理类模型会先花 token 思考：内容被长度截断时放大预算重试一次
+    if not content.strip() and finish == "length" and max_tokens < 4000:
+        content, usage, _finish = _request(min(4000, max_tokens * 2))
+    return content, usage
 
 
 def generate_listing(data: Any, variant: str) -> dict[str, Any]:

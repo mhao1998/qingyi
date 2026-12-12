@@ -7,7 +7,6 @@ import re
 from typing import Any
 
 from ..amazon import llm
-from ..config import settings
 from ..skills.material.tools import TOOL_SCHEMAS
 
 MIN_COMFORT_SCORE = 0.8
@@ -148,7 +147,9 @@ def _parse_items(text: str) -> list[dict[str, Any]]:
 
 
 def _llm_items(state: dict[str, Any]) -> list[dict[str, Any]]:
-    text, _usage = llm.chat([{"role": "user", "content": _prompt(state)}], temperature=0.2)
+    text, _usage = llm.chat(
+        [{"role": "user", "content": _prompt(state)}], temperature=0.2, profile="advice"
+    )
     return _parse_items(text)
 
 
@@ -167,7 +168,7 @@ def advise(state: dict[str, Any], cache_key: str | None = None) -> dict[str, Any
         except Exception:
             result = {
                 "source": "rule",
-                "model": settings.model_name,
+                "model": llm.model_name("advice"),
                 "items": rules,
                 "fallback": "llm_error",
             }
@@ -177,13 +178,13 @@ def advise(state: dict[str, Any], cache_key: str | None = None) -> dict[str, Any
                 warnings = [item for item in rules if item["level"] == "warning" and item["code"] not in seen]
                 result = {
                     "source": "llm",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": (generated + warnings)[:MAX_ITEMS],
                 }
             else:
                 result = {
                     "source": "rule",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": rules,
                     "fallback": "llm_invalid",
                 }

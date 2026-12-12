@@ -16,4 +16,7 @@ public interface McpUpstreamApiMapper {
     int insert(McpUpstreamApiEntity entity);
 
     int update(McpUpstreamApiEntity entity);
+
+    /** 清空密钥：OPENAI 配置切回「跟随默认 model」时使用。 */
+    int clearKey(@Param("id") Long id, @Param("operatorId") Long operatorId);
 }

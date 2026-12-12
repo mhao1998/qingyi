@@ -13,7 +13,6 @@ import re
 from typing import Any
 
 from ..amazon import llm
-from ..config import settings
 
 MARGIN_FLOOR = 0.2
 MAX_ITEMS = 3
@@ -164,7 +163,11 @@ def _parse_items(text: str) -> list[dict[str, Any]]:
 
 
 def _llm_suggestions(brief: dict[str, Any], comparison: dict[str, Any] | None) -> list[dict[str, Any]]:
-    text, _usage = llm.chat([{"role": "user", "content": _prompt(brief, comparison)}], temperature=0.2)
+    text, _usage = llm.chat(
+        [{"role": "user", "content": _prompt(brief, comparison)}],
+        temperature=0.2,
+        profile="advice",
+    )
     return _parse_items(text)
 
 
@@ -190,7 +193,7 @@ def advise(
         except Exception:
             result = {
                 "source": "rule",
-                "model": settings.model_name,
+                "model": llm.model_name("advice"),
                 "items": rules,
                 "fallback": "llm_error",
             }
@@ -222,13 +225,13 @@ def advise(
                 ]
                 result = {
                     "source": "llm",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": merged[:MAX_MERGED],
                 }
             else:
                 result = {
                     "source": "rule",
-                    "model": settings.model_name,
+                    "model": llm.model_name("advice"),
                     "items": rules,
                     "fallback": "llm_invalid",
                 }

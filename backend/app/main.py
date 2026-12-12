@@ -623,10 +623,10 @@ def amazon_build_ab(payload: AmazonBuildPayload) -> dict:
 
 
 @app.get("/api/amazon/llm/status")
-def amazon_llm_status() -> dict:
+def amazon_llm_status(profile: str = "default") -> dict:
     """当前模型状态：模型名、地址来源（MCP 管理台 / .env）与可用性。"""
 
-    return llm_module.describe()
+    return llm_module.describe(profile)
 
 
 @app.post("/api/amazon/image/check")
@@ -2235,6 +2235,13 @@ def _shopee_error(exc: ZhixiaError) -> HTTPException:
             },
         )
     return HTTPException(status_code=502, detail=f"zhixia_unavailable: {exc}")
+
+
+@app.get("/api/system/models")
+def system_models() -> dict:
+    """每个 Agent / 建议层当前使用的模型与配置来源，便于排查和演示。"""
+
+    return {"models": llm_module.describe_all()}
 
 
 @app.get("/api/system/dependencies")

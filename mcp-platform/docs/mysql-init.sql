@@ -267,7 +267,15 @@ VALUES
      'Shopee 市场数据上游；Key 留空时回退到后端 .env'),
     ('model', 'Agent 模型（OpenAI 兼容）', 'OPENAI',
      'https://api.deepseek.com/v1', 'deepseek-chat', '', '', 1,
-     'Agent 建议与工具决策使用的模型；换供应商/Key/模型改这里，30 秒内生效');
+     'Agent 建议与工具决策使用的默认模型；换供应商/Key/模型改这里，30 秒内生效'),
+    ('model_listing', 'Agent 模型 · Listing 创作', 'OPENAI', '', '', '', '', 1,
+     'Listing 自查工具决策；地址留空表示跟随默认 model'),
+    ('model_material', 'Agent 模型 · 素材匹配', 'OPENAI', '', '', '', '', 1,
+     '检索失败后的查询/占位图决策；地址留空跟随默认 model'),
+    ('model_compliance', 'Agent 模型 · 合规审核', 'OPENAI', '', '', '', '', 1,
+     '审核收尾的问题排查/升级人工决策；地址留空跟随默认 model'),
+    ('model_advice', 'Agent 模型 · 建议层（G1-G4 / 选片）', 'OPENAI', '', '', '', '', 1,
+     'Gate 建议与选片建议；地址留空跟随默认 model');
 
 CREATE TABLE mcp_audit_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',

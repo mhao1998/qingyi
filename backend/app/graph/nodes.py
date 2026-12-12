@@ -508,6 +508,7 @@ def listing_creation(state: ListingTaskState) -> dict:
             "listing_creation",
             "你在给 Listing 做自查：可以看 lint、看关键词覆盖，需要时做一轮局部改写，没问题就 finish。",
             tools,
+            profile="listing",
         )
         if holder["draft"] is not draft:
             draft = holder["draft"]
@@ -582,6 +583,7 @@ def compliance_review(state: ListingTaskState) -> dict:
             "compliance_review",
             "你在收尾合规审核：可以列出未解决问题确认风险，只有仍有 ERROR 且规则改写消除不了时才升级人工，否则 finish。",
             tools,
+            profile="compliance",
         )
         escalated = bool(holder["escalated"])
         tool_rounds = outcome["rounds"]

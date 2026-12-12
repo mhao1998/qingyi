@@ -53,4 +53,12 @@
             last_operator_id = #{lastOperatorId}
         WHERE id = #{id}
     </update>
+
+    <update id="clearKey">
+        UPDATE mcp_upstream_api
+        SET api_key_encrypted = '',
+            api_key_hint = '',
+            last_operator_id = #{operatorId}
+        WHERE id = #{id}
+    </update>
 </mapper>

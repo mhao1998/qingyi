@@ -46,14 +46,19 @@ public class AdminUpstreamApiService {
         if (mapper.findByProviderKey(req.getProviderKey()) != null) {
             throw new BusinessException(400, "上游标识已存在: " + req.getProviderKey());
         }
-        if (req.getApiKey() == null || req.getApiKey().isBlank()) {
+        // OPENAI 且地址留空 = 跟随默认 model，不需要单独的 Key
+        boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
+        if (!inherit && (req.getApiKey() == null || req.getApiKey().isBlank())) {
             throw new BusinessException(400, "新建上游时必须填写 API Key");
         }
-        probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol(), req.getModelName());
+        if (!inherit) {
+            probe(req.getBaseUrl(), req.getApiKey().trim(), req.getProtocol(), req.getModelName());
+        }
 
+        String plain = inherit ? "" : req.getApiKey().trim();
         McpUpstreamApiEntity entity = toEntity(req);
-        entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(req.getApiKey().trim()));
-        entity.setApiKeyHint(hint(req.getApiKey().trim()));
+        entity.setApiKeyEncrypted(plain.isEmpty() ? "" : apiKeyAes.encryptBase64(plain));
+        entity.setApiKeyHint(plain.isEmpty() ? "" : hint(plain));
         entity.setLastOperatorId(McpUserContextHolder.getUserId());
         mapper.insert(entity);
         return toRes(mapper.findById(entity.getId()));
@@ -68,6 +73,7 @@ public class AdminUpstreamApiService {
         if (!old.getProviderKey().equals(req.getProviderKey())) {
             throw new BusinessException(400, "上游标识创建后不能修改");
         }
+        boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
 
         String plainKey = old.getApiKeyEncrypted() == null || old.getApiKeyEncrypted().isBlank()
                 ? ""
@@ -75,17 +81,27 @@ public class AdminUpstreamApiService {
         if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
             plainKey = req.getApiKey().trim();
         }
-        probe(req.getBaseUrl(), plainKey, req.getProtocol(), req.getModelName());
+        if (!inherit) {
+            probe(req.getBaseUrl(), plainKey, req.getProtocol(), req.getModelName());
+        } else {
+            plainKey = "";
+        }
 
         McpUpstreamApiEntity entity = toEntity(req);
         entity.setId(id);
         entity.setProviderKey(old.getProviderKey());
-        if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
+        if (inherit) {
+            entity.setApiKeyEncrypted("");
+            entity.setApiKeyHint("");
+        } else if (req.getApiKey() != null && !req.getApiKey().isBlank()) {
             entity.setApiKeyEncrypted(apiKeyAes.encryptBase64(plainKey));
             entity.setApiKeyHint(hint(plainKey));
         }
         entity.setLastOperatorId(McpUserContextHolder.getUserId());
         mapper.update(entity);
+        if (inherit) {
+            mapper.clearKey(id, McpUserContextHolder.getUserId());
+        }
         return toRes(mapper.findById(id));
     }
 
@@ -93,6 +109,9 @@ public class AdminUpstreamApiService {
         McpUpstreamApiEntity entity = mapper.findById(id);
         if (entity == null) {
             throw new BusinessException(404, "上游配置不存在");
+        }
+        if (OPENAI.equals(entity.getProtocol()) && (entity.getBaseUrl() == null || entity.getBaseUrl().isBlank())) {
+            throw new BusinessException(400, "该配置跟随默认 model，无需单独测试；要单独测试请先填模型服务地址与模型名");
         }
         String key = plainKey(entity);
         if (key.isBlank()) {
@@ -103,6 +122,9 @@ public class AdminUpstreamApiService {
 
     public void test(AdminUpstreamApiSaveReq req) {
         normalize(req);
+        if (OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank()) {
+            throw new BusinessException(400, "地址留空表示跟随默认 model，无需测试；要单独测试请先填模型服务地址与模型名");
+        }
         if (req.getApiKey() == null || req.getApiKey().isBlank()) {
             throw new BusinessException(400, "测试连接时请填写 API Key");
         }
@@ -298,7 +320,7 @@ public class AdminUpstreamApiService {
     private void normalize(AdminUpstreamApiSaveReq req) {
         req.setProviderKey(required(req.getProviderKey(), "上游标识不能为空"));
         req.setName(required(req.getName(), "名称不能为空"));
-        req.setBaseUrl(required(req.getBaseUrl(), "服务地址不能为空"));
+        req.setBaseUrl(req.getBaseUrl() == null ? "" : req.getBaseUrl().trim());
         String protocol = req.getProtocol() == null || req.getProtocol().isBlank()
                 ? MCP_HTTP : req.getProtocol().trim().toUpperCase();
         if (!MCP_HTTP.equals(protocol) && !REST.equals(protocol) && !OPENAI.equals(protocol)) {
@@ -306,17 +328,26 @@ public class AdminUpstreamApiService {
         }
         req.setProtocol(protocol);
         String modelName = req.getModelName() == null ? "" : req.getModelName().trim();
-        if (OPENAI.equals(protocol) && modelName.isBlank()) {
-            throw new BusinessException(400, "OPENAI 协议必须填写模型名，例如 deepseek-chat");
-        }
         req.setModelName(modelName);
+        if (OPENAI.equals(protocol)) {
+            // 地址留空 = 跟随默认 model，此时模型名与 Key 都可以不填
+            if (req.getBaseUrl().isBlank()) {
+                req.setModelName("");
+            } else if (modelName.isBlank()) {
+                throw new BusinessException(400, "填了模型服务地址就要填模型名，例如 deepseek-chat；地址留空表示跟随默认模型");
+            }
+        } else if (req.getBaseUrl().isBlank()) {
+            throw new BusinessException(400, "服务地址不能为空");
+        }
         if (req.getIsEnabled() == null) {
             req.setIsEnabled(1);
         }
         if (req.getIsEnabled() != 0 && req.getIsEnabled() != 1) {
             throw new BusinessException(400, "启用状态只能是 0 或 1");
         }
-        if (!req.getBaseUrl().startsWith("http://") && !req.getBaseUrl().startsWith("https://")) {
+        if (!req.getBaseUrl().isBlank()
+                && !req.getBaseUrl().startsWith("http://")
+                && !req.getBaseUrl().startsWith("https://")) {
             throw new BusinessException(400, "服务地址必须以 http:// 或 https:// 开头");
         }
     }

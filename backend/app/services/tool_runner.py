@@ -46,11 +46,14 @@ def choose(
     goal: str,
     tools: ToolBox,
     observation: dict[str, Any],
+    profile: str = "default",
 ) -> dict[str, Any]:
     """让模型选下一个工具；返回 {tool, arguments, reason}，tool 为 finish 表示结束。"""
 
     text, _usage = llm.chat(
-        [{"role": "user", "content": _prompt(goal, tools, observation)}], temperature=0.1
+        [{"role": "user", "content": _prompt(goal, tools, observation)}],
+        temperature=0.1,
+        profile=profile,
     )
     match = re.search(r"\{.*\}", text, re.S)
     if not match:
@@ -93,13 +96,14 @@ def run(
     tools: ToolBox,
     max_steps: int = MAX_STEPS,
     decide: Callable[..., dict[str, Any]] = choose,
+    profile: str = "default",
 ) -> dict[str, Any]:
     """按模型决策执行工具，最多 max_steps 步；任何异常都只结束循环，不向上抛。"""
 
     steps: list[dict[str, Any]] = []
     for _ in range(max_steps):
         try:
-            decision = decide(task_id, node, goal, tools, _observe(steps))
+            decision = decide(task_id, node, goal, tools, _observe(steps), profile)
         except Exception as exc:
             repo.record_event(
                 task_id,

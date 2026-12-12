@@ -75,7 +75,9 @@ def plan(
     """让模型决定后续动作：继续检索（查什么）还是直接生成占位图。"""
 
     text, _usage = llm.chat(
-        [{"role": "user", "content": _prompt(need, observation)}], temperature=0.2
+        [{"role": "user", "content": _prompt(need, observation)}],
+        temperature=0.2,
+        profile="material",
     )
     match = re.search(r"\{.*\}", text, re.S)
     if not match:

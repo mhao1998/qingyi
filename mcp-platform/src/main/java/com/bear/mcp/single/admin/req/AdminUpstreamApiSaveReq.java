@@ -20,8 +20,7 @@ public class AdminUpstreamApiSaveReq {
     /** 协议类型，默认 MCP_HTTP。 */
     private String protocol;
 
-    /** MCP 服务地址。 */
-    @NotBlank(message = "服务地址不能为空")
+    /** MCP 服务地址；OPENAI 协议留空表示跟随默认 model。 */
     @Size(max = 512, message = "服务地址长度不能超过 512")
     private String baseUrl;
 
