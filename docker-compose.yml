@@ -1,0 +1,32 @@
+# 一条命令起前后端：docker compose up --build
+# 数据（SQLite / 对象文件 / 报告）落在宿主机 ./data，容器重建不丢
+services:
+  backend:
+    build:
+      context: ./backend
+    image: qingyi-backend:local
+    environment:
+      YF_APP_ENV: docker
+      YF_AUTH_ENABLED: "true"
+      YF_AUTH_SECRET: ${YF_AUTH_SECRET:-change-me-in-production}
+      YF_AUTH_DEFAULT_PASSWORD: ${YF_AUTH_DEFAULT_PASSWORD:-qingyi123}
+      YF_MODEL_MODE: ${YF_MODEL_MODE:-mock}
+      YF_MODEL_BASE_URL: ${YF_MODEL_BASE_URL:-}
+      YF_MODEL_API_KEY: ${YF_MODEL_API_KEY:-}
+      YF_MODEL_NAME: ${YF_MODEL_NAME:-}
+      YF_ZHIXIA_API_KEY: ${YF_ZHIXIA_API_KEY:-}
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8010:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    image: qingyi-frontend:local
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    restart: unless-stopped

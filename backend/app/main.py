@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -65,6 +66,7 @@ from .market.candidates import (
     merge_candidates as merge_market_candidates,
     meta as market_meta,
 )
+from .observability import logger, metrics, new_request_id, setup_logging
 from .market.shopee_candidates import map_shopee_items
 from .market.cn_candidates import cn_candidate_meta, list_cn_candidates
 from .market.candidate_bridge import get_candidate_snapshot
@@ -107,6 +109,7 @@ _candidate_collect_lock = threading.Lock()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    setup_logging("DEBUG" if settings.app_env == "local" else "INFO")
     init_db()
     # 首次启动自动导入 fixtures，保证一条命令即可演示；seed 本身是幂等的。
     with get_conn() as conn:
@@ -115,10 +118,9 @@ async def lifespan(app: FastAPI):
         seed()
     created_admin = auth_service.ensure_default_admin()
     if created_admin:
-        print(
-            f"[auth] 已创建初始管理员 {created_admin['username']}，"
-            f"口令来自 YF_AUTH_DEFAULT_PASSWORD（默认 qingyi123），请尽快修改",
-            flush=True,
+        logger.warning(
+            "默认管理员已创建，请尽快修改口令",
+            extra={"event": "bootstrap_admin", "user": created_admin["username"]},
         )
     yield
 
@@ -182,6 +184,50 @@ async def auth_middleware(request: Request, call_next):
             content={"detail": "未登录或登录已过期", "code": "UNAUTHORIZED"},
         )
     return await call_next(request)
+
+
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    """请求 ID + 结构化访问日志 + 指标采集；包在最外层，401/500 也能被记录。"""
+
+    request_id = new_request_id(request.headers.get("x-request-id"))
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = (time.perf_counter() - started) * 1000
+        route = request.scope.get("route")
+        metrics.observe(request.method, getattr(route, "path", request.url.path), 500, duration_ms)
+        logger.exception(
+            "request_failed",
+            extra={
+                "event": "request_failed",
+                "method": request.method,
+                "path": request.url.path,
+                "status": 500,
+                "duration_ms": round(duration_ms, 1),
+            },
+        )
+        raise
+
+    duration_ms = (time.perf_counter() - started) * 1000
+    route = request.scope.get("route")
+    path_template = getattr(route, "path", None) or request.url.path
+    metrics.observe(request.method, path_template, response.status_code, duration_ms)
+    response.headers["X-Request-ID"] = request_id
+    user = getattr(request.state, "user", None)
+    logger.info(
+        "request",
+        extra={
+            "event": "request",
+            "method": request.method,
+            "path": path_template,
+            "status": response.status_code,
+            "duration_ms": round(duration_ms, 1),
+            "user": (user or {}).get("username"),
+        },
+    )
+    return response
 
 # 报告产物（成本瀑布 SVG/PNG、单位经济 Markdown）直接静态暴露，方便浏览器查看
 REPORTS_DIR = Path(__file__).resolve().parents[2] / "data" / "reports"
@@ -272,17 +318,37 @@ def row_to_task(row) -> TaskOut:
 
 @app.get("/health")
 def health() -> dict:
+    snapshot = metrics.snapshot()
     return {
         "status": "ok",
         "app": settings.app_name,
         "version": settings.app_version,
+        "env": settings.app_env,
+        "uptime_seconds": snapshot["uptime_seconds"],
         "model_mode": settings.model_mode,
         "retrieval_backend": settings.retrieval_backend,
         "object_store": settings.object_store,
         "database": str(settings.database_path),
         "tables": table_count(),
         "auth_enabled": settings.auth_enabled,
+        "requests_total": snapshot["requests_total"],
+        "errors_5xx_total": snapshot["errors_5xx_total"],
     }
+
+
+@app.get("/metrics")
+def prometheus_metrics() -> Response:
+    """Prometheus 抓取端点（免登录，便于监控系统直接采集）。"""
+
+    return Response(content=metrics.render_prometheus(), media_type="text/plain; version=0.0.4")
+
+
+@app.get("/api/system/metrics")
+def system_metrics() -> dict:
+    """人看的指标快照：总请求量、错误数与各路由 P50/P95。"""
+
+    return metrics.snapshot()
+
 
 
 class LoginIn(BaseModel):
