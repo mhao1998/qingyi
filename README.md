@@ -362,7 +362,7 @@ docker compose up --build
 
 ```powershell
 docker build -t qingyi-backend .\backend
-docker run --rm -p 8010:8000 -v "${PWD}/data:/app/data" qingyi-backend
+docker run --rm -p 8010:8000 -v "${PWD}/data:/data" qingyi-backend
 ```
 
 打开：

@@ -100,7 +100,8 @@ services:
       YF_LOCK_BACKEND: ${YF_LOCK_BACKEND:-redis}
       YF_REDIS_URL: redis://redis:6379/0
     volumes:
-      - ./data:/app/data
+      # 容器内 DATA_DIR 解析为 /data（app/config.py 以仓库根为基准），挂到这里才能落到宿主 ./data
+      - ./data:/data
     ports:
       - "8010:8000"
     depends_on:

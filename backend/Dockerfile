@@ -16,7 +16,7 @@ COPY app ./app
 COPY scripts ./scripts
 
 # 运行期数据（SQLite、对象文件、报告）通过 volume 挂载，不写进镜像
-RUN mkdir -p /app/data
+RUN mkdir -p /data
 
 EXPOSE 8000
 
