@@ -146,6 +146,7 @@ export interface RunEvent {
   node: string;
   event_type: string;
   status: string;
+  input_summary?: string | null;
   output_summary: string | null;
   error: string | null;
   duration_ms: number | null;

@@ -1,5 +1,5 @@
 /** G2 的 Agent 建议卡：规则推断，不调用模型，建议不替代人工确认。 */
-import { Alert, Card, Space, Typography } from 'antd';
+import { Alert, Button, Card, Space, Typography } from 'antd';
 import { briefAdvice } from '../../agent-advice';
 import type { BriefLike, ComparisonLike } from '../../agent-advice';
 
@@ -9,13 +9,17 @@ export default function AdviceCard({
   brief,
   comparison,
   advice,
+  onApply,
 }: {
   brief?: BriefLike;
   comparison?: ComparisonLike;
   advice?: { source?: string; model?: string | null; items?: Array<Record<string, any>> };
+  onApply?: (apply: Record<string, any>) => void;
 }) {
   const local = briefAdvice(brief, comparison);
-  const items = advice?.items?.length ? advice.items : local;
+  const items: Array<Record<string, any>> = (
+    advice?.items?.length ? advice.items : local
+  ) as Array<Record<string, any>>;
   if (!items.length) return null;
   const sourceLabel =
     advice?.source === 'llm'
@@ -35,6 +39,13 @@ export default function AdviceCard({
             showIcon
             message={String(item.title || '')}
             description={String(item.detail || '')}
+            action={
+              item.apply && onApply ? (
+                <Button size="small" onClick={() => onApply(item.apply)}>
+                  采用
+                </Button>
+              ) : undefined
+            }
           />
         ))}
       </Space>

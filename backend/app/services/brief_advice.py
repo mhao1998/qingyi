@@ -55,6 +55,7 @@ def rule_advice(brief: dict[str, Any], comparison: dict[str, Any] | None = None)
                 "title": f"毛利率 {float(margin) * 100:.1f}%，低于 {MARGIN_FLOOR * 100:.0f}% 安全线",
                 "detail": f"建议提价到约 {suggested:.2f}，或换到岸成本更低的供应商后重新折算毛利。",
                 "evidence": ["target_margin", "break_even_price"],
+                "apply": {"target_price": round(suggested, 2)},
             }
         )
 
@@ -80,6 +81,7 @@ def rule_advice(brief: dict[str, Any], comparison: dict[str, Any] | None = None)
                 "title": f"有更低的已验证到岸成本：{best.get('name') or best.get('supplier_id')}",
                 "detail": detail,
                 "evidence": ["supplier_comparison"],
+                "apply": {"supplier_id": best.get("supplier_id")},
             }
         )
 
@@ -194,14 +196,29 @@ def advise(
             }
         else:
             if generated:
-                seen = {item["code"] for item in generated}
+                # 有可直接执行的规则建议（带 apply）时以它为准，避免模型同主题条目抢掉按钮
+                actionable = [item for item in rules if item.get("apply")]
+                actionable_fields = {
+                    field for item in actionable for field in item.get("evidence") or []
+                }
+                generated = [
+                    item
+                    for item in generated
+                    if not (set(item.get("evidence") or []) & actionable_fields)
+                ]
                 covered = {field for item in generated for field in item.get("evidence") or []}
+                seen = {item["code"] for item in generated}
                 merged = generated + [
                     item
                     for item in rules
-                    if item["level"] == "warning"
-                    and item["code"] not in seen
-                    and not (set(item.get("evidence") or []) & covered)
+                    if item["code"] not in seen
+                    and (
+                        item.get("apply")
+                        or (
+                            item["level"] == "warning"
+                            and not (set(item.get("evidence") or []) & covered)
+                        )
+                    )
                 ]
                 result = {
                     "source": "llm",

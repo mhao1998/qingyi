@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentForNode, buildTrace } from './agent-trace';
+import { agentForNode, buildTrace, skillsForNode } from './agent-trace';
 import type { RunEvent } from './types';
 
 const event = (
@@ -31,6 +31,14 @@ describe('agentForNode', () => {
     expect(agentForNode('gate_g2')).toBe('人工 Gate');
     expect(agentForNode('custom_node')).toBe('custom_node');
     expect(agentForNode('')).toBe('—');
+  });
+});
+
+describe('skillsForNode', () => {
+  it('已知节点带技能，未知节点为空', () => {
+    expect(skillsForNode('listing_creation')).toContain('listing_creative');
+    expect(skillsForNode('material_retrieval')).toContain('重试');
+    expect(skillsForNode('custom_node')).toBe('');
   });
 });
 

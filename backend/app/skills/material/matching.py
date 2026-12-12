@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from ...domain.schemas import ListingDraft, MaterialMatch, MaterialNeed
 from ...graph import repository as repo
-from ...services.retrieval.local import LocalHybridBackend
-from . import image_fallback, need_analysis, rerank
+from . import need_analysis, tools
 
 RECALL_TOP_K = 20
 RERANK_TOP_K = 5
@@ -19,39 +18,16 @@ def match_one(
     min_score: float = MIN_SCORE,
     spec_table: dict[str, str] | None = None,
 ) -> MaterialMatch:
-    """匹配单个 need；供全量匹配和单 need 重试共用。"""
+    """匹配单个 need；检索失败会换查询重试，全部失败才走兜底图。"""
 
-    backend = LocalHybridBackend()
-    hits = backend.search(need.query, top_k=RECALL_TOP_K, product_id=product_id)
-    candidates = rerank.rerank(hits, need.preferred_asset_types, top_k=RERANK_TOP_K)
-    best = candidates[0] if candidates else None
-
-    if best and best.score >= min_score:
-        return MaterialMatch(
-            need_id=need.need_id,
-            asset_type=best.asset_type,
-            material_id=best.material_id,
-            rerank_score=best.score,
-            status="MATCHED",
-            candidates=candidates,
-        )
-
-    material_id, _ = image_fallback.create(
-        task_id,
-        need.need_id,
-        product_id or "unknown",
-        need.excerpt,
-        asset_types=need.preferred_asset_types,
-        specs=spec_table,
+    match, _attempts = tools.match_need_with_retry(
+        task_id=task_id,
+        product_id=product_id,
+        need=need,
+        spec_table=spec_table,
+        min_score=min_score,
     )
-    return MaterialMatch(
-        need_id=need.need_id,
-        asset_type="GENERATED_IMAGE",
-        material_id=material_id,
-        rerank_score=best.score if best else 0.0,
-        status="FALLBACK",
-        candidates=candidates,
-    )
+    return match
 
 
 def match(

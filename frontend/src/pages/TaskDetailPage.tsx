@@ -63,6 +63,7 @@ export default function TaskDetailPage() {
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [materialReview, setMaterialReview] = useState<Record<string, any>>();
+  const [materialAdvice, setMaterialAdvice] = useState<Array<Record<string, any>>>([]);
   const [listingImages, setListingImages] = useState<any[]>([]);
   const [briefHistory, setBriefHistory] = useState<Array<Record<string, any>>>([]);
   const [advice, setAdvice] = useState<Record<string, any>>();
@@ -94,6 +95,7 @@ export default function TaskDetailPage() {
         .then((data) => {
           setMaterialReview(data?.review_summary);
           setListingImages(data?.listing_images || []);
+          setMaterialAdvice(data?.advice || []);
         })
         .catch(() => setMaterialReview(undefined));
       const candidates = stateData.state?.opportunity_candidates || [];
@@ -396,6 +398,25 @@ export default function TaskDetailPage() {
     openBriefEditor(record.after);
   };
 
+  const applyAdvice = async (apply: Record<string, any>) => {
+    if (apply?.supplier_id) {
+      await switchSupplier(String(apply.supplier_id));
+      return;
+    }
+    if (apply?.target_price) {
+      try {
+        await api.updateTaskBrief(taskId, {
+          target_price: Number(apply.target_price),
+          reason: '采用 Agent 建议',
+        });
+        message.success('已采用建议价，毛利已重算');
+        await load();
+      } catch (error: any) {
+        message.error(errorText(error, '采用建议失败'));
+      }
+    }
+  };
+
   const costTotal = ['product', 'shipping', 'commission', 'fba', 'ads', 'returns', 'tax'].reduce(
     (sum, key) => sum + Number(brief?.cost_breakdown?.[key] || 0),
     0,
@@ -499,7 +520,12 @@ export default function TaskDetailPage() {
         onEdit={openBriefEditor}
       />
       {gate === 'G2' ? (
-        <AdviceCard brief={brief} comparison={values.supplier_comparison} advice={advice} />
+        <AdviceCard
+          brief={brief}
+          comparison={values.supplier_comparison}
+          advice={advice}
+          onApply={applyAdvice}
+        />
       ) : null}
       <TaskSourceCard task={task} candidate={candidate} />
       {values.shopee_market ? <ShopeeSnapshotCard market={values.shopee_market} /> : null}
@@ -619,6 +645,7 @@ export default function TaskDetailPage() {
                 <MaterialTab
                   materials={materials}
                   materialReview={materialReview}
+                  advice={materialAdvice}
                   nodeStatus={materialNodeStatus}
                   onOpenMaterials={() => navigate(`/materials?task=${taskId}`)}
                   onRegenerate={regenerate}

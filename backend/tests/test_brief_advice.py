@@ -30,11 +30,13 @@ class RuleAdviceTest(unittest.TestCase):
         self.assertIn("margin_low", codes)
         margin = next(item for item in items if item["code"] == "margin_low")
         self.assertIn("37.50", margin["detail"])
+        self.assertEqual(margin["apply"]["target_price"], 37.5)
 
     def test_更低到岸成本提示(self) -> None:
         items = brief_advice.rule_advice(BRIEF, COMPARISON)
         supplier = next(item for item in items if item["code"] == "supplier_better")
         self.assertIn("低 3.00", supplier["detail"])
+        self.assertEqual(supplier["apply"]["supplier_id"], "s2")
 
     def test_全部正常时给出可直接确认(self) -> None:
         brief = {**BRIEF, "target_margin": 0.4}
@@ -70,7 +72,7 @@ class LlmAdviceTest(unittest.TestCase):
         self.assertIn("margin_low", codes)
         self.assertNotIn("no_action", codes)
 
-    def test_模型已覆盖同类字段时不重复规则警告(self) -> None:
+    def test_模型已覆盖同类字段时以可执行的规则建议为准(self) -> None:
         generated = [
             {
                 "code": "margin_buffer",
@@ -85,8 +87,10 @@ class LlmAdviceTest(unittest.TestCase):
         ):
             result = brief_advice.advise(BRIEF, COMPARISON)
         codes = [item["code"] for item in result["items"]]
-        self.assertIn("margin_buffer", codes)
-        self.assertNotIn("margin_low", codes)
+        self.assertIn("margin_low", codes)
+        self.assertNotIn("margin_buffer", codes)
+        margin = next(item for item in result["items"] if item["code"] == "margin_low")
+        self.assertEqual(margin["apply"]["target_price"], 37.5)
 
     def test_模型输出不合法时回退(self) -> None:
         with mock.patch.object(brief_advice.llm, "available", return_value=True), mock.patch.object(

@@ -14,9 +14,29 @@ export const AGENT_BY_NODE: Record<string, string> = {
   graph: '编排器',
 };
 
+export const SKILLS_BY_NODE: Record<string, string> = {
+  selection_insight: 'market_research / competitor_analysis / review_insight',
+  product_brief: 'product_strategy / selling_points',
+  listing_creation: 'keyword_research / listing_creative / listing_lint',
+  material_matching: '素材 RAG 子图',
+  material_need_analysis: 'need 分析',
+  material_retrieval: 'search_materials（带重试）',
+  material_rerank: '混合召回 / 精排 / 阈值 / 兜底',
+  material_finalize: '素材任务',
+  compliance_review: '规则 / IP / 声明 / 语义 / 重写',
+  finalize: '内容包 / 上架包',
+  graph: 'LangGraph 编排',
+};
+
+/** 节点 → 使用的技能；未知节点返回空串，不假装有技能。 */
+export function skillsForNode(node: string): string {
+  return SKILLS_BY_NODE[node] || '';
+}
+
 export interface TraceGroup {
   node: string;
   agent: string;
+  skills: string;
   events: RunEvent[];
   startedAt: string;
   durationMs: number | null;
@@ -63,6 +83,7 @@ export function buildTrace(events: RunEvent[]): TraceGroup[] {
     return {
       node,
       agent: agentForNode(node),
+      skills: skillsForNode(node),
       events: rows,
       startedAt: rows[0]?.created_at || '',
       durationMs: durations.length ? durations.reduce((sum, value) => sum + value, 0) : null,

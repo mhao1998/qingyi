@@ -98,6 +98,8 @@ from .services.mcp_client import get_tool_provider
 from .services.package_service import build_package
 from .services import shopee_market
 from .services import brief_advice
+from .services import material_advice
+from .skills.material.tools import TOOL_SCHEMAS
 from .services.zhixia import ZhixiaError
 from .skills.listing import image_lint, listing_lint, spec_consistency
 from .skills.listing import keyword_research
@@ -1673,6 +1675,7 @@ def task_materials(task_id: str) -> dict:
         "matches": matches,
         "library": library,
         "listing_images": listing_images,
+        "advice": material_advice.advise({"material_matches": matches}),
         "review_summary": {
             "total": len(needs),
             "approved": sum(1 for need in needs if reviews.get(need["need_id"], {}).get("status") == "APPROVED"),
@@ -1869,6 +1872,13 @@ def get_brief_history(task_id: str, limit: int = 20) -> list[dict]:
     if graph_repo.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="task_not_found")
     return graph_repo.list_brief_history(task_id, limit)
+
+
+@app.get("/api/tools")
+def list_tools() -> dict:
+    """当前可被 Agent 调用的工具 schema（JSON Schema 参数）。"""
+
+    return {"tools": TOOL_SCHEMAS}
 
 
 @app.get("/api/tasks/{task_id}/brief/advice")

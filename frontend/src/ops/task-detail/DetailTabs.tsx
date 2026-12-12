@@ -220,6 +220,7 @@ export function ListingTab({
 interface MaterialTabProps {
   materials: MaterialMatch[];
   materialReview?: Record<string, any>;
+  advice?: Array<Record<string, any>>;
   nodeStatus: (node: string) => string;
   onOpenMaterials: () => void;
   onRegenerate: (needId: string) => void;
@@ -228,6 +229,7 @@ interface MaterialTabProps {
 export function MaterialTab({
   materials,
   materialReview,
+  advice,
   nodeStatus,
   onOpenMaterials,
   onRegenerate,
@@ -263,6 +265,25 @@ export function MaterialTab({
 
   return (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
+      {advice?.length ? (
+        <Card
+          size="small"
+          title="选片建议"
+          extra={<Text type="secondary">规则生成 · 人工确认</Text>}
+        >
+          <Space direction="vertical" style={{ width: '100%' }} size={8}>
+            {advice.map((item, index) => (
+              <Alert
+                key={String(item.code || index)}
+                type={item.level === 'warning' ? 'warning' : 'info'}
+                showIcon
+                message={String(item.title || '')}
+                description={String(item.detail || '')}
+              />
+            ))}
+          </Space>
+        </Card>
+      ) : null}
       <Card
         size="small"
         title="RAG 子图（LangGraph）"

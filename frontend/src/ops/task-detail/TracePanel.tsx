@@ -37,6 +37,7 @@ export default function TracePanel({ events }: { events: RunEvent[] }) {
                 <Text strong>{group.agent}</Text>
                 <Tag>{group.node}</Tag>
                 <Tag color={STATUS_COLOR[group.status]}>{group.status}</Tag>
+                {group.skills ? <Text type="secondary">{group.skills}</Text> : null}
                 {group.durationMs ? <Text type="secondary">{group.durationMs} ms</Text> : null}
                 <Text type="secondary">
                   {String(group.startedAt).replace('T', ' ').slice(0, 19)}
@@ -47,6 +48,7 @@ export default function TracePanel({ events }: { events: RunEvent[] }) {
                   <div key={event.id}>
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       {event.event_type}
+                      {event.input_summary ? ` · 入参 ${String(event.input_summary).slice(0, 80)}` : ''}
                       {event.output_summary ? ` · ${String(event.output_summary).slice(0, 120)}` : ''}
                       {event.error ? ` · ${String(event.error).slice(0, 120)}` : ''}
                     </Text>
