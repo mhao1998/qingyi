@@ -45,6 +45,80 @@ IMAGE_RULES: dict[str, dict[str, str]] = {
 }
 
 
+def _rule(
+    rule_id: str,
+    rule_type: str,
+    value: Any,
+    statement: str,
+) -> dict[str, Any]:
+    return {
+        "id": rule_id,
+        "rule_type": rule_type,
+        "value": value,
+        "statement": statement,
+        "source": "fixture:platform_rules.json",
+        "verified_at": "2026-08",
+        "version": 1,
+    }
+
+
+# 显式规则包：补 fixture 表达不了的禁词、类目门槛、披露与视频规范。
+# 上线前应逐条对照平台官方帮助中心复核 verified_at。
+EXPLICIT_RULE_PACKS: dict[str, list[dict[str, Any]]] = {
+    "shopee": [
+        _rule("shopee.listing.title.max_length", "max_length", 120, "标题不超过 120 字符；前 60 字符决定搜索展示。"),
+        _rule(
+            "shopee.listing.title.forbidden_words",
+            "forbidden",
+            "best,#1,100%,free gift,guaranteed,waterproof,cure,FDA",
+            "标题与卖点中不得出现极限词、医疗功效词与未授权品牌词。",
+        ),
+        _rule("shopee.listing.description.max_length", "max_length", 3000, "商品描述不超过 3000 字符。"),
+        _rule(
+            "shopee.listing.search_terms.max_bytes",
+            "max_bytes",
+            250,
+            "后台搜索关键词不超过 250 字节，避免与标题重复堆砌。",
+        ),
+        _rule("shopee.listing.bullets.count", "count", 5, "本项目文案模板固定 5 条卖点，与 Amazon / TikTok 对齐。"),
+        _rule("shopee.listing.images.max", "count", 9, "最多上传 9 张图片。"),
+        _rule("shopee.listing.images.recommended", "count", 6, "建议 6 张图，覆盖白底、场景、细节与卖点。"),
+        _rule("shopee.listing.main_image.min_size", "image", "500x500", "主图短边不低于 500px。"),
+        _rule(
+            "shopee.listing.main_image.white_background",
+            "image",
+            "white_background",
+            "主图必须纯色/白底，商品主体占画面 80% 以上。",
+        ),
+        _rule(
+            "shopee.category.pet_supplies.gating",
+            "gating",
+            "资质备案",
+            "宠物食品、驱虫与药用类目需提供进口许可或备案；普通宠物用品无需。",
+        ),
+        _rule(
+            "shopee.listing.health_claims.disclosure",
+            "disclosure",
+            "检测报告",
+            "涉及功效、材质安全等声明时必须提供第三方检测报告。",
+        ),
+    ],
+    "tiktok_shop": [
+        _rule("tiktok.us.listing.title.max_length", "max_length", 255, "标题不超过 255 字符。"),
+        _rule("tiktok.us.listing.description.max_length", "max_length", 5000, "商品描述不超过 5000 字符。"),
+        _rule(
+            "tiktok.us.listing.forbidden_claims",
+            "forbidden",
+            "best,#1,cures,medical grade,100% safe",
+            "不得出现绝对化用语、医疗功效与安全承诺。",
+        ),
+        _rule("tiktok.us.listing.main_image.min_size", "image", "800x800", "主图短边不低于 800px。"),
+        _rule("tiktok.us.listing.video.duration", "video", "15-45s", "带货短视频时长 15-45 秒。"),
+        _rule("tiktok.us.listing.video.ratio", "video", "9:16", "短视频必须竖版 9:16。"),
+    ],
+}
+
+
 def normalize_rule_packs(raw: Any) -> list[dict[str, Any]]:
     """把两种 fixture 形态统一成 ``[{platform, rules: [...]}]``。
 
@@ -113,6 +187,26 @@ def normalize_rule_packs(raw: Any) -> list[dict[str, Any]]:
                     }
                 )
         packs.append({"platform": platform, "rules": rules})
+    return packs
+
+
+def build_rule_packs(raw: Any) -> list[dict[str, Any]]:
+    """fixture 派生的规则包 + 显式规则包。
+
+    fixture 只写「限额字段」，派生的规则只覆盖字符/字节/张数；
+    禁词、类目门槛、披露要求这些 fixture 表达不了，用显式规则包补齐。
+    同一平台两边都定义时以显式规则包为准，避免同一份规则出现两套口径。
+    """
+
+    packs = [
+        pack
+        for pack in normalize_rule_packs(raw)
+        if pack["platform"] not in EXPLICIT_RULE_PACKS
+    ]
+    packs.extend(
+        {"platform": platform, "rules": rules}
+        for platform, rules in EXPLICIT_RULE_PACKS.items()
+    )
     return packs
 
 
@@ -252,7 +346,7 @@ def seed() -> dict[str, int]:
             )
 
         # 4. 平台规则
-        for pack in normalize_rule_packs(platform_rules):
+        for pack in build_rule_packs(platform_rules):
             for rule in pack["rules"]:
                 conn.execute(
                     """

@@ -73,6 +73,7 @@ def review(
     errors = sum(1 for issue in deduped if issue.level == "ERROR")
     warnings = sum(1 for issue in deduped if issue.level == "WARNING")
     status = "ERROR" if errors else ("WARNING" if warnings else "PASSED")
+    enforced = set(listing_lint.applied_rules(rules))
     report = {
         "status": status,
         "error_count": errors,
@@ -90,11 +91,13 @@ def review(
                 "version": _rule_version(rule),
                 "verified_at": rule.get("verified_at"),
                 "source": rule.get("source"),
+                "enforced": str(rule.get("id") or "") in enforced,
             }
             for rule in rules
         ],
         "rule_versions": sorted({_rule_version(rule) for rule in rules}),
         "rule_count": len(rules),
+        "enforced_rule_count": len(enforced),
         "hit_rule_ids": sorted({issue.rule_id for issue in deduped if issue.rule_id}),
     }
     return deduped, report

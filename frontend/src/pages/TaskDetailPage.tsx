@@ -1143,13 +1143,16 @@ export default function TaskDetailPage() {
               },
               {
                 title: '本次结果',
-                width: 100,
-                render: (_: unknown, rule: any) =>
-                  (report.hit_rule_ids || []).includes(rule.id) ? (
-                    <Tag color="red">命中</Tag>
-                  ) : (
-                    <Tag color="green">通过</Tag>
-                  ),
+                width: 110,
+                render: (_: unknown, rule: any) => {
+                  if ((report.hit_rule_ids || []).includes(rule.id)) {
+                    return <Tag color="red">命中</Tag>;
+                  }
+                  if (rule.enforced === false) {
+                    return <Tag color="blue">人工确认</Tag>;
+                  }
+                  return <Tag color="green">通过</Tag>;
+                },
               },
             ]}
           />
@@ -1167,7 +1170,11 @@ export default function TaskDetailPage() {
           />
         )}
         <Text type="secondary" style={{ fontSize: 11 }}>
-          规则来自 compliance_rule 表；「命中」按 review_issue.rule_id 回溯。规则之外还会跑参数一致性、声明证据、IP 与语义检查。
+          规则来自 compliance_rule 表；「命中」按 review_issue.rule_id 回溯。
+          {report.rule_count
+            ? `其中 ${report.enforced_rule_count ?? '—'} 条由程序自动校验，其余为图片/类目/披露等需人工确认的条款。`
+            : ''}
+          规则之外还会跑参数一致性、声明证据、IP 与语义检查。
         </Text>
       </Card>
       <Card title="审核流程">

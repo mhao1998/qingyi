@@ -25,8 +25,18 @@ const TYPE: Record<string, { label: string; color: string }> = {
   count: { label: '数量', color: 'green' },
   forbidden: { label: '禁用词', color: 'red' },
   image: { label: '图片规范', color: 'blue' },
+  video: { label: '视频规范', color: 'purple' },
   gating: { label: '类目门槛', color: 'gold' },
   disclosure: { label: '披露要求', color: 'default' },
+};
+
+// listing_lint 目前真正自动执行的规则类型；其余类型登记后由人工确认
+const AUTO_TYPES = new Set(['max_length', 'max_bytes', 'forbidden']);
+
+const PLATFORM_LABEL: Record<string, { label: string; site: string }> = {
+  amazon: { label: 'Amazon US', site: 'US' },
+  tiktok_shop: { label: 'TikTok Shop', site: 'US / TH' },
+  shopee: { label: 'Shopee', site: 'TH / CN' },
 };
 
 const MAPPING = [
@@ -106,9 +116,9 @@ export default function RulesPage() {
     });
     return Array.from(groups.entries()).map(([platform, items]) => ({
       key: platform,
-      label: platform === 'amazon' ? 'Amazon US' : platform,
+      label: PLATFORM_LABEL[platform]?.label || platform,
       platform,
-      site: platform === 'amazon' ? 'US' : '—',
+      site: PLATFORM_LABEL[platform]?.site || '—',
       status: 'active',
       version: Math.max(...items.map((item) => Number(item.version) || 1)),
       verifiedAt: items.map((item) => item.verified_at).filter(Boolean).sort().pop() || '—',
@@ -259,7 +269,7 @@ export default function RulesPage() {
             label: '待接入站点',
             value: pendingPacks.length,
             suffix: '个',
-            meta: 'Shopee 站点规则仍需补',
+            meta: '规则包未覆盖的站点会列在这里',
           },
         ]}
       />
@@ -363,6 +373,17 @@ export default function RulesPage() {
                 { title: '说明', dataIndex: 'statement' },
                 { title: '校验', dataIndex: 'verifiedAt', width: 90 },
                 { title: '版本', dataIndex: 'version', width: 70, render: (value: number) => `v${value}` },
+                {
+                  key: 'enforced',
+                  title: '执行方式',
+                  width: 110,
+                  render: (_: any, rule: any) =>
+                    AUTO_TYPES.has(rule.type) ? (
+                      <Tag color="green">自动校验</Tag>
+                    ) : (
+                      <Tag color="blue">人工确认</Tag>
+                    ),
+                },
                 {
                   key: 'hits',
                   title: taskId ? '本任务命中' : '命中',

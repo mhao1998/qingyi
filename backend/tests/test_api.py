@@ -409,5 +409,27 @@ class QualificationLinkageTest(unittest.TestCase):
         self.assertEqual(response.json()["id"], task_id)
 
 
+class RulePackTest(unittest.TestCase):
+    """规则库是审核的输入：在用的平台都必须有规则包，否则审核等于没审。"""
+
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+        self.client.__enter__()
+        self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        self.addCleanup(self.client.__exit__, None, None, None)
+
+    def test_each_platform_has_rule_pack(self) -> None:
+        for platform in ("amazon", "tiktok_shop", "shopee"):
+            data = self.client.get("/api/rules", params={"platform": platform}).json()
+            self.assertGreaterEqual(data["count"], 5, f"{platform} 规则包缺失")
+
+    def test_shopee_pack_covers_forbidden_and_gating(self) -> None:
+        data = self.client.get("/api/rules", params={"platform": "shopee"}).json()
+        types = {rule["type"] for rule in data["rules"]}
+        self.assertIn("forbidden", types)
+        self.assertIn("gating", types)
+        self.assertIn("image", types)
+
+
 if __name__ == "__main__":
     unittest.main()

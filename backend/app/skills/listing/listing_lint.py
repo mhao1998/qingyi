@@ -48,6 +48,27 @@ def _forbidden_words(rules: list[dict[str, Any]]) -> list[tuple[str, str]]:
     return words
 
 
+def applied_rules(rules: list[dict[str, Any]]) -> list[str]:
+    """本 lint 真正会执行的规则 ID。
+
+    image / gating / video / disclosure / count 这些类型目前只登记、不自动校验，
+    审核报告里要单独标出来，避免把「没检查」显示成「通过」。
+    """
+
+    applied: list[str] = []
+    for needle, rule_type in (
+        ("title", "max_length"),
+        ("bullet", "max_length"),
+        ("search_terms", "max_bytes"),
+        ("description", "max_length"),
+    ):
+        rule = _find_rule(rules, needle, rule_type)
+        if _rule_limit(rule):
+            applied.append(str(rule.get("id")))
+    applied.extend(rule_id for _, rule_id in _forbidden_words(rules) if rule_id)
+    return sorted(set(applied))
+
+
 def check(
     draft: ListingDraft,
     rules: list[dict[str, Any]],
@@ -87,6 +108,15 @@ def check(
                 message=f"Search Terms {size} 字节，超过平台上限 {search_limit}。",
                 rule_id=_rule_id(search_rule),
             ))
+
+    description_rule = _find_rule(rules, "description", "max_length")
+    description_limit = _rule_limit(description_rule)
+    if description_limit and len(draft.description) > description_limit:
+        issues.append(LintIssue(
+            code="DESCRIPTION_TOO_LONG", level="ERROR", field="description",
+            message=f"商品描述 {len(draft.description)} 字符，超过平台上限 {description_limit}。",
+            rule_id=_rule_id(description_rule),
+        ))
 
     for word, rule_id in _forbidden_words(rules):
         if re.search(r"\b" + re.escape(word) + r"\b", text, re.IGNORECASE):
