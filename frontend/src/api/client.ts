@@ -8,6 +8,17 @@ import type {
 
 const http = axios.create({ baseURL: '/api', timeout: 120000 });
 
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // 登录态失效时通知 AuthProvider 切回登录页，避免各页面各写一份跳转逻辑
+    if (error?.response?.status === 401) {
+      window.dispatchEvent(new Event('yf:unauthorized'));
+    }
+    return Promise.reject(error);
+  },
+);
+
 export const api = {
   listTasks: () => http.get<Task[]>('/tasks').then((r) => r.data),
   getTask: (id: string) => http.get<Task>(`/tasks/${id}`).then((r) => r.data),

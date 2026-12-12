@@ -22,10 +22,13 @@ from urllib.parse import unquote, urlparse
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .auth import service as auth_service
+from .auth import store as auth_store
+from .auth.security import hash_password
 from .config import settings
 from .db import get_conn, init_db, table_count
 from .domain.schemas import GateResumePayload, ListingDraft, ProductBrief
@@ -110,6 +113,13 @@ async def lifespan(app: FastAPI):
         row = conn.execute("SELECT COUNT(*) AS c FROM product").fetchone()
     if int(row["c"]) == 0:
         seed()
+    created_admin = auth_service.ensure_default_admin()
+    if created_admin:
+        print(
+            f"[auth] 已创建初始管理员 {created_admin['username']}，"
+            f"口令来自 YF_AUTH_DEFAULT_PASSWORD（默认 qingyi123），请尽快修改",
+            flush=True,
+        )
     yield
 
 
@@ -127,6 +137,51 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 免登录路径：健康检查、登录本身、接口文档、MCP 服务间调用、报告静态产物。
+PUBLIC_PATHS = {
+    "/health",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/api/auth/login",
+}
+PUBLIC_PREFIXES = ("/reports/", "/api/mcp/")
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    """保护 /api 业务接口：Cookie 或 Bearer 令牌二选一，校验通过再用。"""
+
+    path = request.url.path
+    should_guard = (
+        settings.auth_enabled
+        and path.startswith("/api/")
+        and path not in PUBLIC_PATHS
+        and not path.startswith(PUBLIC_PREFIXES)
+        and request.method != "OPTIONS"
+    )
+    if not should_guard:
+        if settings.auth_enabled and path.startswith("/api/"):
+            try:
+                request.state.user = auth_service.resolve_user(request)
+            except auth_service.AuthError:
+                request.state.user = None
+        return await call_next(request)
+
+    try:
+        request.state.user = auth_service.resolve_user(request)
+    except auth_service.AuthError as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": str(exc), "code": "UNAUTHORIZED"},
+        )
+    if request.state.user is None:
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "未登录或登录已过期", "code": "UNAUTHORIZED"},
+        )
+    return await call_next(request)
 
 # 报告产物（成本瀑布 SVG/PNG、单位经济 Markdown）直接静态暴露，方便浏览器查看
 REPORTS_DIR = Path(__file__).resolve().parents[2] / "data" / "reports"
@@ -226,7 +281,89 @@ def health() -> dict:
         "object_store": settings.object_store,
         "database": str(settings.database_path),
         "tables": table_count(),
+        "auth_enabled": settings.auth_enabled,
     }
+
+
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["ADMIN", "OPERATOR", "REVIEWER"] = "OPERATOR"
+    display_name: str | None = Field(default=None, max_length=64)
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: LoginIn) -> Response:
+    """校验口令，签发 JWT 并写入 HttpOnly Cookie（图片、下载也能带上身份）。"""
+
+    try:
+        result = auth_service.login(payload.username, payload.password)
+    except auth_service.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    response = JSONResponse(
+        {
+            "user": result["user"],
+            "expires_in": result["expires_in"],
+            "expires_at": result["expires_at"],
+        }
+    )
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=result["access_token"],
+        max_age=result["expires_in"],
+        httponly=True,
+        samesite="lax",
+        secure=settings.app_env not in {"local", "dev"},
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/auth/logout", status_code=204)
+def auth_logout() -> Response:
+    response = Response(status_code=204)
+    response.delete_cookie(settings.auth_cookie_name, path="/")
+    return response
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    if user is None:
+        raise HTTPException(status_code=401, detail="未登录或登录已过期")
+    return {"user": user, "auth_enabled": settings.auth_enabled}
+
+
+@app.get("/api/auth/users")
+def auth_list_users(request: Request) -> list[dict]:
+    try:
+        auth_service.require_role(request, "ADMIN")
+    except auth_service.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return auth_store.list_users()
+
+
+@app.post("/api/auth/users", status_code=201)
+def auth_create_user(payload: UserCreate, request: Request) -> dict:
+    try:
+        auth_service.require_role(request, "ADMIN")
+    except auth_service.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    if auth_store.get_by_username(payload.username):
+        raise HTTPException(status_code=409, detail="用户名已存在")
+    created = auth_store.create_user(
+        username=payload.username,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        display_name=payload.display_name,
+    )
+    return created
 
 
 @app.get("/api/meta")

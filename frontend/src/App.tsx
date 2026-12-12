@@ -13,11 +13,12 @@ import {
   ShopOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
-import { message } from 'antd';
+import { message, Spin, Dropdown } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProductBar from './ProductBar';
 import { ProductProvider } from './product-context';
+import { AuthProvider, ROLE_LABEL, useAuth } from './auth';
 import AgentsPage from './ops/AgentsPage';
 import AmazonPage from './ops/AmazonPage';
 import ContentPage from './ops/ContentPage';
@@ -28,6 +29,7 @@ import QualificationPage from './ops/QualificationPage';
 import RulesPage from './ops/RulesPage';
 import SelectionPage from './ops/SelectionPage';
 import EvalPage from './pages/EvalPage';
+import LoginPage from './pages/LoginPage';
 import TaskDetailPage from './pages/TaskDetailPage';
 import TaskListPage from './pages/TaskListPage';
 
@@ -124,13 +126,26 @@ function NavList({ items, activeKey }: { items: NavItem[]; activeKey: string }) 
   );
 }
 
-export default function App() {
+function Shell() {
   const location = useLocation();
+  const { user, checking, logout } = useAuth();
   const activeKey = ['/tasks', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/rules', '/agents', '/content']
     .find((key) => location.pathname.startsWith(key)) || '/tasks';
   const pageName = location.pathname.startsWith('/tasks/')
     ? '任务详情'
     : PAGE_NAME[activeKey] || '商品任务';
+
+  if (checking) {
+    return (
+      <div className="login-stage">
+        <Spin size="large" tip="正在校验登录状态…" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
 
   return (
     <ProductProvider>
@@ -187,9 +202,26 @@ export default function App() {
             >
               <BellOutlined />
             </button>
-            <span className="avatar" title="苗昊 · 运营负责人">
-              苗
+            <span className="avatar" title={`${user.display_name} · ${ROLE_LABEL[user.role] || user.role}`}>
+              {user.display_name.slice(0, 1)}
             </span>
+            <Dropdown
+              menu={{
+                items: [
+                  { key: 'who', label: `${user.display_name} · ${ROLE_LABEL[user.role] || user.role}`, disabled: true },
+                  { type: 'divider' },
+                  { key: 'logout', label: '退出登录' },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'logout') void logout();
+                },
+              }}
+              trigger={['click']}
+            >
+              <button className="icon-btn" type="button" title="账号">
+                {user.username}
+              </button>
+            </Dropdown>
           </div>
         </header>
 
@@ -216,5 +248,13 @@ export default function App() {
         </main>
       </div>
     </ProductProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Shell />
+    </AuthProvider>
   );
 }

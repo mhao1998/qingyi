@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     database_path: Path = DATA_DIR / "app.db"
     checkpoints_path: Path = DATA_DIR / "checkpoints.db"
 
+    # 登录鉴权：开关、签名密钥、令牌有效期与初始管理员。
+    auth_enabled: bool = True
+    auth_secret: str = "yf-local-dev-secret-change-me"
+    auth_token_ttl_minutes: int = 720
+    auth_cookie_name: str = "yf_token"
+    auth_default_username: str = "admin"
+    auth_default_password: str = "qingyi123"
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / "backend" / ".env",
         env_prefix="YF_",

@@ -33,6 +33,20 @@ CREATE TABLE IF NOT EXISTS task_gate (
     FOREIGN KEY (task_id) REFERENCES listing_task(id)
 );
 
+-- 平台账号：管理端登录与 Gate 审批身份来源
+CREATE TABLE IF NOT EXISTS app_user (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    display_name TEXT,
+    role TEXT NOT NULL DEFAULT 'OPERATOR',
+    password_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_user_username ON app_user(username);
+
 CREATE TABLE IF NOT EXISTS run_event (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id TEXT NOT NULL,
