@@ -1145,13 +1145,17 @@ export default function TaskDetailPage() {
                 title: '本次结果',
                 width: 110,
                 render: (_: unknown, rule: any) => {
-                  if ((report.hit_rule_ids || []).includes(rule.id)) {
-                    return <Tag color="red">命中</Tag>;
-                  }
-                  if (rule.enforced === false) {
-                    return <Tag color="blue">人工确认</Tag>;
-                  }
-                  return <Tag color="green">通过</Tag>;
+                  const result =
+                    rule.result ||
+                    ((report.hit_rule_ids || []).includes(rule.id) ? 'hit' : 'pass');
+                  const meta: Record<string, { color: string; label: string }> = {
+                    hit: { color: 'red', label: '命中' },
+                    no_data: { color: 'gold', label: '待补' },
+                    manual: { color: 'blue', label: '人工确认' },
+                    pass: { color: 'green', label: '通过' },
+                  };
+                  const current = meta[result] || meta.pass;
+                  return <Tag color={current.color}>{current.label}</Tag>;
                 },
               },
             ]}
@@ -1172,7 +1176,11 @@ export default function TaskDetailPage() {
         <Text type="secondary" style={{ fontSize: 11 }}>
           规则来自 compliance_rule 表；「命中」按 review_issue.rule_id 回溯。
           {report.rule_count
-            ? `其中 ${report.enforced_rule_count ?? '—'} 条由程序自动校验，其余为图片/类目/披露等需人工确认的条款。`
+            ? `其中 ${report.enforced_rule_count ?? '—'} 条由程序自动校验${
+                (report.no_data_rule_ids || []).length
+                  ? `，${(report.no_data_rule_ids || []).length} 条缺主图数据待补`
+                  : ''
+              }，其余为类目资质/披露等需人工确认的条款。`
             : ''}
           规则之外还会跑参数一致性、声明证据、IP 与语义检查。
         </Text>

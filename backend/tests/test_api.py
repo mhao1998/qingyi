@@ -431,5 +431,77 @@ class RulePackTest(unittest.TestCase):
         self.assertIn("image", types)
 
 
+class ImageRuleTest(unittest.TestCase):
+    """图片规则自动校验：尺寸读素材登记值，白底读实际文件。"""
+
+    RULES = [
+        {"id": "shopee.listing.main_image.min_size", "rule_type": "image", "value": "500x500"},
+        {
+            "id": "shopee.listing.main_image.white_background",
+            "rule_type": "image",
+            "value": "white_background",
+        },
+    ]
+
+    def setUp(self) -> None:
+        # 临时目录交给系统清理，避免 Windows 上句柄未释放
+        self.tmp = Path(tempfile.mkdtemp(prefix="qingyi_image_"))
+
+    def _svg(self, name: str, content: str) -> Path:
+        path = self.tmp / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_applied_rule_ids_cover_both_image_rules(self) -> None:
+        from app.skills.listing import image_lint
+
+        self.assertEqual(
+            image_lint.applied_rule_ids(self.RULES),
+            ["shopee.listing.main_image.min_size", "shopee.listing.main_image.white_background"],
+        )
+
+    def test_small_image_is_blocked_and_missing_white_is_pending(self) -> None:
+        from app.skills.listing import image_lint
+
+        issues, checked, no_data = image_lint.check(
+            self.RULES, {"width": 400, "height": 400, "path": None}
+        )
+        self.assertEqual([issue.code for issue in issues], ["IMAGE_TOO_SMALL"])
+        self.assertEqual(issues[0].rule_id, "shopee.listing.main_image.min_size")
+        self.assertIn("shopee.listing.main_image.min_size", checked)
+        # 没有文件就不假装白底通过
+        self.assertIn("shopee.listing.main_image.white_background", no_data)
+
+    def test_light_gradient_background_passes(self) -> None:
+        from app.skills.listing import image_lint
+
+        path = self._svg(
+            "white.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800">'
+            '<defs><linearGradient id="bg"><stop offset="0%" stop-color="#f4f7fb"/>'
+            '<stop offset="100%" stop-color="#eaf1f8"/></linearGradient></defs>'
+            '<rect width="800" height="800" fill="url(#bg)"/></svg>',
+        )
+        issues, checked, _ = image_lint.check(
+            self.RULES, {"width": 800, "height": 800, "path": path}
+        )
+        self.assertEqual(issues, [])
+        self.assertIn("shopee.listing.main_image.white_background", checked)
+
+    def test_dark_background_is_blocked(self) -> None:
+        from app.skills.listing import image_lint
+
+        path = self._svg(
+            "dark.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800">'
+            '<rect width="800" height="800" fill="#22384f"/></svg>',
+        )
+        issues, _, _ = image_lint.check(
+            self.RULES, {"width": 800, "height": 800, "path": path}
+        )
+        self.assertEqual([issue.code for issue in issues], ["IMAGE_NOT_WHITE_BG"])
+        self.assertEqual(issues[0].level, "ERROR")
+
+
 if __name__ == "__main__":
     unittest.main()

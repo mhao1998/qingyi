@@ -98,7 +98,7 @@ from .services.mcp_client import get_tool_provider
 from .services.package_service import build_package
 from .services import shopee_market
 from .services.zhixia import ZhixiaError
-from .skills.listing import listing_lint, spec_consistency
+from .skills.listing import image_lint, listing_lint, spec_consistency
 from .skills.listing import keyword_research
 from .skills.listing.keyword_research import KeywordPlan
 from .skills.material.matching import regenerate_need
@@ -1500,6 +1500,7 @@ def list_rules(platform: str = "") -> dict:
     """平台规则库：来自 compliance_rule 表，可按平台过滤。"""
 
     rows = graph_repo.list_compliance_rules(platform or None)
+    enforced = set(listing_lint.applied_rules(rows)) | set(image_lint.applied_rule_ids(rows))
     return {
         "count": len(rows),
         "platforms": sorted({row["platform"] for row in rows}),
@@ -1513,6 +1514,7 @@ def list_rules(platform: str = "") -> dict:
                 "source": row["source"],
                 "verified_at": row["verified_at"],
                 "version": row["version"],
+                "enforced": str(row["id"]) in enforced,
             }
             for row in rows
         ],

@@ -30,9 +30,7 @@ const TYPE: Record<string, { label: string; color: string }> = {
   disclosure: { label: '披露要求', color: 'default' },
 };
 
-// listing_lint 目前真正自动执行的规则类型；其余类型登记后由人工确认
-const AUTO_TYPES = new Set(['max_length', 'max_bytes', 'forbidden']);
-
+// 执行方式由后端 /api/rules 的 enforced 字段给出，避免前端按类型猜
 const PLATFORM_LABEL: Record<string, { label: string; site: string }> = {
   amazon: { label: 'Amazon US', site: 'US' },
   tiktok_shop: { label: 'TikTok Shop', site: 'US / TH' },
@@ -130,6 +128,7 @@ export default function RulesPage() {
         statement: item.statement,
         verifiedAt: item.verified_at,
         version: item.version,
+        enforced: Boolean(item.enforced),
       })),
     }));
   }, [rules]);
@@ -378,7 +377,7 @@ export default function RulesPage() {
                   title: '执行方式',
                   width: 110,
                   render: (_: any, rule: any) =>
-                    AUTO_TYPES.has(rule.type) ? (
+                    rule.enforced ? (
                       <Tag color="green">自动校验</Tag>
                     ) : (
                       <Tag color="blue">人工确认</Tag>
