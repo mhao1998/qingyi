@@ -320,6 +320,16 @@ class TaskFlowApiTest(unittest.TestCase):
         )
         self.assertEqual(updated.status_code, 422)
 
+    def test_candidate_brief_uses_trial_samples(self) -> None:
+        task_id = self._create_and_run()
+        self._approve_g1(task_id)
+        brief = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]["product_brief"]
+        # 候选/手工任务用试用样本补卖点，不再整段「待补充」
+        self.assertTrue(any("试用样本" in line for line in brief["selling_point_basis"]))
+        self.assertTrue(brief["pain_points"])
+        self.assertGreaterEqual(len(brief["secondary_points"]), 3)
+        self.assertNotIn("待补充", brief["target_user"])
+
     def test_duplicate_gate_resume_rejected(self) -> None:
         task_id = self._create_and_run()
         state = self.client.get(f"/api/tasks/{task_id}/state").json()

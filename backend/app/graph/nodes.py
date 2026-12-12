@@ -32,6 +32,8 @@ from ..skills.selection import (
     market_research,
     product_strategy,
     review_insight,
+    selling_points,
+    trial_data,
 )
 from ..skills.selection.common import format_fact, make_evidence
 from . import repository as repo
@@ -171,6 +173,31 @@ def _candidate_brief(state: ListingTaskState, candidate: dict[str, Any]) -> dict
     if manual:
         specs["成本与目标价"] = "待人工补充"
         specs["材质与承重"] = "待人工补充"
+
+    # 候选/手工任务没有竞品与评论数据源，用试用样本兜底，卖点不再是空白占位
+    product_stub = {"id": f"trial_{candidate.get('id') or task_id}", "name": title}
+    market = market_research.analyze(task_id, product_stub, trial_data.COMPETITORS)
+    competitor = competitor_analysis.analyze(
+        task_id, product_stub, trial_data.COMPETITORS, trial_data.REVIEWS
+    )
+    review = review_insight.analyze(task_id, product_stub, trial_data.REVIEWS)
+    for evidence in (market.evidence, competitor.evidence, review.evidence):
+        repo.upsert_evidence(task_id, evidence)
+    target_user, scenarios = trial_data.audience(title, category)
+    core = f"{title}（候选页信息，核心卖点待供应商确认）"[:300]
+    plan = selling_points.build(
+        core,
+        ["候选页信息：标题、类目与价格可核对", "试用样本：竞品痛点已写进卖点", "规格与包装清单待供应商确认"],
+        review,
+        competitor,
+    )
+    basis = [trial_data.TRIAL_NOTE, *plan.basis]
+    if manual:
+        basis.append("手工任务：成本与规格仍需人工补充")
+    trial_evidence_ids = [market.evidence_id, competitor.evidence_id, review.evidence_id]
+    for evidence_id in trial_evidence_ids:
+        if evidence_id not in evidence_ids:
+            evidence_ids.append(evidence_id)
     brief = ProductBrief(
         brief_id=f"brief_{task_id}_candidate_v1",
         task_id=task_id,
@@ -179,18 +206,16 @@ def _candidate_brief(state: ListingTaskState, candidate: dict[str, Any]) -> dict
         platform=state.get("platform", "amazon"),
         target_market=state.get("site", "US"),
         target_locale=state.get("locale", "en-US"),
-        target_user=(
-            "待补充（候选数据不含目标人群）" if not manual else "待补充（手工任务，请填写目标人群）"
-        ),
-        usage_scenarios=["待补充（候选数据不含使用场景）"] if not manual else ["待补充（手工任务）"],
-        core_selling_point=(
-            f"{title}（候选页信息，卖点待补充）" if not manual else f"{title}（手工创建，卖点待补充）"
-        )[:300],
-        secondary_points=["候选页标题信息", "候选页价格与类目信息", "卖点与规格需人工补充"],
+        target_user=target_user,
+        usage_scenarios=scenarios,
+        core_selling_point=plan.core,
+        secondary_points=plan.secondary,
+        selling_point_basis=basis,
+        pain_points=plan.pains,
         spec_table=specs,
         package_content=["1 x 商品"],
         forbidden_words=["best", "#1", "100%"],
-        usage_scope_confirmed=["listing"],
+        usage_scope_confirmed=scenarios,
         cost_breakdown=CostBreakdown(
             product=round(price * 0.35, 2),
             shipping=round(price * 0.10, 2),
