@@ -5,6 +5,70 @@
 > 独立重做版：复用工程骨架，重写电商业务层。  
 > 目标：覆盖市场机会 → 选品立项 → 产品方案 → 供应商/打样 → Listing/素材 → IP/合规 → 上架 → 在售复盘。
 
+## 交付说明（面试版）
+
+### 交付物
+
+| 项 | 位置 |
+|---|---|
+| 源代码 | 本仓库：`backend/`、`frontend/`、`mcp-platform/`、`mcp-platform/admin-web/` |
+| 数据库初始化 / 迁移 | `backend/app/schema.sql`（启动自动建表）；`mcp-platform/docs/mysql-init.sql`（MySQL 建库）；`mysql-demo-records.sql`（演示记录，可选） |
+| 配置示例 | `backend/.env.example`、`mcp-platform/deploy/.env.example` |
+| 演示记录与素材 | `data/demo/app.db`、`data/demo/checkpoints.db`、`data/objects/` |
+| 架构说明 | [docs/13_系统架构说明.md](docs/13_系统架构说明.md) |
+| 演示脚本 | [docs/03_演示脚本.md](docs/03_演示脚本.md)、`scripts/demo_golden.py` |
+
+### 本地运行
+
+前置：Python 3.11、Node 18+、JDK17 + Maven、MySQL 8（只跑前后端时可不启 MCP 中台，工具调用走本地兜底）。完整步骤见 [快速开始](#快速开始) 与 [MCP 平台说明](mcp-platform/README-YF.md)。
+
+```powershell
+py -3.11 -m pip install -r backend/requirements.txt
+cd frontend; npm install; cd ..\mcp-platform\admin-web; npm install; cd ..\..
+# MySQL 建库 + 演示记录（可选），见 mcp-platform/README-YF.md「前置条件」
+.\scripts\dev.ps1 start
+```
+
+- 工作台 http://127.0.0.1:5173 ，MCP 管理台 http://127.0.0.1:5174（`demo-admin / admin123`）
+- `.\scripts\dev.ps1 status` 看端口与健康；日志在 `data/logs/`
+- clone 后 `data/app.db` 不存在时，首次启动会自动恢复最近 20 条演示任务与断点
+
+### Mock / Live 切换
+
+默认是 **Mock**，不请求外网，测试也强制 Mock。
+
+| 方式 | 操作 | 生效方式 |
+|---|---|---|
+| 保持 Mock | `backend/.env` 里 `YF_MODEL_MODE=mock` | 确定性模板，零成本 |
+| 平台配置（推荐） | 管理台「上游 API → model」填 `base_url / api_key / model_name` 并启用 | 30 秒内生效，换 Key/模型不用重启 |
+| 本地覆盖 | `backend/.env` 或 `.env.local` 填 `YF_MODEL_MODE=live` + `YF_MODEL_*` | 平台不可用时回退到 env |
+| 检查当前状态 | `GET /api/amazon/llm/status`（可加 `?profile=advice|listing|material|compliance`），返回 `mode`、`source=platform/env`、模型名与 `available` | — |
+
+G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listing` / `model_material` / `model_compliance` 逐级回退：项目配置 → default 项目 → `backend/.env`。
+
+### 技术选型与取舍
+
+| 选择 | 原因 | 代价 / 后续 |
+|---|---|---|
+| FastAPI + LangGraph | Gate、断点恢复、失败重试、可单测 | 状态机与契约维护成本更高 |
+| SQLite 本地库 | clone 即跑，演示记录可整套入库 | 多实例写并发有限，生产换 MySQL/PG |
+| MCP 中台统一治理 | 鉴权、审计、限流、截断只做一次 | 多一跳网络与运维成本 |
+| BM25 + 词频余弦 | 无 Key/无向量库也能检索 | 非语义检索，后续可换 Embedding |
+| 本地存储 + 可切 TOS | 离线可演示，素材随仓库提供 | 多实例需共享存储 |
+| 内存锁默认、Redis 可选 | 单机零依赖，多实例一个开关 | 需要运维保障 Redis |
+
+### 已完成 / 未完成
+
+**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流。
+
+**未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库与 Embedding、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、治理 Job 定时任务、配置发布审批、配额与成本统计。
+
+### 文档索引
+
+- [系统架构说明（含 AI 参与与人工检查）](docs/13_系统架构说明.md)
+- [演示脚本](docs/03_演示脚本.md) · [团队协作与权限](docs/11_团队协作与权限.md) · [多实例部署](docs/12_多实例部署.md)
+- [项目计划与步骤](docs/00_项目计划书_步骤书.md) · [JD 覆盖矩阵](docs/01_JD覆盖矩阵.md) · [功能清单](docs/04_功能清单.md)
+
 ## 当前状态
 
 - [x] 参考项目下载与分析（8 个）
@@ -395,13 +459,30 @@ YF_MODEL_MODE=mock              # mock | live
 YF_MODEL_BASE_URL=              # OpenAI 兼容地址，如 MiMo/Qwen
 YF_MODEL_API_KEY=
 YF_MODEL_NAME=
+YF_PROJECT=default              # 按项目管理台里的上游/模型配置
 YF_RETRIEVAL_BACKEND=local      # local | milvus
 YF_MILVUS_URI=http://127.0.0.1:19530
 YF_OBJECT_STORE=local           # local | tos
 YF_MCP_PLATFORM_URL=http://127.0.0.1:8190/mcp
 YF_MCP_PLATFORM_TOKEN=yf_mcp_dev_token
 YF_MCP_PLATFORM_TIMEOUT=20
+YF_LOCK_BACKEND=memory          # memory | redis（多实例）
+YF_REDIS_URL=redis://127.0.0.1:6379/0
 ```
+
+MCP 中台（`mcp-platform/src/main/resources/application.yml`，完整示例见 `mcp-platform/deploy/.env.example`）：
+
+```ini
+BEAR_MYSQL_URL=jdbc:mysql://127.0.0.1:3306/yf_listing_mcp?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+BEAR_MYSQL_USERNAME=root
+BEAR_MYSQL_PASSWORD=root
+BEAR_CLUSTER_BACKEND=memory     # memory | redis（多实例锁与共享限流）
+BEAR_REDIS_HOST=127.0.0.1
+BEAR_REDIS_PORT=6379
+BEAR_TOOL_RESULT_MAX_CHARS=8000 # 工具结果截断
+```
+
+多实例切换与 Redis key 约定见 [多实例部署](docs/12_多实例部署.md)。
 
 ## 目录
 
