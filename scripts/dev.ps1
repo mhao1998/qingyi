@@ -90,7 +90,7 @@ function Restore-DemoRecords {
   if ((Test-Path $demoCheckpoints) -and -not (Test-Path $checkpoints)) {
     Copy-Item $demoCheckpoints $checkpoints
   }
-  Write-Output '演示记录  已从 data\demo 恢复（最近 20 条任务 + 断点）'
+  Write-Output '演示记录  已从 data\demo 恢复（精选演示任务 + 断点）'
 }
 
 function Get-PortOwner([int]$Port) {

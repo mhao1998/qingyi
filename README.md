@@ -16,7 +16,7 @@
 | 配置示例 | `backend/.env.example`、`mcp-platform/deploy/.env.example` |
 | 演示记录与素材 | `data/demo/app.db`、`data/demo/checkpoints.db`、`data/objects/` |
 | 架构说明 | [docs/13_系统架构说明.md](docs/13_系统架构说明.md) |
-| 演示脚本 | [docs/03_演示脚本.md](docs/03_演示脚本.md)、`scripts/demo_golden.py` |
+| 演示脚本 | [docs/03_演示脚本.md](docs/03_演示脚本.md)、[docs/14_10分钟演示脚本.md](docs/14_10分钟演示脚本.md)、`scripts/demo_golden.py` |
 
 ### 本地运行
 
@@ -31,7 +31,7 @@ cd frontend; npm install; cd ..\mcp-platform\admin-web; npm install; cd ..\..
 
 - 工作台 http://127.0.0.1:5173 ，MCP 管理台 http://127.0.0.1:5174（`demo-admin / admin123`）
 - `.\scripts\dev.ps1 status` 看端口与健康；日志在 `data/logs/`
-- clone 后 `data/app.db` 不存在时，首次启动会自动恢复最近 20 条演示任务与断点
+- clone 后 `data/app.db` 不存在时，首次启动会自动恢复 6 条精选演示任务与断点
 
 ### Mock / Live 切换
 
@@ -66,7 +66,7 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 ### 文档索引
 
 - [系统架构说明（含 AI 参与与人工检查）](docs/13_系统架构说明.md)
-- [演示脚本](docs/03_演示脚本.md) · [团队协作与权限](docs/11_团队协作与权限.md) · [多实例部署](docs/12_多实例部署.md)
+- [演示脚本](docs/03_演示脚本.md) · [10 分钟现场演示脚本](docs/14_10分钟演示脚本.md) · [团队协作与权限](docs/11_团队协作与权限.md) · [多实例部署](docs/12_多实例部署.md)
 - [项目计划与步骤](docs/00_项目计划书_步骤书.md) · [JD 覆盖矩阵](docs/01_JD覆盖矩阵.md) · [功能清单](docs/04_功能清单.md)
 
 ## 当前状态
@@ -327,7 +327,7 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 
 仓库自带演示记录，clone 后首次启动会自动恢复：
 
-- `data/demo/app.db`：最近 20 条任务（含黄金演示的 G1 任务与 COMPLETED 成果页）
+- `data/demo/app.db`：6 条精选任务（黄金演示的 G1 任务、COMPLETED 成果页 + 4 条示例）
 - `data/demo/checkpoints.db`：这些任务的 LangGraph 断点，可继续执行
 - `data/objects/`：演示素材图片（占位图 + 上传图）
 

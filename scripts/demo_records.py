@@ -2,8 +2,11 @@
 
 开发机导出（把当前演示数据固化进仓库）：
     py -3.11 scripts/demo_records.py export --latest 20
-    → data/demo/app.db          最近 20 条任务及关联数据（Gate / Listing / 审核 / 证据）
+    → data/demo/app.db          默认最近 20 条任务及关联数据（Gate / Listing / 审核 / 证据）
     → data/demo/checkpoints.db  这些任务对应的 LangGraph 断点，支持继续执行
+
+演示用精选任务（避免测试任务混进列表）：
+    py -3.11 scripts/demo_records.py export --keep-ids "task_dcc624dcefe1,task_f2b356a1ff12"
 
 clone 后恢复（dev.ps1 首次启动也会自动执行）：
     py -3.11 scripts/demo_records.py restore
@@ -61,24 +64,38 @@ def _size_mb(path: Path) -> str:
     return f"{path.stat().st_size / 1024 / 1024:.2f} MB"
 
 
-def export(latest: int) -> None:
+def export(latest: int, keep_ids: list[str] | None = None,
+           exclude_status: set[str] | None = None) -> None:
     if not APP_DB.exists():
         raise SystemExit(f"未找到 {APP_DB}，请先启动后端并生成演示数据")
+    if keep_ids:
+        _validate_keep_ids(keep_ids)
 
     _backup(APP_DB, DEMO_APP_DB)
     conn = sqlite3.connect(DEMO_APP_DB)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA foreign_keys=OFF")
-        keep = [
-            row["id"]
-            for row in conn.execute(
-                "SELECT id FROM listing_task ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ?",
-                (latest,),
-            )
-        ]
+        if keep_ids:
+            keep = list(keep_ids)
+        else:
+            where = ""
+            params: list[object] = []
+            if exclude_status:
+                marks = ",".join("?" for _ in exclude_status)
+                where = f"WHERE status NOT IN ({marks})"
+                params.extend(sorted(exclude_status))
+            params.append(latest)
+            keep = [
+                row["id"]
+                for row in conn.execute(
+                    f"SELECT id FROM listing_task {where} "
+                    "ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ?",
+                    params,
+                )
+            ]
         if not keep:
-            raise SystemExit("当前数据库没有任务，无法导出演示记录")
+            raise SystemExit("没有符合条件的任务，无法导出演示记录")
         marks = _placeholders(keep)
         for table in _tables(conn):
             if "task_id" in _columns(conn, table):
@@ -110,6 +127,17 @@ def export(latest: int) -> None:
         print(f"断点快照 {DEMO_CHECKPOINTS_DB.relative_to(ROOT)}：{_size_mb(DEMO_CHECKPOINTS_DB)}")
 
 
+def _validate_keep_ids(keep_ids: list[str]) -> None:
+    source = sqlite3.connect(APP_DB)
+    try:
+        existing = {row[0] for row in source.execute("SELECT id FROM listing_task")}
+    finally:
+        source.close()
+    missing = [task_id for task_id in keep_ids if task_id not in existing]
+    if missing:
+        raise SystemExit("任务不存在：" + ", ".join(missing))
+
+
 def restore(force: bool = False) -> None:
     restored: list[str] = []
     for demo_path, target_path in ((DEMO_APP_DB, APP_DB), (DEMO_CHECKPOINTS_DB, CHECKPOINTS_DB)):
@@ -134,12 +162,18 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     export_parser = sub.add_parser("export", help="把当前数据导出到 data/demo")
     export_parser.add_argument("--latest", type=int, default=20, help="保留最近 N 条任务，默认 20")
+    export_parser.add_argument("--keep-ids", help="逗号分隔的任务 ID；指定后忽略 --latest")
+    export_parser.add_argument("--exclude-status", help="逗号分隔的状态，例如 CANCELLED,FAILED")
     restore_parser = sub.add_parser("restore", help="从 data/demo 恢复到 data")
     restore_parser.add_argument("--force", action="store_true", help="覆盖已有数据库")
     args = parser.parse_args()
 
     if args.command == "export":
-        export(max(1, args.latest))
+        keep_ids = [item.strip() for item in (args.keep_ids or "").split(",") if item.strip()]
+        exclude_status = {
+            item.strip().upper() for item in (args.exclude_status or "").split(",") if item.strip()
+        }
+        export(max(1, args.latest), keep_ids or None, exclude_status or None)
     else:
         restore(args.force)
     return 0
