@@ -409,6 +409,19 @@ export default function TaskDetailPage() {
     }
   };
 
+  const switchSupplier = async (supplierId: string) => {
+    try {
+      await api.updateTaskBrief(taskId, {
+        supplier_id: supplierId,
+        reason: 'G2 切换供应商',
+      });
+      message.success('已切换供应商，成本与 MOQ 已重算');
+      await load();
+    } catch (error: any) {
+      message.error(errorText(error, '切换供应商失败'));
+    }
+  };
+
   const materialNodeStatus = (node: string) => {
     if (node === 'analyze_material_needs' && materials.length) return '完成';
     if (node === 'match_materials' && materials.length) return '完成';
@@ -486,7 +499,11 @@ export default function TaskDetailPage() {
         nextNodes={stateResponse?.next}
       />
       <OpportunityCards candidates={candidates} brief={brief} />
-      <SupplierComparisonCard comparison={values.supplier_comparison} />
+      <SupplierComparisonCard
+        comparison={values.supplier_comparison}
+        canSwitch={gate === 'G2'}
+        onSwitch={switchSupplier}
+      />
     </Space>
   );
 

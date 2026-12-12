@@ -104,6 +104,7 @@ from .skills.listing.keyword_research import KeywordPlan
 from .skills.material.matching import regenerate_need
 from .skills.ops import ad_diagnosis, review_analysis
 from .skills.registry import list_skills as list_skill_registry
+from .skills.selection import product_strategy
 from .services.agent_router import list_intents as list_agent_intents, route as route_agent
 
 
@@ -1747,6 +1748,7 @@ class BriefUpdatePayload(BaseModel):
     target_margin: float | None = Field(default=None, ge=0, le=1)
     core_selling_point: str | None = Field(default=None, min_length=1, max_length=300)
     secondary_points: list[str] | None = Field(default=None, min_length=3, max_length=5)
+    supplier_id: str | None = Field(default=None, min_length=1, max_length=64)
     reason: str = Field(default="", max_length=200)
 
 
@@ -1782,6 +1784,32 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
             updates["secondary_points"] = [
                 str(item).strip() for item in updates["secondary_points"] if str(item).strip()
             ]
+
+        # 换供应商：按同一套公式重算成本表、盈亏平衡、毛利、MOQ 与交期
+        comparison_raw = current["state"].get("supplier_comparison") or {}
+        comparison_updates: dict[str, Any] = {}
+        supplier_id = updates.pop("supplier_id", None)
+        if supplier_id:
+            quotes = comparison_raw.get("quotes") or []
+            quote = next(
+                (item for item in quotes if item.get("supplier_id") == supplier_id), None
+            )
+            if quote is None:
+                raise HTTPException(status_code=422, detail="supplier_id 不在本次比价里")
+            try:
+                updates.update(product_strategy.reprice_with_supplier(brief_raw, quote))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            comparison_updates = {
+                "recommended_supplier_id": supplier_id,
+                "reason": (
+                    f"人工改用 {quote.get('name')}：报价+运费 "
+                    f"{float(quote['price']) + float(quote['shipping_cost']):.2f} "
+                    f"{quote.get('currency') or 'CNY'}，MOQ {quote['moq']}，"
+                    f"交期 {quote['lead_time_days']} 天。"
+                ),
+            }
+
         if not updates:
             raise HTTPException(status_code=400, detail="empty_update")
 
@@ -1806,7 +1834,10 @@ def update_task_brief(task_id: str, payload: BriefUpdatePayload, request: Reques
                 detail=f"方案校验失败：{first.get('msg', '字段不合法')}",
             ) from exc
 
-        get_service().update_values(task_id, {"product_brief": brief.model_dump(mode="json")})
+        next_values: dict[str, Any] = {"product_brief": brief.model_dump(mode="json")}
+        if comparison_updates:
+            next_values["supplier_comparison"] = {**comparison_raw, **comparison_updates}
+        get_service().update_values(task_id, next_values)
         graph_repo.record_event(
             task_id,
             "gate_g2",

@@ -1,6 +1,6 @@
 /** 详情页「概览与 Gate」页签里的信息卡片，数据由详情的 state 响应透传。 */
 import { useMemo } from 'react';
-import { Alert, Card, Col, Descriptions, Divider, Empty, Row, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Row, Space, Table, Tag, Typography } from 'antd';
 import { complianceStatusLabel, taskStatusLabel } from '../../status';
 import { GATE_NAMES } from '../../task-progress';
 import type {
@@ -388,12 +388,16 @@ export function CheckpointCard({
 
 export function SupplierComparisonCard({
   comparison,
+  canSwitch,
+  onSwitch,
 }: {
   comparison?: {
     quotes?: Array<Record<string, any>>;
     recommended_supplier_id?: string;
     reason?: string;
   };
+  canSwitch?: boolean;
+  onSwitch?: (supplierId: string) => void;
 }) {
   const quotes = comparison?.quotes || [];
   const recommended = comparison?.recommended_supplier_id;
@@ -438,6 +442,22 @@ export function SupplierComparisonCard({
             render: (_, record: any) =>
               Number(record.price || 0) + Number(record.shipping_cost || 0),
           },
+          ...(canSwitch && onSwitch
+            ? [
+                {
+                  title: '操作',
+                  width: 90,
+                  render: (_: unknown, record: any) =>
+                    record.supplier_id === recommended ? (
+                      <Tag color="green">已采用</Tag>
+                    ) : (
+                      <Button size="small" onClick={() => onSwitch(record.supplier_id)}>
+                        采用
+                      </Button>
+                    ),
+                },
+              ]
+            : []),
         ]}
       />
       {comparison?.reason ? (

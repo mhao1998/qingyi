@@ -288,3 +288,41 @@ def build_brief(
         ),
     )
     return brief, comparison
+
+
+def reprice_with_supplier(brief: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
+    """换供应商后按同一套公式重算成本表、盈亏平衡价、毛利、MOQ 与交期。
+
+    目标价保持人工设定值；成本高于目标价时抛错，让调用方提示先调价。
+    """
+
+    target_price = float(brief.get("target_price") or 0)
+    if target_price <= 0:
+        raise ValueError("缺少目标价，无法重算成本")
+
+    product_cost = float(quote["price"]) / USD_CNY
+    shipping_cost = float(quote["shipping_cost"]) / USD_CNY
+    commission = target_price * COMMISSION_PCT
+    ads = target_price * ADS_PCT
+    returns = target_price * RETURNS_PCT
+    total_cost = product_cost + shipping_cost + commission + FBA_FEE + ads + returns
+    margin = (target_price - total_cost) / target_price
+    if margin < 0:
+        raise ValueError("该供应商成本高于当前目标价，请先调整目标价")
+
+    break_even = (product_cost + shipping_cost + FBA_FEE) / (1 - COMMISSION_PCT - RETURNS_PCT)
+    return {
+        "cost_breakdown": CostBreakdown(
+            product=round2(product_cost),
+            shipping=round2(shipping_cost),
+            commission=round2(commission),
+            fba=FBA_FEE,
+            ads=round2(ads),
+            returns=round2(returns),
+            tax=0.0,
+        ).model_dump(),
+        "break_even_price": min(round2(break_even), target_price),
+        "target_margin": round(margin, 4),
+        "moq": int(quote["moq"]),
+        "lead_time_days": int(quote["lead_time_days"]),
+    }

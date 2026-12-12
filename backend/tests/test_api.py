@@ -340,6 +340,51 @@ class TaskFlowApiTest(unittest.TestCase):
         self.assertGreaterEqual(len(brief["secondary_points"]), 3)
         self.assertNotIn("待补充", brief["target_user"])
 
+    def test_switch_supplier_reprices_brief(self) -> None:
+        created = self.client.post(
+            "/api/tasks",
+            json={
+                "platform": "amazon",
+                "site": "US",
+                "locale": "en-US",
+                "category": "home",
+                "data_source": "FIXTURE",
+                "product_name": "Foldable Storage Box 60L",
+            },
+        )
+        task_id = created.json()["id"]
+        self.client.post(f"/api/tasks/{task_id}/run")
+        self._approve_g1(task_id)
+
+        body = self.client.get(f"/api/tasks/{task_id}/state").json()
+        brief = body["state"]["product_brief"]
+        comparison = body["state"]["supplier_comparison"]
+        current = comparison["recommended_supplier_id"]
+        other = next(q for q in comparison["quotes"] if q["supplier_id"] != current)
+
+        updated = self.client.put(
+            f"/api/tasks/{task_id}/brief",
+            json={"supplier_id": other["supplier_id"], "reason": "换报价更稳的供应商"},
+        )
+        self.assertEqual(updated.status_code, 200)
+        state = updated.json()["state"]
+        next_brief = state["product_brief"]
+        self.assertEqual(next_brief["version"], brief["version"] + 1)
+        self.assertEqual(next_brief["moq"], other["moq"])
+        self.assertEqual(next_brief["lead_time_days"], other["lead_time_days"])
+        self.assertAlmostEqual(
+            next_brief["cost_breakdown"]["product"], round(other["price"] / 7.2, 2), places=2
+        )
+        self.assertEqual(state["supplier_comparison"]["recommended_supplier_id"], other["supplier_id"])
+
+    def test_switch_supplier_requires_comparison(self) -> None:
+        task_id = self._create_and_run()
+        self._approve_g1(task_id)
+        denied = self.client.put(
+            f"/api/tasks/{task_id}/brief", json={"supplier_id": "sup_001"}
+        )
+        self.assertEqual(denied.status_code, 422)
+
     def test_duplicate_gate_resume_rejected(self) -> None:
         task_id = self._create_and_run()
         state = self.client.get(f"/api/tasks/{task_id}/state").json()
