@@ -75,6 +75,8 @@ services:
       BEAR_TOOL_RERANK_API_KEY: ${BEAR_TOOL_RERANK_API_KEY:-}
     volumes:
       - mcp-data:/app/data
+      # 演示 Resource 正文随仓库提供；挂到本地对象存储目录，clone 后正文可直接读取
+      - ./mcp-platform/docs/resources:/app/data/tos/resource/10001:ro
     ports:
       - "8190:8190"
     depends_on:
