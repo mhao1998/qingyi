@@ -341,7 +341,7 @@ py -3.11 -m app.eval.retrieval_eval --extended --upgrade     # 额外跑在线 e
 
 ## 架构一句话
 
-FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务 Agent 和 4 个 Gate；只有素材匹配是独立 RAG 子图；SQLite 存业务数据和 Checkpoint；前端用 React + AntD 做工作台；MCP 平台用 Spring Boot 做工具治理，通过 `/api/mcp/*` 调用 Python 业务服务。
+FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务 Agent 和 4 个 Gate；只有素材匹配是独立 RAG 子图；SQLite 存业务数据和 Checkpoint；前端用 React + AntD 做工作台；MCP 平台用 Spring Boot 做工具治理，通过 `/api/mcp/*` 调用 Python 业务服务。两层网关各管一段：业务侧由 nginx 业务网关（8020）轮询两个 FastAPI 实例，MCP 侧由粘滞网关（8192）把同一 `Mcp-Session-Id` 固定到同一 MCP 实例。
 
 ```text
 选品洞察 → G1 选题确认 → 产品方案/成本 → G2 方案确认
@@ -387,8 +387,10 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 
 ```powershell
 docker compose up --build
-# 前端 5173 / 后端 8010 / MCP 平台 8190 / MySQL 3307 / Redis 6380
+# 前端 5173 / 业务网关 8020 / 后端实例 8010 + 8011 / MCP 平台 8190 / MySQL 3307 / Redis 6380
 ```
+
+- 业务后端跑两个实例（8010 / 8011），前端与 MCP 中台统一经 `business-gateway:8020` 轮询进入，响应头 `X-Upstream` 可看请求实际落到哪台；两个实例共用 `./data` 与 Redis 任务锁（`YF_LOCK_BACKEND=redis`）；
 
 - MySQL 容器首次启动自动建库并导入 `mysql-init.sql` + `mysql-demo-records.sql`，不再手工执行 SQL；
 - MySQL / Redis 端口错开到 3307 / 6380，避免和本机已有实例冲突（容器内仍走服务名 3306 / 6379）；

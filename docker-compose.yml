@@ -1,5 +1,7 @@
 # 一条命令起全栈：docker compose up --build
-# 前端 5173 / 后端 8010 / MCP 平台 8190 / MySQL 3307 / Redis 6380
+# 前端 5173 / 业务网关 8020 / 后端实例 8010 + 8011 / MCP 平台 8190 / MySQL 3307 / Redis 6380
+# 前端与 MCP 中台都经 business-gateway 进业务后端，两个实例 least_conn 轮询；
+# MCP 多实例（8190/8191）另由 nginx 粘滞网关负责，见 docs/12_多实例部署.md。
 # 首次启动自动建库并导入演示记录（mysql-init.sql + mysql-demo-records.sql），无需手工建库。
 # 业务数据落在宿主机 ./data，MySQL/Redis 落在命名卷；重建容器不丢数据。
 # 想重置数据库：docker compose down -v 后再 up。
@@ -59,7 +61,8 @@ services:
       BEAR_CLUSTER_BACKEND: ${BEAR_CLUSTER_BACKEND:-redis}
       BEAR_REDIS_HOST: redis
       BEAR_REDIS_PORT: "6379"
-      YF_AGENT_BASE_URL: http://backend:8000
+      # MCP 中台回调业务后端时也走业务网关，与前端同一条入口
+      YF_AGENT_BASE_URL: http://business-gateway:8080
       # 工具检索的稠密层：hashing（离线，默认）| openai（兼容 /embeddings）| none
       BEAR_TOOL_EMBEDDING_PROVIDER: ${BEAR_TOOL_EMBEDDING_PROVIDER:-hashing}
       BEAR_TOOL_EMBEDDING_BASE_URL: ${BEAR_TOOL_EMBEDDING_BASE_URL:-https://api.openai.com/v1}
@@ -88,7 +91,7 @@ services:
         # 官方 PyPI 不稳定时可覆盖，例如 https://mirrors.aliyun.com/pypi/simple/
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
     image: qingyi-backend:local
-    environment:
+    environment: &backend-env
       YF_APP_ENV: docker
       YF_AUTH_ENABLED: "true"
       YF_AUTH_SECRET: ${YF_AUTH_SECRET:-change-me-in-production}
@@ -127,12 +130,48 @@ services:
       - redis
     restart: unless-stopped
 
+  # 业务后端第二实例：与 backend 共用镜像、环境变量与宿主 ./data（同一 SQLite/WAL 文件）
+  # 启动晚于 backend 健康检查，避免两个实例同时 seed
+  backend-2:
+    image: qingyi-backend:local
+    environment:
+      <<: *backend-env
+    volumes:
+      - ./data:/data
+    ports:
+      - "8011:8000"
+    depends_on:
+      backend:
+        condition: service_healthy
+      mcp-platform:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 业务网关：前端与 MCP 中台统一从这里进后端，least_conn 轮询两个实例
+  business-gateway:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./deploy/business-gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8020:8080"
+    depends_on:
+      - backend
+      - backend-2
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend
     image: qingyi-frontend:local
     depends_on:
-      - backend
+      - business-gateway
     ports:
       - "5173:80"
     restart: unless-stopped
