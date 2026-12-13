@@ -41,6 +41,20 @@ docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中�
 | ![任务详情与 Gate](./docs/screenshots/task_detail_tabs.png) | ![选品采集池](./docs/screenshots/selection_sites.png) |
 | ![Amazon 上架包](./docs/screenshots/amazon_listing.png) | ![MCP 工具目录](./docs/screenshots/mcp_tools.png) |
 
+## MCP 中台管理台
+
+上一组是运营工作台；工具侧的鉴权、配置与审计在独立管理台里，随 `mcp-platform` 容器一起启动（http://127.0.0.1:8190 ，`demo-admin / admin123`）。
+
+| | |
+|---|---|
+| ![概览：治理状态与最近调用](./docs/screenshots/mcp_admin_dashboard.png) | ![Token 与能力选择：角色与域 scope](./docs/screenshots/mcp_admin_tokens.png) |
+| ![Tool 治理：相似度召回 + 规则判定](./docs/screenshots/mcp_admin_governance.png) | ![调用审计：入参、结果、状态与耗时](./docs/screenshots/mcp_admin_audit.png) |
+
+- **概览**：用户 / 角色 / 有效 Token / 启用请求 / 动态工具 / 今日调用六个指标，下方是最近 100 条调用。
+- **Token 与能力选择**：每个 Token 单独勾选可访问的 Tool / Prompt / Resource，并绑定域 scope（catalog / sourcing / compliance / market / platform）。
+- **Tool 治理**：定时扫描工具快照，向量相似度召回 + 规则判定；示例里 `product_search` 与 `product_search_v2` 相似度 0.9238 被判为疑似重复，合并与下线仍由人工确认。
+- **调用审计**：每次 Tool / Prompt / Resource 调用的入参、返回摘要、状态与耗时，可按名称、类型、用户检索。
+
 ## 核心能力
 
 1. **业务主线 + 4 个 Gate**：选品洞察 → 产品方案/成本 → Listing 创作 → 素材匹配 → 合规审核 → 上架包导出；G1–G4 人工放行，任务中断可从 checkpoint 恢复，同一动作重复提交幂等。
