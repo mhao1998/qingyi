@@ -96,6 +96,11 @@ public class ToolCatalogTools {
         return CATALOG.stream().map(ToolMeta::domain).distinct().sorted().toList();
     }
 
+    /** 只读目录快照，供离线治理 Job 扫描（不参与检索排序）。 */
+    public static List<ToolMeta> catalog() {
+        return CATALOG;
+    }
+
     private static final double K1 = 1.2;
     private static final double B = 0.75;
     /** 名称与标签在文档里重复几次，等价于字段加权，比额外加常量更稳定。 */

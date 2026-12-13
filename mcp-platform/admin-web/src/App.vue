@@ -192,9 +192,9 @@ const studioPages = ['studioHome', 'studioSkills', 'studioSkillEdit', 'studioToo
 const sharePages = [...communityPages, ...studioPages]
 const isSharePage = computed(() => sharePages.includes(page.value))
 const isCommunityPage = computed(() => communityPages.includes(page.value))
-const navSections = { dashboard: '概览', users: '系统治理', roles: '系统治理', tokens: '访问控制', requests: '能力展示', dataSources: '能力展示', upstreamApis: '能力展示', resources: '资源', tools: '能力展示', audits: '运行观测', shareHome: '首页', shareSkills: 'Skills 社区', shareTools: 'MCP Tools', sharePrompts: 'MCP Prompts', shareResources: 'MCP Resources', shareApis: 'API 能力', shareConfig: '我的MCP配置', shareTokens: 'Token 管理', studioHome: '首页', studioSkills: 'Skills 创作', studioTools: 'Tools 创作', studioPrompts: 'Prompts 创作', studioResources: 'Resources 创作', studioApis: 'API 创作' }
-const title = computed(() => ({ dashboard:'运行概览', users:'用户', roles:'角色与能力权限', tokens:'Token 与能力选择', requests:'请求配置', dataSources:'数据源', upstreamApis:'上游 API', resources:'资源', tools:'动态工具', audits:'调用审计', shareHome:'发现优质 AI 能力', shareSkills:'Skills 社区', shareTools:'MCP Tools', sharePrompts:'MCP Prompts', shareResources:'MCP Resources', shareApis:'API 能力', shareConfig:'我的MCP配置', shareTokens:'Token 管理', studioHome:'创作空间', studioSkills:'Skills 创作', studioSkillEdit:'新建 Skill', studioTools:'Tools 创作', studioToolEdit:'新建 Tool', studioPrompts:'Prompts 创作', studioPromptEdit:'新建 Prompt', studioResources:'Resources 创作', studioResourceEdit:'新建 Resource', studioApis:'API 创作', studioApiEdit:'新建 API' })[page.value])
-const desc = computed(() => ({ dashboard:'当前数据库中的 MCP 治理状态', users:'角色是工具和 Prompt 权限上限，用户通过角色获得资格', roles:'角色决定资格上限，Tool、Prompt、Resource 都在这里授权', tokens:'每把 Token 单独选择要暴露和实际允许使用的 Tool / Prompt / Resource', requests:'展示动态工具可引用的企业请求配置；完整创作在创作空间完成', dataSources:'维护外部数据库连接配置，为后续 query_data_source 和动态 Tool runSql 提供受控数据入口', upstreamApis:'统一维护上游 MCP 数据源与 Agent 模型；每个 Agent 一行（model_listing / model_material / model_compliance / model_advice），地址留空表示跟随默认 model，保存后业务服务 30 秒内生效', resources:'展示已创建的 MCP Resource，发布并授权后可通过 resources/list 和 resources/read 读取', tools:'这里只展示已发布的动态工具；创建与编辑在创作空间完成', audits:'保留每一次 MCP Tool / Prompt / Resource 调用的结果摘要与耗时', shareHome:'公开资源会先进入社区，被团队发现、复用，再进入 Token 配置链路。', shareSkills:'浏览已公开的 Skill，Agent 可通过 get_skill 安装使用。', shareTools:'浏览已公开的 MCP Tool。能否调用仍由角色权限和 Token 工具选择决定。', sharePrompts:'浏览已公开的 MCP Prompt 模板。能否获取仍由角色权限和 Token Prompt 选择决定。', shareResources:'浏览已公开的 MCP Resource。能否读取仍由角色权限和 Token Resource 选择决定。', shareApis:'浏览已公开的 API 配置，它们是动态 Tool 编排时可复用的基础能力。', shareConfig:'选择一把 Token，配置它实际暴露的 Tool、Prompt 和 Resource，并一键安装到客户端。', shareTokens:'每个人可以创建多把自己的 MCP Token，用于不同客户端、项目或环境。', studioHome:'创作 Skills、Tools、Prompts、Resources、API，分享到社区', studioSkills:'上传 Markdown Skill，让 Agent 通过 get_skill 安装到本地客户端', studioSkillEdit:'上传 SKILL.md 并维护 Skill ID、名称、描述和发布状态', studioTools:'把已接入的 API 配置包装成 AI Agent 可见和可调用的 MCP Tool', studioToolEdit:'编写工具描述、入参 Schema 和 Groovy 脚本，调试通过后发布上线', studioPrompts:'沉淀企业工作流模板，指导 Agent 按标准流程使用工具', studioPromptEdit:'编写 Prompt 模板、参数和建议工具，预览渲染后发布', studioResources:'上传 Markdown 资源，让 Agent 通过 resources/list 和 resources/read 读取企业知识片段', studioResourceEdit:'上传 Markdown 文件并维护 Resource URI、名称、描述和发布状态', studioApis:'创建外部 HTTP API 配置，调试通过后发布给后续动态工具使用', studioApiEdit:'配置外部 HTTP API，保存并调试真实响应' })[page.value])
+const navSections = { dashboard: '概览', users: '系统治理', roles: '系统治理', tokens: '访问控制', requests: '能力展示', dataSources: '能力展示', upstreamApis: '能力展示', resources: '资源', tools: '能力展示', toolGovernance: '运行观测', audits: '运行观测', shareHome: '首页', shareSkills: 'Skills 社区', shareTools: 'MCP Tools', sharePrompts: 'MCP Prompts', shareResources: 'MCP Resources', shareApis: 'API 能力', shareConfig: '我的MCP配置', shareTokens: 'Token 管理', studioHome: '首页', studioSkills: 'Skills 创作', studioTools: 'Tools 创作', studioPrompts: 'Prompts 创作', studioResources: 'Resources 创作', studioApis: 'API 创作' }
+const title = computed(() => ({ dashboard:'运行概览', users:'用户', roles:'角色与能力权限', tokens:'Token 与能力选择', requests:'请求配置', dataSources:'数据源', upstreamApis:'上游 API', resources:'资源', tools:'动态工具', toolGovernance:'Tool 治理', audits:'调用审计', shareHome:'发现优质 AI 能力', shareSkills:'Skills 社区', shareTools:'MCP Tools', sharePrompts:'MCP Prompts', shareResources:'MCP Resources', shareApis:'API 能力', shareConfig:'我的MCP配置', shareTokens:'Token 管理', studioHome:'创作空间', studioSkills:'Skills 创作', studioSkillEdit:'新建 Skill', studioTools:'Tools 创作', studioToolEdit:'新建 Tool', studioPrompts:'Prompts 创作', studioPromptEdit:'新建 Prompt', studioResources:'Resources 创作', studioResourceEdit:'新建 Resource', studioApis:'API 创作', studioApiEdit:'新建 API' })[page.value])
+const desc = computed(() => ({ dashboard:'当前数据库中的 MCP 治理状态', users:'角色是工具和 Prompt 权限上限，用户通过角色获得资格', roles:'角色决定资格上限，Tool、Prompt、Resource 都在这里授权', tokens:'每把 Token 单独选择要暴露和实际允许使用的 Tool / Prompt / Resource', requests:'展示动态工具可引用的企业请求配置；完整创作在创作空间完成', dataSources:'维护外部数据库连接配置，为后续 query_data_source 和动态 Tool runSql 提供受控数据入口', upstreamApis:'统一维护上游 MCP 数据源与 Agent 模型；每个 Agent 一行（model_listing / model_material / model_compliance / model_advice），地址留空表示跟随默认 model，保存后业务服务 30 秒内生效', resources:'展示已创建的 MCP Resource，发布并授权后可通过 resources/list 和 resources/read 读取', tools:'这里只展示已发布的动态工具；创建与编辑在创作空间完成', toolGovernance:'离线治理：定时扫描工具目录，用相似度召回 + 规则判断发现重复或能力重叠的工具对，合并与下线仍由人工决定', audits:'保留每一次 MCP Tool / Prompt / Resource 调用的结果摘要与耗时', shareHome:'公开资源会先进入社区，被团队发现、复用，再进入 Token 配置链路。', shareSkills:'浏览已公开的 Skill，Agent 可通过 get_skill 安装使用。', shareTools:'浏览已公开的 MCP Tool。能否调用仍由角色权限和 Token 工具选择决定。', sharePrompts:'浏览已公开的 MCP Prompt 模板。能否获取仍由角色权限和 Token Prompt 选择决定。', shareResources:'浏览已公开的 MCP Resource。能否读取仍由角色权限和 Token Resource 选择决定。', shareApis:'浏览已公开的 API 配置，它们是动态 Tool 编排时可复用的基础能力。', shareConfig:'选择一把 Token，配置它实际暴露的 Tool、Prompt 和 Resource，并一键安装到客户端。', shareTokens:'每个人可以创建多把自己的 MCP Token，用于不同客户端、项目或环境。', studioHome:'创作 Skills、Tools、Prompts、Resources、API，分享到社区', studioSkills:'上传 Markdown Skill，让 Agent 通过 get_skill 安装到本地客户端', studioSkillEdit:'上传 SKILL.md 并维护 Skill ID、名称、描述和发布状态', studioTools:'把已接入的 API 配置包装成 AI Agent 可见和可调用的 MCP Tool', studioToolEdit:'编写工具描述、入参 Schema 和 Groovy 脚本，调试通过后发布上线', studioPrompts:'沉淀企业工作流模板，指导 Agent 按标准流程使用工具', studioPromptEdit:'编写 Prompt 模板、参数和建议工具，预览渲染后发布', studioResources:'上传 Markdown 资源，让 Agent 通过 resources/list 和 resources/read 读取企业知识片段', studioResourceEdit:'上传 Markdown 文件并维护 Resource URI、名称、描述和发布状态', studioApis:'创建外部 HTTP API 配置，调试通过后发布给后续动态工具使用', studioApiEdit:'配置外部 HTTP API，保存并调试真实响应' })[page.value])
 const studioApiStats = computed(() => {
   const all = rows.value.length
   const online = rows.value.filter(item => Number(item.publishStatus) !== 0).length
@@ -565,6 +565,9 @@ const dataColumns = computed(() => columns.value.map(([dataIndex,title]) => ({
 
 function pageFromPath() {
   const path = window.location.pathname
+  if (path === '/tool-governance') {
+    return 'toolGovernance'
+  }
   if (path === '/share/studio/skills') {
     return 'studioSkills'
   }
@@ -646,6 +649,7 @@ function pathForPage(key) {
     studioResourceEdit: '/share/studio/resources/edit',
     studioApis: '/share/studio/apis',
     studioApiEdit: '/share/studio/apis/edit',
+    toolGovernance: '/tool-governance',
     dashboard: '/admin'
   }[key] || '/admin'
 }
@@ -1101,6 +1105,46 @@ function userRoleLabel(userId) {
   }).join('，')
 }
 
+const governanceSummary = ref({ tools: [], pending: 0, ignored: 0, enabled: true })
+const governanceFindings = ref([])
+const governanceScanning = ref(false)
+
+function verdictLabel(text) {
+  return ({ DUPLICATE: '重复', LIKELY_DUPLICATE: '疑似重复', REVIEW: '待人工确认' })[text] || text
+}
+
+async function loadGovernance() {
+  const [summary, findings] = await Promise.all([
+    api('/tool-governance/summary'),
+    api('/tool-governance/findings')
+  ])
+  governanceSummary.value = summary
+  governanceFindings.value = findings
+}
+
+async function scanGovernance() {
+  governanceScanning.value = true
+  try {
+    const result = await api('/tool-governance/scan', { method: 'POST' })
+    message.success(`扫描完成：${result.tools} 个工具 / ${result.candidates} 对候选 / 新增 ${result.inserted} 条`)
+    await loadGovernance()
+  } catch (error) {
+    message.error(error.message || '扫描失败')
+  } finally {
+    governanceScanning.value = false
+  }
+}
+
+async function ignoreGovernanceFinding(row) {
+  try {
+    await api(`/tool-governance/findings/${row.id}/ignore`, { method: 'POST' })
+    message.success('已标记忽略，后续扫描不会覆盖')
+    await loadGovernance()
+  } catch (error) {
+    message.error(error.message || '操作失败')
+  }
+}
+
 async function load() {
   loading.value = true
   try {
@@ -1142,6 +1186,7 @@ async function load() {
       }
     }
     else if (page.value === 'dashboard') { dashboard.value = await api('/dashboard'); rows.value = dashboard.value.recentAudits || [] }
+    else if (page.value === 'toolGovernance') { await loadGovernance() }
     else if (page.value === 'users') {
       [rows.value, roles.value, userRoles.value] = await Promise.all([
         api('/users'),
@@ -4608,6 +4653,7 @@ function loginSuccess() {
         <a-menu-item key="resources"><DatabaseOutlined /><span>资源</span></a-menu-item>
         <a-menu-item key="tools"><ThunderboltOutlined /><span>动态工具</span></a-menu-item>
         <div class="nav-caption">运行观测</div>
+        <a-menu-item key="toolGovernance"><SafetyCertificateOutlined /><span>Tool 治理</span></a-menu-item>
         <a-menu-item key="audits"><AuditOutlined /><span>审计日志</span></a-menu-item>
       </a-menu>
       <div class="sider-footer"><span class="live-dot"></span><span>MCP Server Online</span><small>v0.1.0 · Admin Console</small></div>
@@ -4618,6 +4664,38 @@ function loginSuccess() {
       <template v-if="page === 'dashboard'">
         <a-row :gutter="16" class="metric-grid"><a-col v-for="[label,key,icon,color,note] in [['用户', 'users', TeamOutlined, 'violet', '当前数据库统计'],['角色','roles',SafetyCertificateOutlined, 'cyan', '当前数据库统计'],['有效 Token','activeTokens',KeyOutlined, 'orange', '当前数据库统计'],['启用请求','enabledRequests',DatabaseOutlined, 'green', '当前数据库统计'],['动态工具','enabledDynamicTools',ThunderboltOutlined, 'pink', '当前数据库统计'],['今日调用','todayCalls',AuditOutlined, 'cyan', '今日审计统计']]" :key="key" :span="4"><a-card class="metric"><div class="metric-top"><span>{{ label }}</span><span :class="['metric-icon', color]"><component :is="icon" /></span></div><a-statistic :value="dashboard[key] || 0" /><div class="metric-note"><span class="trend">●</span> {{ note }}</div></a-card></a-col></a-row>
         <div class="surface dashboard-table"><div class="table-toolbar"><div><b>最近调用</b><small>最新 100 条 MCP 能力调用记录</small></div><a-button @click="load">刷新数据</a-button></div><a-table :data-source="rows" :columns="[{title:'时间',dataIndex:'createTime'},{title:'类型',dataIndex:'capabilityType',customRender:({text})=>capabilityTypeLabel(text)},{title:'名称/标识',dataIndex:'capabilityName',customRender:({text})=>compactText(text,42)},{title:'动作',dataIndex:'capabilityAction',customRender:({text})=>capabilityActionLabel(text)},{title:'用户',dataIndex:'userName'},{title:'状态',dataIndex:'status'},{title:'耗时(ms)',dataIndex:'durationMs'}]" row-key="id" :pagination="false" /></div>
+      </template>
+      <template v-else-if="page === 'toolGovernance'">
+        <a-row :gutter="16" class="metric-grid">
+          <a-col :span="6"><a-card class="metric"><div class="metric-top"><span>参与治理的工具</span><span class="metric-icon violet"><SafetyCertificateOutlined /></span></div><a-statistic :value="governanceSummary.tools.length || 0" /><div class="metric-note"><span class="trend">●</span> 静态目录 + 已上架动态工具</div></a-card></a-col>
+          <a-col :span="6"><a-card class="metric"><div class="metric-top"><span>待处理建议</span><span class="metric-icon orange"><AuditOutlined /></span></div><a-statistic :value="governanceSummary.pending || 0" /><div class="metric-note"><span class="trend">●</span> 相似度召回后待人工确认</div></a-card></a-col>
+          <a-col :span="6"><a-card class="metric"><div class="metric-top"><span>已忽略</span><span class="metric-icon cyan"><AuditOutlined /></span></div><a-statistic :value="governanceSummary.ignored || 0" /><div class="metric-note"><span class="trend">●</span> 人工判定为不同能力</div></a-card></a-col>
+          <a-col :span="6"><a-card class="metric"><div class="metric-top"><span>定时治理</span><span class="metric-icon green"><AuditOutlined /></span></div><a-statistic :value="governanceSummary.enabled ? '开' : '关'" /><div class="metric-note"><span class="trend">●</span> ClusterLock 保多实例只跑一次</div></a-card></a-col>
+        </a-row>
+        <div class="surface">
+          <div class="table-toolbar">
+            <div><b>治理建议</b><small>相似度召回 + 规则判断；语义相似不代表功能相同，合并与下线仍由人工决定</small></div>
+            <a-space>
+              <a-button @click="loadGovernance">刷新</a-button>
+              <a-button type="primary" :loading="governanceScanning" @click="scanGovernance">立即扫描</a-button>
+            </a-space>
+          </div>
+          <a-table
+            :data-source="governanceFindings"
+            row-key="id"
+            :pagination="{ pageSize: 10 }"
+            :columns="[
+              {title:'工具 A', dataIndex:'toolA'},
+              {title:'工具 B', dataIndex:'toolB'},
+              {title:'相似度', dataIndex:'score', customRender:({text})=>Number(text).toFixed(4)},
+              {title:'算法', dataIndex:'method'},
+              {title:'结论', dataIndex:'verdict', customRender:({text})=>verdictLabel(text)},
+              {title:'依据', dataIndex:'reason', customRender:({text})=>compactText(text,42)},
+              {title:'状态', dataIndex:'status'},
+              {title:'操作', customRender:({record})=>record.status === 'PENDING' ? h('a', {onClick:()=>ignoreGovernanceFinding(record)}, '标记忽略') : '—'}
+            ]"
+          />
+        </div>
       </template>
       <template v-else-if="page === 'studioApis'">
         <div class="studio-hero">

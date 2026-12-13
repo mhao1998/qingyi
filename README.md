@@ -252,6 +252,17 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 ![MCP 工具目录](<docs/screenshots/mcp_tools.png>)
 
+四层 Tool 数量治理（对应 [架构说明](docs/13_系统架构说明.md)）：
+
+| 层 | 实现 |
+|---|---|
+| ① Server 业务域隔离 | `/mcp/{domain}` 逻辑分区，`McpDomainFilter` 重写并记录域，跨域调用直接拒绝 |
+| ② Scope 权限隔离 | Token → 角色工具上限 ∩ Token 勾选 ∩ `domain:*` 收窄，确定性规则不用 LLM |
+| ③ Tool Discovery | `search_tools`：BM25 + 稠密层 + 可选 DashScope 精排；`call_tool` 做渐进式披露与动态取 Schema |
+| ④ 离线治理 | 定时 Job 扫工具目录 → 相似度召回 → 规则判断 → 建议落库 → 管理台「Tool 治理」页人工忽略/待合并 |
+
+④ 只产出建议、不自动合并（语义相似不代表功能相同）。管理台「Tool 治理」页支持手动触发扫描，默认每天 03:00 跑一次，可用 `BEAR_GOVERNANCE_ENABLED` / `BEAR_GOVERNANCE_CRON` / `BEAR_GOVERNANCE_THRESHOLD` 调整；多实例下靠 `ClusterLock` 保证同一轮只有一个实例执行。
+
 ## RAG 子图（LangGraph）
 
 素材匹配不是独立 RAG 平台，而是父图里的一个 LangGraph 子图：

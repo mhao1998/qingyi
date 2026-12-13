@@ -468,3 +468,22 @@ return [
     1,
     2
 );
+
+-- ============ 离线 Tool 治理 ============
+-- 由定时治理 Job 写入：一对疑似重复/相近的工具 + 规则结论，人工在管理台标记忽略或待合并。
+-- 语义相似不代表功能相同，所以这里只存建议，不做自动合并或删除。
+CREATE TABLE mcp_tool_governance_finding (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键',
+    batch_id VARCHAR(64) NOT NULL COMMENT '扫描批次号',
+    tool_a VARCHAR(128) NOT NULL COMMENT '工具 A（字典序较小者）',
+    tool_b VARCHAR(128) NOT NULL COMMENT '工具 B',
+    score DECIMAL(6,4) NOT NULL COMMENT '相似度 0-1',
+    method VARCHAR(32) NOT NULL DEFAULT 'lexical' COMMENT '相似度算法：embedding / lexical',
+    verdict VARCHAR(32) NOT NULL COMMENT '规则结论：DUPLICATE / LIKELY_DUPLICATE / REVIEW',
+    reason VARCHAR(512) NULL COMMENT '判定依据',
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING' COMMENT '人工结论：PENDING / IGNORED / MERGE_PLANNED',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '生成时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    UNIQUE KEY uk_mcp_tool_governance_pair (tool_a, tool_b),
+    KEY idx_mcp_tool_governance_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Tool 治理建议表';

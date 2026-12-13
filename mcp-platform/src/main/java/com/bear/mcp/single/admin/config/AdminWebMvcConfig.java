@@ -24,6 +24,7 @@ public class AdminWebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addViewController("/admin").setViewName("forward:/index.html");
+        registry.addViewController("/tool-governance").setViewName("forward:/index.html");
         registry.addViewController("/share").setViewName("forward:/index.html");
         registry.addViewController("/share/studio").setViewName("forward:/index.html");
         registry.addViewController("/share/studio/skills").setViewName("forward:/index.html");

@@ -40,6 +40,12 @@ logging:
     org.springframework.ai.mcp: INFO
 
 bear:
+  governance:
+    # 离线 Tool 治理：定时扫描重复/相近工具，产出建议交人工确认（只建议，不自动合并）
+    tool-dedup:
+      enabled: ${BEAR_GOVERNANCE_ENABLED:true}
+      cron: ${BEAR_GOVERNANCE_CRON:0 0 3 * * ?}
+      threshold: ${BEAR_GOVERNANCE_THRESHOLD:0.82}
   cluster:
     # memory：单机，不依赖 Redis；redis：多实例共享锁与限流
     backend: ${BEAR_CLUSTER_BACKEND:memory}

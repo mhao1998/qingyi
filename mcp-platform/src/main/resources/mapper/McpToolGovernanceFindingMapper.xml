@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bear.mcp.single.core.mapper.McpToolGovernanceFindingMapper">
+    <select id="findAll" resultType="com.bear.mcp.single.core.entity.McpToolGovernanceFindingEntity">
+        SELECT id, batch_id, tool_a, tool_b, score, method, verdict, reason, status, create_time
+        FROM mcp_tool_governance_finding
+        <where>
+            <if test="status != null and status != ''">
+                status = #{status}
+            </if>
+        </where>
+        ORDER BY score DESC, id DESC
+        LIMIT 200
+    </select>
+
+    <select id="countByStatus" resultType="int">
+        SELECT COUNT(*) FROM mcp_tool_governance_finding WHERE status = #{status}
+    </select>
+
+    <delete id="deletePending">
+        DELETE FROM mcp_tool_governance_finding WHERE status = 'PENDING'
+    </delete>
+
+    <insert id="insertIgnore" parameterType="com.bear.mcp.single.core.entity.McpToolGovernanceFindingEntity">
+        INSERT IGNORE INTO mcp_tool_governance_finding
+            (batch_id, tool_a, tool_b, score, method, verdict, reason, status)
+        VALUES
+            (#{batchId}, #{toolA}, #{toolB}, #{score}, #{method}, #{verdict}, #{reason}, #{status})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE mcp_tool_governance_finding
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+</mapper>
