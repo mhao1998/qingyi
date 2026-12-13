@@ -1,45 +1,67 @@
-# qingyi
+# qingyi · 跨境商品开发与 Listing 运营多 Agent 平台
 
 [![CI](https://github.com/mhao1998/qingyi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mhao1998/qingyi/actions/workflows/ci.yml)
 [![Smoke](https://github.com/mhao1998/qingyi/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/mhao1998/qingyi/actions/workflows/smoke.yml)
 
-跨境商品开发与 Listing 运营多 Agent 平台。
+覆盖「市场机会 → 选品立项 → 产品方案 → 供应商/打样 → Listing/素材 → IP/合规 → 上架 → 在售复盘」全链路的多 Agent 协作平台：业务 Agent 负责产出，人工只在 4 个 Gate 做放行。
 
-> 独立重做版：复用工程骨架，重写电商业务层。  
-> 目标：覆盖市场机会 → 选品立项 → 产品方案 → 供应商/打样 → Listing/素材 → IP/合规 → 上架 → 在售复盘。
+技术栈：`FastAPI + LangGraph`（业务编排 / 4 个 Gate / 素材 RAG 子图）· `React + Ant Design`（运营工作台）· `Spring Boot + MySQL + Redis`（MCP 工具中台）· `Vue 3`（治理管理台）· Docker Compose 一键起全栈。
 
-## 交付说明（面试版）
+## 交付物对照
 
-### 交付物
-
-| 项 | 位置 |
+| 交付要求 | 位置 |
 |---|---|
-| 源代码 | 本仓库：`backend/`、`frontend/`、`mcp-platform/`、`mcp-platform/admin-web/` |
-| 数据库初始化 / 迁移 | `backend/app/schema.sql`（启动自动建表）；`mcp-platform/docs/mysql-init.sql`（MySQL 建库）；`mysql-demo-records.sql`（演示记录，可选） |
-| 配置示例 | `backend/.env.example`、`mcp-platform/deploy/.env.example` |
-| 演示记录与素材 | `data/demo/app.db`、`data/demo/checkpoints.db`、`data/objects/` |
-| 架构说明 | [docs/13_系统架构说明.md](docs/13_系统架构说明.md) |
-| 演示脚本 | [docs/03_演示脚本.md](docs/03_演示脚本.md)、[docs/14_10分钟演示脚本.md](docs/14_10分钟演示脚本.md)、`scripts/demo_golden.py` |
+| 源代码：前后端、数据库初始化/迁移、必要配置 | `backend/`（FastAPI）、`frontend/`（React）、`mcp-platform/`（Spring Boot）、`mcp-platform/admin-web/`（Vue）；建表 `backend/app/schema.sql`、`mcp-platform/docs/mysql-init.sql`；配置示例 `backend/.env.example`、`.env.example`、`mcp-platform/deploy/.env.example` |
+| README：操作步骤 / 环境变量 / 选型取舍 / 已完成未完成 / Mock-Live | 见下方「3 分钟跑起来」「环境变量」「技术选型与取舍」「已完成 / 未完成」「Mock / Live 切换」 |
+| 架构说明（≤2 页，含 AI 参与与人工检查） | [docs/13_系统架构说明.md](docs/13_系统架构说明.md) |
+| Demo 视频（5–7 分钟，浏览器实际交互） | 分镜脚本与检查点：[docs/17_Demo视频脚本.md](docs/17_Demo视频脚本.md) |
 
-### 本地运行
+## 3 分钟跑起来
 
-前置：Python 3.11、Node 18+、JDK17 + Maven、MySQL 8（只跑前后端时可不启 MCP 中台，工具调用走本地兜底）。
+前置只需要 Docker Desktop（不用在本机装 Python / Node / JDK / MySQL）。
 
 ```powershell
-.\scripts\bootstrap.ps1 -Start   # 一条命令：探测工具链 → 装依赖 → 建库导演示数据 → 启动四个服务
-# 之后日常操作
-.\scripts\dev.ps1 status
-.\scripts\dev.ps1 restart -Only backend,frontend
-.\scripts\dev.ps1 stop
+docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中台 + MySQL + Redis
 ```
 
-脚本不再绑定固定安装路径：Python 依次取 `YF_PYTHON` → `py -3.11` → `python`；JDK17 / Maven / mysql 客户端依次取环境变量与常见安装目录，最后回退系统 PATH。MySQL 只在库为空或显式 `-Reset` 时导入 SQL，重复执行是幂等的。完整步骤见 [快速开始](#快速开始) 与 [MCP 平台说明](mcp-platform/README-YF.md)。
+| 入口 | 地址 | 账号 |
+|---|---|---|
+| 运营工作台 | http://127.0.0.1:5173 | admin / qingyi123 |
+| MCP 治理管理台 | http://127.0.0.1:8190 | demo-admin / admin123 |
+| 业务网关（前端与 MCP 的统一入口） | http://127.0.0.1:8020 | — |
 
-- 工作台 http://127.0.0.1:5173 ，MCP 管理台 http://127.0.0.1:5174（`demo-admin / admin123`）
-- `.\scripts\dev.ps1 status` 看端口与健康；日志在 `data/logs/`
-- clone 后 `data/app.db` 不存在时，首次启动会自动恢复 6 条精选演示任务与断点
+- 首次启动自动建表，并导入演示数据：任务、候选池、素材、社区 Prompt/Resource/API、Tool 治理样本
+- 业务数据落在宿主机 `./data`，重建容器不丢；`docker compose down` 不删数据（加 `-v` 才删）
+- 本机已有开发工具链时，也可以走 [本地脚本模式](#方式一本地脚本推荐开发用)（Python 3.11 / Node 18+ / JDK17 / MySQL 8）
 
-### Mock / Live 切换
+## 打开后先看这四屏
+
+| | |
+|---|---|
+| ![任务详情与 Gate](./docs/screenshots/task_detail_tabs.png) | ![选品采集池](./docs/screenshots/selection_sites.png) |
+| ![Amazon 上架包](./docs/screenshots/amazon_listing.png) | ![MCP 工具目录](./docs/screenshots/mcp_tools.png) |
+
+## 核心能力
+
+1. **业务主线 + 4 个 Gate**：选品洞察 → 产品方案/成本 → Listing 创作 → 素材匹配 → 合规审核 → 上架包导出；G1–G4 人工放行，任务中断可从 checkpoint 恢复，同一动作重复提交幂等。
+2. **素材匹配 RAG 子图**：BM25 + 稠密向量 + 精排三段可替换（`none` / `hashing` / OpenAI 兼容 embedding / DashScope rerank）；扩展评测集 216 素材 / 120 query 上 Recall@5 1.0、NDCG@5 0.9788。
+3. **MCP 工具中台四层治理**：业务域隔离（`/mcp/{domain}`）→ Token/角色/域 scope → `search_tools` 混合检索 + 渐进式披露 → 离线定时去重治理；带审计、结果截断与限流。
+4. **工程化交付**：Docker Compose 七服务；业务侧双实例 + nginx 网关轮询，MCP 侧粘滞网关支持多实例；GitHub Actions 跑后端单测与 API/UI 冒烟。
+
+## 架构与业务链路
+
+完整架构（分层、模块职责、关键链路、取舍、已知边界）见 [docs/13_系统架构说明.md](docs/13_系统架构说明.md)。
+
+
+FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务 Agent 和 4 个 Gate；只有素材匹配是独立 RAG 子图；SQLite 存业务数据和 Checkpoint；前端用 React + AntD 做工作台；MCP 平台用 Spring Boot 做工具治理，通过 `/api/mcp/*` 调用 Python 业务服务。两层网关各管一段：业务侧由 nginx 业务网关（8020）轮询两个 FastAPI 实例，MCP 侧由粘滞网关（8192）把同一 `Mcp-Session-Id` 固定到同一 MCP 实例。
+
+```text
+选品洞察 → G1 选题确认 → 产品方案/成本 → G2 方案确认
+→ Listing 创作 → 素材匹配 RAG 子图 → G3 素材任务
+→ 合规审核 → G4 内容审核 → 内容包导出
+```
+
+## Mock / Live 切换
 
 默认是 **Mock**，不请求外网，测试也强制 Mock。
 
@@ -52,7 +74,7 @@
 
 G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listing` / `model_material` / `model_compliance` 逐级回退：项目配置 → default 项目 → `backend/.env`。
 
-### 技术选型与取舍
+## 技术选型与取舍
 
 | 选择 | 原因 | 代价 / 后续 |
 |---|---|---|
@@ -63,39 +85,21 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 | 本地存储 + 可切 TOS | 离线可演示，素材随仓库提供 | 多实例需共享存储 |
 | 内存锁默认、Redis 可选 | 单机零依赖，多实例一个开关 | 需要运维保障 Redis |
 
-### 已完成 / 未完成
+## 已完成 / 未完成
 
 **已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、离线 Tool 治理（定时扫描 + 相似度召回 + 规则判断 + 人工审核）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
 
 **未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、其余治理 Job 场景（审计归档、配额巡检）、配置发布审批、配额与成本统计。
 
-### 文档索引
+## 文档索引
 
 - [系统架构说明（含 AI 参与与人工检查）](docs/13_系统架构说明.md)
 - [演示脚本](docs/03_演示脚本.md) · [10 分钟现场演示脚本](docs/14_10分钟演示脚本.md) · [团队协作与权限](docs/11_团队协作与权限.md) · [多实例部署](docs/12_多实例部署.md)
 - [项目计划与步骤](docs/00_项目计划书_步骤书.md) · [JD 覆盖矩阵](docs/01_JD覆盖矩阵.md) · [功能清单](docs/04_功能清单.md)
 
-## 当前状态
+## 开发过程
 
-- [x] 参考项目下载与分析（8 个）
-- [x] JD 覆盖矩阵
-- [x] 项目计划书与实施步骤
-- [x] Phase 1：FastAPI + SQLite + `/health` + 一键启动
-- [x] Phase 2：领域模型 + 离线 fixtures（2 商品、6 竞品、60 评论、2 套平台规则、3 供应商、8 素材）
-- [x] Phase 3：LangGraph 父图 + 4 Gate + SQLite Checkpointer（已验证全链路、重启恢复、重复恢复、非法 ID 拦截）
-- [x] Phase 4：选品洞察 + 产品策略 + 供应链比价（market_research / competitor_analysis / review_insight / product_strategy）
-- [x] Phase 5：Evidence Ledger + Listing 创作 + title_lint / spec_consistency（Listing 不再是占位文案）
-- [x] Phase 6：素材匹配 RAG 子图（本地混合检索 Top20 → Top5 → 0.75 → 兜底，单 need 重试）
-- [x] Phase 6.5：Weighted / RRF / WRRF + MMR/Dedup + 20 条检索评测（Recall@5 1.0 / NDCG@5 0.9591 / MRR 0.95）
-- [x] Phase 7：素材资产化 8 步（步骤状态/产物/错误、失败步骤续跑、索引幂等）
-- [x] Phase 8：合规/IP + G4 + 内容包导出（问题清单、局部重写 ≤3 轮、G4 拦截 ERROR、JSON/Markdown 导出）
-- [x] Phase 9：前端工作台（任务列表、详情时间线、4 个 Gate、Listing、素材、审核、证据、内容包导出）
-- [x] Phase 10：评测看板 + 评论归因 + 广告诊断（检索指标、差评归因、ACoS/ROAS 动作）
-- [x] Phase 11：MCP 平台复制 + 6 个业务工具接入 + Agent ToolProvider（Spring Boot + MySQL + Vue 管理台）
-- [x] Phase 11.5：运营主线工作台 React 落地（选品采集 / 内容创作 / 三关合格判定 / 规则库 / Agent 路由）+ 本地 Shopee 快照兜底 + MCP Tool Discovery P0
-- [ ] Phase 12：真实化改造（进行中；单位经济 + 真实候选/合格判定已完成，见 `docs/06` 第 11–12 节）
-- [x] Phase 12.1：Amazon 单品上架包 MVP（Listing / 合规 / 关键词 / 评论 / 广告 / 评测，`/amazon`）
-- [ ] Phase 13：真实 Connector / Milvus / TOS（可选）
+分阶段实施记录（Phase 1–13）、每阶段的验收点与当时的取舍，见 [项目计划与步骤](docs/00_项目计划书_步骤书.md)；当前能力与边界见上方「已完成 / 未完成」。
 
 ## Amazon 单品上架包（最小闭环）
 
@@ -245,7 +249,7 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 ## MCP 工具台
 
-5174 的深色管理台是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据。
+8190 的管理台（本地 dev 模式为 5174）是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据。
 `scripts\bootstrap.ps1` 或 `docker compose` 会自动建库并导入演示记录；库没初始化时页面显示“没有公开 API”。
 
 主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 8 个工具，带业务域、Scope、风险级别和标签。
@@ -350,16 +354,6 @@ py -3.11 -m app.eval.retrieval_eval --extended --upgrade     # 额外跑在线 e
 
 注意：这份数据只做选品/供应链参考；三关判定仍按 Priceza 泰国价格带（THB）建模，**没有接人民币成本和国内平台规则**。
 
-## 架构一句话
-
-FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务 Agent 和 4 个 Gate；只有素材匹配是独立 RAG 子图；SQLite 存业务数据和 Checkpoint；前端用 React + AntD 做工作台；MCP 平台用 Spring Boot 做工具治理，通过 `/api/mcp/*` 调用 Python 业务服务。两层网关各管一段：业务侧由 nginx 业务网关（8020）轮询两个 FastAPI 实例，MCP 侧由粘滞网关（8192）把同一 `Mcp-Session-Id` 固定到同一 MCP 实例。
-
-```text
-选品洞察 → G1 选题确认 → 产品方案/成本 → G2 方案确认
-→ Listing 创作 → 素材匹配 RAG 子图 → G3 素材任务
-→ 合规审核 → G4 内容审核 → 内容包导出
-```
-
 ## 快速开始
 
 ### 方式一：本地脚本（推荐开发用）
@@ -434,7 +428,7 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/data" qingyi-backend
 - 接口文档：http://127.0.0.1:8010/docs
 - MCP Server：http://127.0.0.1:8190/mcp
 - MCP 工具台：http://127.0.0.1:5173/mcp（FastAPI 工具目录，8 个工具）
-- 独立 Vue 管理台：http://127.0.0.1:5174（MySQL `yf_listing_mcp` 已初始化；写入 2 个公开 HTTP API：候选池元信息、模型状态；本地 demo 账号 `demo-admin / admin123`）
+- 独立 Vue 管理台：http://127.0.0.1:8190（本地 dev 模式 5174；MySQL `yf_listing_mcp` 已初始化；写入 2 个公开 HTTP API：候选池元信息、模型状态；本地 demo 账号 `demo-admin / admin123`）
 
 > `5180` 是早期静态原型网关（含 `/admin/` 与 `/api` 代理），已冻结为设计参考，不参与主链路，也不再纳入统一启动脚本。
 
