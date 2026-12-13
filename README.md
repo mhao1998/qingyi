@@ -65,9 +65,9 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 
 ### 已完成 / 未完成
 
-**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
+**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、离线 Tool 治理（定时扫描 + 相似度召回 + 规则判断 + 人工审核）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
 
-**未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、治理 Job 定时任务、配置发布审批、配额与成本统计。
+**未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、其余治理 Job 场景（审计归档、配额巡检）、配置发布审批、配额与成本统计。
 
 ### 文档索引
 
@@ -248,7 +248,7 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 5174 的深色管理台是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据。
 `scripts\bootstrap.ps1` 或 `docker compose` 会自动建库并导入演示记录；库没初始化时页面显示“没有公开 API”。
 
-主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 11 个工具（6 个业务工具），带业务域、Scope、风险级别和标签。
+主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 8 个工具，带业务域、Scope、风险级别和标签。
 
 ![MCP 工具目录](<docs/screenshots/mcp_tools.png>)
 
@@ -433,7 +433,7 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/data" qingyi-backend
 - 指标（人看）：http://127.0.0.1:8010/api/system/metrics（需登录）
 - 接口文档：http://127.0.0.1:8010/docs
 - MCP Server：http://127.0.0.1:8190/mcp
-- MCP 工具台：http://127.0.0.1:5173/mcp（FastAPI 工具目录，11 个工具 / 6 个业务工具）
+- MCP 工具台：http://127.0.0.1:5173/mcp（FastAPI 工具目录，8 个工具）
 - 独立 Vue 管理台：http://127.0.0.1:5174（MySQL `yf_listing_mcp` 已初始化；写入 2 个公开 HTTP API：候选池元信息、模型状态；本地 demo 账号 `demo-admin / admin123`）
 
 > `5180` 是早期静态原型网关（含 `/admin/` 与 `/api` 代理），已冻结为设计参考，不参与主链路，也不再纳入统一启动脚本。
