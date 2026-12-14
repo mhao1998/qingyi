@@ -6,6 +6,7 @@
 - 新增 MTEB 三件套导出（`--export-mteb`），qrels 只标相关性、不存答案。
 - 新增相对基线门槛：`retrieval_baseline.json` + `--gate`（各指标容差 0.02，Recall@5 红线 0.93），CI 独立步骤执行。
 - 管理台 README 补充 MCP 中台四屏与检索评测命令。
+- 评测页检索表展示五项指标（Recall / Precision / NDCG / MRR / HitRate）；MCP 中台补 favicon，消除控制台 404。
 
 ## v0.1.0
 

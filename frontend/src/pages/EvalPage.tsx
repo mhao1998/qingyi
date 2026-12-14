@@ -133,9 +133,11 @@ export default function EvalPage() {
 
   const retrievalColumns: ColumnsType<any> = [
     { title: 'Fusion', dataIndex: 'fusion', width: 140 },
-    { title: 'Recall@5', dataIndex: 'recall@5', width: 140 },
-    { title: 'NDCG@5', dataIndex: 'ndcg@5', width: 140 },
-    { title: 'MRR', dataIndex: 'mrr', width: 140 },
+    { title: 'Recall@5', dataIndex: 'recall@5', width: 120 },
+    { title: 'Precision@5', dataIndex: 'precision@5', width: 120 },
+    { title: 'NDCG@5', dataIndex: 'ndcg@5', width: 120 },
+    { title: 'MRR', dataIndex: 'mrr', width: 120 },
+    { title: 'HitRate@5', dataIndex: 'hit_rate@5', width: 120 },
   ];
 
   const painColumns: ColumnsType<any> = [
