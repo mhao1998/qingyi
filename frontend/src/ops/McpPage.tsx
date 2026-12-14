@@ -56,12 +56,22 @@ export default function McpPage() {
 
   const tools = useMemo(() => {
     const key = keyword.trim().toLowerCase();
+    // 多词按空格拆开做 AND；中文连写词（如「竞品价格」）按二元组命中，避免整串匹配不到
+    const terms = key.split(/\s+/).filter(Boolean);
+    const bigrams: string[] = [];
+    if (!key.includes(' ') && key.length >= 3) {
+      for (let index = 0; index < key.length - 1; index += 1) {
+        const pair = key.slice(index, index + 2);
+        if (/[\u4e00-\u9fff]/.test(pair)) bigrams.push(pair);
+      }
+    }
     return (data.tools || []).filter((tool: any) => {
       if (businessOnly && !tool.business) return false;
       if (!key) return true;
-      return `${tool.name} ${tool.description} ${(tool.tags || []).join(' ')} ${tool.domain}`
-        .toLowerCase()
-        .includes(key);
+      const haystack = `${tool.name} ${tool.description} ${(tool.tags || []).join(' ')} ${tool.domain}`.toLowerCase();
+      if (terms.length > 1) return terms.every((term) => haystack.includes(term));
+      if (haystack.includes(key)) return true;
+      return bigrams.some((pair) => haystack.includes(pair));
     });
   }, [data, keyword, businessOnly]);
 

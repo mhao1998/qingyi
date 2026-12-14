@@ -90,6 +90,8 @@ py -3.11 -m app.eval.ragas_eval                                  # 需 live 模�
 - `GET /api/eval/bad-cases` 与 `/api/eval/bad-cases/export`：把人工改写、失败任务、未处理审核问题整理成候选评测样本，CSV 带 BOM，可直接用 Excel 打开。
 - 近 7 天实测：MCP 235 次调用、错误率 10.21%、P95 469ms；任务完成率 89.07%、失败率 0.55%、未处理审核问题 2 条。
 
+![线上监控：调用量 / 错误率 / P95 / 任务完成率](<docs/screenshots/online_monitor.png>)
+
 ## 架构与业务链路
 
 完整架构（分层、模块职责、关键链路、取舍、已知边界）见 [docs/13_系统架构说明.md](docs/13_系统架构说明.md)。
@@ -251,7 +253,7 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 ## 任务详情页布局
 
 - 顶部只保留任务标题、状态、进度 `3/10` 和操作按钮
-- 内容收进 6 个 tab：**概览与 Gate / Listing / 素材 / 审核 / 证据与事件 / 内容包**
+- 内容收进 7 个 tab：**概览与 Gate / Listing / 素材 / 审核 / Agent 轨迹 / 证据与事件 / 内容包**
 - Steps 和 Gate 不再单独占首屏，而是放进「概览与 Gate」
 - 内容包从 Modal 改成独立 tab，可加载 JSON/Markdown、下载
 - 「审核」tab 显示机器审核摘要、改写字段和审核流程；0 问题表示 PASSED，不是没做；人工内容审核在 G4
@@ -267,7 +269,9 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 ![任务详情：审核 tab](<docs/screenshots/task_review_tab.png>)
 
-![任务详情：六个 tab](<docs/screenshots/task_detail_tabs.png>)
+![任务详情：Agent 轨迹](<docs/screenshots/task_agent_trace.png>)
+
+![任务详情：七个 tab](<docs/screenshots/task_detail_tabs.png>)
 
 ## 评测与人工确认
 
@@ -294,9 +298,11 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 8190 的管理台（本地 dev 模式为 5174）是独立的 Spring/Vue 治理端，需要 MySQL、管理员登录和初始化的工具/API 数据。
 `scripts\bootstrap.ps1` 或 `docker compose` 会自动建库并导入演示记录；库没初始化时页面显示“没有公开 API”。
 
-主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 8 个工具，带业务域、Scope、风险级别和标签。
+主应用侧新增 `/mcp`：直接读 FastAPI 工具目录，展示 16 个工具（10 个业务 + 6 个平台），带业务域、Scope、风险级别和标签；搜索框支持多词 AND 与中文连写词（「竞品价格」会命中竞品快照、供应商报价等）。
 
 ![MCP 工具目录](<docs/screenshots/mcp_tools.png>)
+
+![MCP 工具搜索：竞品价格](<docs/screenshots/mcp_tool_search.png>)
 
 四层 Tool 数量治理（对应 [架构说明](docs/13_系统架构说明.md)）：
 
