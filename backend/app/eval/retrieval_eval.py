@@ -86,6 +86,7 @@ def evaluate(
         ids = [hit.material_id for hit in hits]
         relevant = len(expected & set(ids))
         recalls.append(relevant / len(expected))
+        # 分母用实际返回条数：语料不足 K 条时不按 K 虚增惩罚
         precisions.append(relevant / len(ids) if ids else 0.0)
         hit_rates.append(1.0 if relevant else 0.0)
         ndcgs.append(_ndcg(ids, expected, top_k))
