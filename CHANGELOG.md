@@ -8,6 +8,7 @@
 - 管理台 README 补充 MCP 中台四屏与检索评测命令。
 - 评测页检索表展示五项指标（Recall / Precision / NDCG / MRR / HitRate）；MCP 中台补 favicon，消除控制台 404。
 - 新增工具检索评测：40 条 query 的 qrels + `app.eval.tool_search_eval`，通过 MCP JSON-RPC 调用真实 `search_tools`，复用五项指标并输出明细 JSON；当前配置 Recall@5 1.0、NDCG@5 0.9456。
+- 新增 RAGAS 口径生成评测：20 条 Listing 案例（user_input / reference / retrieved_contexts / response），`app.eval.ragas_eval` 计算 Faithfulness 与 AnswerCorrectness，无 live 模型时 SKIP；当前 0.8852 / 0.9215。
 
 ## v0.1.0
 

@@ -73,12 +73,14 @@ py -3.11 -m app.eval.retrieval_eval --extended --sweep            # top_k × den
 py -3.11 -m app.eval.retrieval_eval --extended --gate             # 与基线比，超容差或低于红线退出码 1
 py -3.11 -m app.eval.retrieval_eval --extended --export-mteb data/logs/mteb
 py -3.11 -m app.eval.tool_search_eval --top-k 5                  # 需 MCP 中台在跑，评 search_tools
+py -3.11 -m app.eval.ragas_eval                                  # 需 live 模型，Mock 模式自动 SKIP
 ```
 
 - 门槛规则：相对基线（`retrieval_baseline.json`）各指标允许下降 2%，且 Recall@5 不得低于 0.93；CI 里作为独立步骤跑。
 - 最近一次扫描（离线 hashing）：`top_k=5` 最佳 NDCG 0.8992（dense_weight 0.9），`top_k=10` 最佳 NDCG 0.9185、Recall@5 1.0；默认配置仍保留 `top_k=5`，避免把更多候选塞进上下文。
 - 工具检索 qrels：40 条 query / 13 个静态工具，当前配置（DashScope embedding + gte-rerank）Recall@5 1.0、NDCG@5 0.9456、MRR 0.9271；13 个工具下指标接近饱和，定位是回归基线而不是能力上限，可用 `--min-recall` 当门槛。
-- 生成侧 RAGAS、灰度与 bad case 回流尚未接入，属于未完成项。
+- 生成侧 RAGAS：20 条 Listing 卖点案例（reference 人工写、response 由项目模型基于上下文生成），当前 Faithfulness 0.8852、AnswerCorrectness 0.9215；同一模型自评存在乐观偏差，指标用于版本对比而非绝对值。
+- 灰度发布、线上质量抽样与 bad case 回流到评测集仍未接入。
 
 ## 架构与业务链路
 
