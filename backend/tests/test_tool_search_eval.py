@@ -19,8 +19,12 @@ class ToolSearchQrelsTest(unittest.TestCase):
         for case in cases:
             self.assertTrue(case["query"].strip())
             expected = set(case["expected"])
-            self.assertTrue(expected, "expected 不能为空")
             self.assertTrue(expected <= CATALOG_TOOLS, f"未知工具: {expected - CATALOG_TOOLS}")
+            # 负向样本约定 expected 为空，其余场景必须有期望工具
+            if case.get("scenario") == "negative":
+                self.assertEqual(expected, set())
+            else:
+                self.assertTrue(expected, "expected 不能为空")
             if case.get("domain"):
                 self.assertIn(case["domain"], {"catalog", "sourcing", "compliance", "market", "platform"})
 

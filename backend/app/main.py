@@ -35,6 +35,7 @@ from .db import get_conn, init_db, table_count
 from .domain.schemas import GateResumePayload, ListingDraft, ProductBrief
 from .eval.summary import build_summary
 from .eval.online import bad_cases, bad_cases_csv, build_online_summary
+from .eval.store import list_runs
 from .graph import repository as graph_repo
 from .graph.repository import list_events
 from .graph.service import get_service
@@ -2667,6 +2668,21 @@ def eval_task(task_id: str) -> dict:
             "hint": "G1-G4 需要人工确认",
         },
     ]
+    # 通过判定：没有 fail / pending 才算通过；warn（如合规 WARNING）算带警告通过，由 G4 人工放行
+    failure_types = sorted(
+        {
+            FAILURE_TYPES[check["name"]]
+            for check in checks
+            if check["status"] in ("fail", "pending") and check["name"] in FAILURE_TYPES
+        }
+    )
+    warnings = sorted(
+        {
+            FAILURE_TYPES[check["name"]]
+            for check in checks
+            if check["status"] == "warn" and check["name"] in FAILURE_TYPES
+        }
+    )
     return {
         "scope": {
             "type": "task",
@@ -2681,7 +2697,88 @@ def eval_task(task_id: str) -> dict:
         "metrics": metrics,
         "gates": gates,
         "checks": checks,
+        "passed": not failure_types,
+        "failure_types": failure_types,
+        "warnings": warnings,
     }
+
+
+FAILURE_TYPES = {
+    "证据链": "EVIDENCE_MISSING",
+    "Listing 结构": "STRUCTURE",
+    "Listing Lint": "LINT",
+    "合规报告": "COMPLIANCE",
+    "审核规则": "RULE_SNAPSHOT",
+    "人工 Gate": "GATE_PENDING",
+}
+
+
+@app.get("/api/eval/tasks-overview")
+def eval_tasks_overview(limit: int = 20) -> dict:
+    """按任务聚合通过率与失败类型分布，只统计已完成任务，避免未跑完的任务拉低通过率。"""
+
+    size = max(1, min(limit, 100))
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, product_name, updated_at FROM listing_task "
+            "WHERE status = 'COMPLETED' ORDER BY updated_at DESC LIMIT ?",
+            (size,),
+        ).fetchall()
+
+    results: list[dict] = []
+    failures: dict[str, int] = {}
+    warnings: dict[str, int] = {}
+    passed_count = 0
+    for row in rows:
+        try:
+            payload = eval_task(row["id"])
+        except HTTPException:
+            continue
+        if payload["passed"]:
+            passed_count += 1
+        for failure in payload["failure_types"]:
+            failures[failure] = failures.get(failure, 0) + 1
+        for warning in payload.get("warnings") or []:
+            warnings[warning] = warnings.get(warning, 0) + 1
+        results.append(
+            {
+                "task_id": row["id"],
+                "product_name": row["product_name"] or "",
+                "passed": payload["passed"],
+                "failure_types": payload["failure_types"],
+                "warnings": payload.get("warnings") or [],
+                "checks_not_pass": [
+                    {"name": item["name"], "status": item["status"]}
+                    for item in payload["checks"]
+                    if item["status"] != "pass"
+                ],
+            }
+        )
+
+    total = len(results)
+    return {
+        "scope": {"type": "tasks", "status": "COMPLETED", "limit": size, "evaluated": total},
+        "evaluated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "passed": passed_count,
+        "failed": total - passed_count,
+        "pass_rate": round(passed_count / total, 4) if total else 0.0,
+        "failure_distribution": [
+            {"type": key, "count": value}
+            for key, value in sorted(failures.items(), key=lambda item: item[1], reverse=True)
+        ],
+        "warning_distribution": [
+            {"type": key, "count": value}
+            for key, value in sorted(warnings.items(), key=lambda item: item[1], reverse=True)
+        ],
+        "tasks": results,
+    }
+
+
+@app.get("/api/eval/history")
+def eval_history(limit: int = 20) -> dict:
+    """已落库的评测运行记录（eval_result 按 run_id 聚合）。"""
+
+    return {"runs": list_runs(limit)}
 
 
 @app.get("/api/eval/online")

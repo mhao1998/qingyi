@@ -1,0 +1,31 @@
+[
+  {"id": "lab_n01", "scenario": "normal", "goal": "精确词命中白底图", "query": "小狗狗上厕所 白底图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_n02", "scenario": "normal", "goal": "精确词命中场景图", "query": "狗狗厕所 场景图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_scene"]},
+  {"id": "lab_n03", "scenario": "normal", "goal": "精确词命中细节图", "query": "便盆 细节图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_detail"]},
+  {"id": "lab_n04", "scenario": "normal", "goal": "精确词命中尺寸图", "query": "便盆 尺寸图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_size"]},
+  {"id": "lab_n05", "scenario": "normal", "goal": "精确词命中对比图", "query": "狗狗厕所 对比图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_comparison"]},
+
+  {"id": "lab_a01", "scenario": "ambiguity", "goal": "同义词「去背图」映射到白底图", "query": "去背图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_a02", "scenario": "ambiguity", "goal": "同义词「微距局部」映射到细节图", "query": "微距局部", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_detail"]},
+  {"id": "lab_a03", "scenario": "ambiguity", "goal": "同义词「横评图」映射到对比图", "query": "横评图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_comparison"]},
+  {"id": "lab_a04", "scenario": "ambiguity", "goal": "同义词「随箱清单」映射到包装图", "query": "随箱清单", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_package"]},
+  {"id": "lab_a05", "scenario": "ambiguity", "goal": "同义词「上手实拍」映射到开箱视频", "query": "上手实拍", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_video_clip"]},
+
+  {"id": "lab_b01", "scenario": "boundary", "goal": "超短查询仍能定位主图", "query": "白底图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_b02", "scenario": "boundary", "goal": "长句描述里只保留关键诉求", "query": "帮我找一张这个宠物用品纯白背景的产品主图，用于亚马逊首图展示，画面里不要有杂物", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_b03", "scenario": "boundary", "goal": "纯英文查询", "query": "white background", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_b04", "scenario": "boundary", "goal": "词间带空格不被切成碎片", "query": "场景 图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_scene"]},
+  {"id": "lab_b05", "scenario": "boundary", "goal": "泛词同时命中两类视频素材", "query": "视频", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_video_scene", "ext_sn_12094089939_video_clip"]},
+
+  {"id": "lab_r01", "scenario": "regression", "goal": "词法盲区：属性词+同义词组合", "query": "米白PP 树脂宠物卫生 去背图", "product_id": "sn_12094089939", "expected_ids": ["ext_sn_12094089939_image_white_bg"]},
+  {"id": "lab_r02", "scenario": "regression", "goal": "词法盲区：金属材质+同义词", "query": "米白钢制金属宠物用品 去背图", "product_id": "sn_11623502361", "expected_ids": ["ext_sn_11623502361_image_white_bg"]},
+  {"id": "lab_r03", "scenario": "regression", "goal": "词法盲区：织物材质+同义词", "query": "米白织物面料宠物用品 去背图", "product_id": "sn_11634571894", "expected_ids": ["ext_sn_11634571894_image_white_bg"]},
+  {"id": "lab_r04", "scenario": "regression", "goal": "词法盲区：猫笼品类+同义词", "query": "米白PP 树脂宠物用品 去背图", "product_id": "sn_12392634070", "expected_ids": ["ext_sn_12392634070_image_white_bg"]},
+  {"id": "lab_r05", "scenario": "regression", "goal": "词法盲区：护理品类+同义词", "query": "米白钢制金属宠物护理 去背图", "product_id": "sn_12346932072", "expected_ids": ["ext_sn_12346932072_image_white_bg"]},
+
+  {"id": "lab_x01", "scenario": "negative", "goal": "无关查询不应召回素材", "query": "今天天气怎么样", "product_id": "sn_12094089939", "expected_ids": []},
+  {"id": "lab_x02", "scenario": "negative", "goal": "跨领域请求不应召回素材", "query": "帮我写一段 Python 快速排序代码", "product_id": "sn_12094089939", "expected_ids": []},
+  {"id": "lab_x03", "scenario": "negative", "goal": "商业情报类请求不应召回素材", "query": "竞品公司最近融资情况", "product_id": "sn_12094089939", "expected_ids": []},
+  {"id": "lab_x04", "scenario": "negative", "goal": "娱乐类请求不应召回素材", "query": "推荐一部科幻电影", "product_id": "sn_12094089939", "expected_ids": []},
+  {"id": "lab_x05", "scenario": "negative", "goal": "金融行情类请求不应召回素材", "query": "美元兑人民币汇率", "product_id": "sn_12094089939", "expected_ids": []}
+]

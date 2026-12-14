@@ -117,6 +117,10 @@ export const api = {
     http.post<Task>(`/qualification/${candidateId}/promote`).then((r) => r.data),
   getEvalTask: (taskId: string) =>
     http.get<Record<string, any>>(`/eval/task/${taskId}`).then((r) => r.data),
+  getEvalTasksOverview: (limit = 20) =>
+    http.get<Record<string, any>>('/eval/tasks-overview', { params: { limit } }).then((r) => r.data),
+  getEvalHistory: (limit = 10) =>
+    http.get<Record<string, any>>('/eval/history', { params: { limit } }).then((r) => r.data),
   getReviewAnalysis: (productId: string) =>
     http
       .get<Record<string, any>>('/ops/review-analysis', { params: { product_id: productId } })

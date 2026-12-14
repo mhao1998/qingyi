@@ -34,6 +34,9 @@ CASES_PATH = Path(__file__).with_name("retrieval_cases.json")
 EXT_CASES_PATH = Path(__file__).with_name("retrieval_cases_ext.json")
 EXT_CORPUS_PATH = Path(__file__).with_name("retrieval_corpus_ext.json")
 BASELINE_PATH = Path(__file__).with_name("retrieval_baseline.json")
+LABELED_CASES_PATH = Path(__file__).with_name("retrieval_cases_labeled.json")
+# 负向样本判定阈值：所有命中分数都低于它才算「正确拒答」
+NEGATIVE_THRESHOLD = 0.1
 TOP_K = 5
 # 参数扫描网格：top_k 与 dense_weight 正交，精排候选数只在 --upgrade 且有 Key 时扫
 SWEEP_TOP_KS = (3, 5, 10)
@@ -301,6 +304,152 @@ def run_sweep(upgrade: bool, csv_path: Path) -> int:
     return 0
 
 
+def evaluate_labeled(
+    fusion_mode: str = "weighted",
+    embedding_provider: EmbeddingProvider | None = None,
+    reranker: Reranker | None = None,
+    dense_weight: float | None = None,
+    negative_threshold: float = NEGATIVE_THRESHOLD,
+) -> dict[str, Any]:
+    """带场景标签的样本集：每个场景各自算指标与通过率，负向样本单独看拒答。
+
+    通过判定：正向样本 Recall@5 == 1.0（期望素材全部进前 5）；负向样本所有命中分数 < 阈值。
+    """
+
+    cases = json.loads(LABELED_CASES_PATH.read_text(encoding="utf-8"))
+    materials = json.loads(EXT_CORPUS_PATH.read_text(encoding="utf-8"))
+    backend = LocalHybridBackend(
+        fusion_mode=fusion_mode,
+        dense_weight=dense_weight,
+        embedding_provider=embedding_provider or NoneEmbeddingProvider(),
+        reranker=reranker or NoneReranker(),
+        materials=materials,
+    )
+
+    rows: list[dict[str, Any]] = []
+    per_scenario: dict[str, dict[str, list[float]]] = {}
+    for case in cases:
+        expected = set(case["expected_ids"])
+        hits = backend.search(case["query"], top_k=TOP_K, product_id=case["product_id"])
+        ids = [hit.material_id for hit in hits]
+        scenario = case["scenario"]
+        bucket = per_scenario.setdefault(scenario, {"recall": [], "ndcg": [], "mrr": [], "pass": []})
+        if scenario == "negative":
+            top_score = max((hit.score for hit in hits), default=0.0)
+            passed = top_score < negative_threshold
+            bucket["pass"].append(1.0 if passed else 0.0)
+            rows.append(
+                {
+                    "id": case["id"],
+                    "scenario": scenario,
+                    "goal": case.get("goal", ""),
+                    "query": case["query"],
+                    "returned": ids[:3],
+                    "top_score": round(top_score, 4),
+                    "passed": passed,
+                }
+            )
+            continue
+
+        metrics = score_ranking(ids, expected, TOP_K)
+        passed = metrics[f"recall@{TOP_K}"] >= 1.0
+        bucket["recall"].append(metrics[f"recall@{TOP_K}"])
+        bucket["ndcg"].append(metrics[f"ndcg@{TOP_K}"])
+        bucket["mrr"].append(metrics["mrr"])
+        bucket["pass"].append(1.0 if passed else 0.0)
+        rows.append(
+            {
+                "id": case["id"],
+                "scenario": scenario,
+                "goal": case.get("goal", ""),
+                "query": case["query"],
+                "expected": sorted(expected),
+                "returned": ids,
+                "missing": sorted(expected - set(ids)),
+                "passed": passed,
+                "metrics": {key: round(value, 4) for key, value in metrics.items()},
+            }
+        )
+
+    def mean(values: list[float]) -> float:
+        return round(sum(values) / len(values), 4) if values else 0.0
+
+    by_scenario = {
+        scenario: {
+            "cases": len(bucket["pass"]),
+            "pass_rate": mean(bucket["pass"]),
+            "recall@5": mean(bucket["recall"]) if bucket["recall"] else None,
+            "ndcg@5": mean(bucket["ndcg"]) if bucket["ndcg"] else None,
+            "mrr": mean(bucket["mrr"]) if bucket["mrr"] else None,
+        }
+        for scenario, bucket in per_scenario.items()
+    }
+    overall = {
+        "cases": len(rows),
+        "pass_rate": mean([1.0 if row["passed"] else 0.0 for row in rows]),
+        "scenarios": sorted(by_scenario),
+    }
+    return {"dataset": f"labeled: {len(rows)} cases / {len(by_scenario)} scenarios",
+            "by_scenario": by_scenario, "overall": overall, "rows": rows}
+
+
+def run_labeled(upgrade: bool, negative_threshold: float, out: Path | None, persist: bool = False) -> int:
+    hashing = HashingEmbeddingProvider(settings.embedding_dimensions)
+    variants: list[tuple[str, EmbeddingProvider | None, Reranker | None]] = [
+        ("lexical", None, None),
+        ("hashing", hashing, None),
+    ]
+    if upgrade:
+        configured = build_embedding_provider()
+        reranker = build_reranker()
+        if configured.available():
+            variants.append((configured.id, configured, None))
+        if reranker.available():
+            variants.append(("lexical+rerank", None, reranker))
+            if configured.available():
+                variants.append((f"{configured.id}+rerank", configured, reranker))
+
+    print("variant\tscenario\tcases\tpass_rate\trecall@5\tndcg@5\tmrr")
+    reports: dict[str, Any] = {}
+    for name, provider, reranker in variants:
+        report = evaluate_labeled(
+            "weighted", provider, reranker, negative_threshold=negative_threshold
+        )
+        reports[name] = report
+        for scenario, item in report["by_scenario"].items():
+            print(
+                f"{name}\t{scenario}\t{item['cases']}\t{item['pass_rate']}\t"
+                f"{item['recall@5']}\t{item['ndcg@5']}\t{item['mrr']}"
+            )
+        print(f"{name}\tALL\t{report['overall']['cases']}\t{report['overall']['pass_rate']}\t-\t-\t-")
+        if persist:
+            from .store import save_run
+
+            saved = save_run(
+                "labeled_retrieval",
+                name,
+                [
+                    {
+                        "id": row["id"],
+                        "query": row["query"],
+                        "scenario": row["scenario"],
+                        "goal": row.get("goal", ""),
+                        "expected": row.get("expected", []),
+                        "passed": row["passed"],
+                        "metrics": row.get("metrics", {"top_score": row.get("top_score")}),
+                    }
+                    for row in report["rows"]
+                ],
+            )
+            print(f"{name}\t已落库 run_id={saved}")
+
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"明细已写入 {out}")
+    return 0
+
+
 def update_baseline() -> int:
     result = evaluate_extended("weighted")
     payload = {
@@ -374,10 +523,20 @@ def main() -> None:
         help="扫描结果 CSV 路径，默认 data/logs/retrieval_sweep.csv",
     )
     parser.add_argument("--gate", action="store_true", help="与基线比对，失败退出码 1")
+    parser.add_argument("--labeled", action="store_true", help="跑带场景标签的样本集（25 条 / 5 场景）")
+    parser.add_argument(
+        "--negative-threshold", type=float, default=NEGATIVE_THRESHOLD,
+        help="负向样本判定阈值，命中分数都低于它才算正确拒答",
+    )
+    parser.add_argument("--labeled-out", default="", help="场景评测明细输出路径")
+    parser.add_argument("--persist", action="store_true", help="把本次结果写入 eval_case / eval_result")
     parser.add_argument("--update-baseline", action="store_true", help="用当前扩展集结果更新基线 JSON")
     parser.add_argument("--export-mteb", metavar="DIR", help="导出 MTEB 三件套到目录")
     args = parser.parse_args()
 
+    if args.labeled:
+        out = Path(args.labeled_out) if args.labeled_out else None
+        raise SystemExit(run_labeled(args.upgrade, args.negative_threshold, out, args.persist))
     if args.gate:
         raise SystemExit(run_gate())
     if args.update_baseline:

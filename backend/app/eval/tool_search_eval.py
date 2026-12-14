@@ -130,6 +130,7 @@ def main() -> int:
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--out", default=str(Path("data/logs/tool_search_eval.json")))
     parser.add_argument("--min-recall", type=float, default=None, help="可选门槛：低于该 Recall 退出码 1")
+    parser.add_argument("--persist", action="store_true", help="把本次结果写入 eval_case / eval_result")
     args = parser.parse_args()
 
     cases = load_qrels()
@@ -143,39 +144,93 @@ def main() -> int:
 
     rows: list[dict[str, Any]] = []
     totals: dict[str, list[float]] = {}
+    by_scenario: dict[str, dict[str, list[float]]] = {}
     retrieval: dict[str, Any] = {}
     for case in cases:
         expected = set(case["expected"])
+        scenario = case.get("scenario") or "normal"
+        bucket = by_scenario.setdefault(scenario, {"pass": [], "recall": [], "ndcg": [], "mrr": []})
         try:
             names, meta = client.search(case["query"], case.get("domain") or "", top_k)
         except Exception as exc:  # noqa: BLE001
             print(f"FAIL\t{case['query']}\t{exc}")
             return 1
         retrieval = retrieval or meta
+
+        if not expected:
+            # 负向样本：不应召回任何工具
+            passed = not names
+            bucket["pass"].append(1.0 if passed else 0.0)
+            rows.append(
+                {
+                    "query": case["query"],
+                    "scenario": scenario,
+                    "goal": case.get("goal", ""),
+                    "domain": case.get("domain") or "",
+                    "expected": [],
+                    "returned": names,
+                    "missing": [],
+                    "passed": passed,
+                }
+            )
+            print(f"{'PASS' if passed else 'MISS'}\t{case['query']}\t负向\t{', '.join(names[:3]) or '无召回'}")
+            continue
+
         metrics = score_ranking(names, expected, top_k)
         for key, value in metrics.items():
             totals.setdefault(key, []).append(value)
+        bucket["recall"].append(metrics[f"recall@{top_k}"])
+        bucket["ndcg"].append(metrics[f"ndcg@{top_k}"])
+        bucket["mrr"].append(metrics["mrr"])
         missing = sorted(expected - set(names))
+        passed = not missing
+        bucket["pass"].append(1.0 if passed else 0.0)
         rows.append(
             {
                 "query": case["query"],
+                "scenario": scenario,
+                "goal": case.get("goal", ""),
                 "domain": case.get("domain") or "",
                 "expected": sorted(expected),
                 "returned": names,
                 "missing": missing,
+                "passed": passed,
                 "metrics": {key: round(value, 4) for key, value in metrics.items()},
             }
         )
-        mark = "PASS" if not missing else "MISS"
+        mark = "PASS" if passed else "MISS"
         print(f"{mark}\t{case['query']}\t命中 {len(expected) - len(missing)}/{len(expected)}\t{', '.join(names[:3])}")
 
-    summary = {key: round(sum(values) / len(values), 4) for key, values in totals.items()}
+    def mean(values: list[float]) -> float:
+        return round(sum(values) / len(values), 4) if values else 0.0
+
+    summary = {key: mean(values) for key, values in totals.items()}
+    scenario_summary = {
+        scenario: {
+            "cases": len(bucket["pass"]),
+            "pass_rate": mean(bucket["pass"]),
+            "recall@5": mean(bucket["recall"]) if bucket["recall"] else None,
+            "ndcg@5": mean(bucket["ndcg"]) if bucket["ndcg"] else None,
+            "mrr": mean(bucket["mrr"]) if bucket["mrr"] else None,
+        }
+        for scenario, bucket in by_scenario.items()
+    }
+    overall_pass = mean([1.0 if row.get("passed") else 0.0 for row in rows])
+
     print("\n检索配置:", json.dumps(retrieval, ensure_ascii=False))
     print("汇总（逐 query 平均）:", json.dumps(summary, ensure_ascii=False))
-    misses = [row for row in rows if row["missing"]]
-    print(f"未完全命中 {len(misses)}/{len(rows)} 条")
+    print("场景\t条数\t通过率\trecall@5\tndcg@5\tmrr")
+    for scenario, item in scenario_summary.items():
+        print(
+            f"{scenario}\t{item['cases']}\t{item['pass_rate']}\t"
+            f"{item['recall@5']}\t{item['ndcg@5']}\t{item['mrr']}"
+        )
+    print(f"整体通过率: {overall_pass}")
+    misses = [row for row in rows if not row.get("passed")]
+    print(f"未通过 {len(misses)}/{len(rows)} 条")
     for row in misses[:5]:
-        print(f"  MISS {row['query']}  缺 {row['missing']}")
+        detail = row.get("missing") or row.get("returned", [])[:2]
+        print(f"  MISS {row['query']}  {detail}")
 
     output = {
         "dataset": f"tool_search_qrels: {len(cases)} queries / {len(CATALOG_TOOLS)} catalog tools",
@@ -184,6 +239,8 @@ def main() -> int:
         "evaluated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "retrieval": retrieval,
         "metrics": summary,
+        "by_scenario": scenario_summary,
+        "overall_pass_rate": overall_pass,
         "miss_count": len(misses),
         "rows": rows,
     }
@@ -191,6 +248,27 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"明细已写入 {out_path}")
+
+    if args.persist:
+        from .store import save_run
+
+        saved = save_run(
+            "tool_search",
+            f"top{top_k}",
+            [
+                {
+                    "id": f"q{index:03d}",
+                    "query": row["query"],
+                    "scenario": row.get("scenario", ""),
+                    "goal": row.get("goal", ""),
+                    "expected": row.get("expected", []),
+                    "passed": row.get("passed", False),
+                    "metrics": row.get("metrics", {"returned": row.get("returned", [])}),
+                }
+                for index, row in enumerate(rows, start=1)
+            ],
+        )
+        print(f"已落库 run_id={saved}")
 
     if args.min_recall is not None:
         recall_key = f"recall@{top_k}"

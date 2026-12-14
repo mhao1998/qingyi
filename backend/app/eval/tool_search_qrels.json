@@ -1,42 +1,407 @@
 [
-  {"query": "帮我找一款宠物饮水机，看看 Shopee 上有什么货", "domain": "", "expected": ["product_search"]},
-  {"query": "这款竞品现在卖多少钱，评分怎么样", "domain": "", "expected": ["competitor_snapshot"]},
-  {"query": "把最近差评拉出来，我想做痛点归因", "domain": "", "expected": ["review_sample"]},
-  {"query": "这个产品找工厂做，起订量和交期大概多少", "domain": "", "expected": ["supplier_quote"]},
-  {"query": "亚马逊标题最多多少字符，有哪些禁用词", "domain": "compliance", "expected": ["platform_rule_search"]},
-  {"query": "检查一下我写的五点描述合不合规", "domain": "compliance", "expected": ["listing_validate"]},
-  {"query": "Shopee 宠物类目的一级类目 ID 是多少", "domain": "", "expected": ["shopee_category_list"]},
-  {"query": "这个类目一个月 GMV 和店铺数量", "domain": "", "expected": ["shopee_market_overview"]},
-  {"query": "最近一周宠物用品哪些商品卖得最好", "domain": "market", "expected": ["shopee_item_ranking"]},
-  {"query": "这个词最近搜索量在涨吗", "domain": "market", "expected": ["shopee_keyword_ranking"]},
-  {"query": "帮我在亚马逊上按关键词找 ASIN", "domain": "", "expected": ["amazon_product_search"]},
-  {"query": "先查一下有哪些工具能做合规审核", "domain": "platform", "expected": ["search_tools"]},
-  {"query": "按工具名调用已授权的接口", "domain": "platform", "expected": ["call_tool"]},
-  {"query": "search shopee listing by keyword", "domain": "", "expected": ["product_search"]},
-  {"query": "competitor pricing and review count", "domain": "", "expected": ["competitor_snapshot"]},
-  {"query": "supplier quotation with MOQ and lead time", "domain": "", "expected": ["supplier_quote"]},
-  {"query": "amazon asin lookup by keyword", "domain": "", "expected": ["amazon_product_search"]},
-  {"query": "shopee category id and market size", "domain": "", "expected": ["shopee_category_list", "shopee_market_overview"]},
-  {"query": "weekly best selling items in category", "domain": "", "expected": ["shopee_item_ranking"]},
-  {"query": "keyword search volume and recommended price", "domain": "", "expected": ["shopee_keyword_ranking"]},
-  {"query": "listing lint for forbidden words", "domain": "", "expected": ["listing_validate"]},
-  {"query": "platform policy certification requirements", "domain": "", "expected": ["platform_rule_search"]},
-  {"query": "negative review samples for this product", "domain": "", "expected": ["review_sample"]},
-  {"query": "invoke a tool by its name", "domain": "", "expected": ["call_tool"]},
-  {"query": "discover tools for listing compliance", "domain": "", "expected": ["search_tools"]},
-  {"query": "查竞品的卖点和评论数", "domain": "", "expected": ["competitor_snapshot"]},
-  {"query": "把评论里的痛点按频次统计", "domain": "", "expected": ["review_sample"]},
-  {"query": "找供应商要一份报价单", "domain": "", "expected": ["supplier_quote"]},
-  {"query": "平台对儿童玩具有什么认证要求", "domain": "", "expected": ["platform_rule_search"]},
-  {"query": "标题和 Search Terms 有没有超长", "domain": "", "expected": ["listing_validate"]},
-  {"query": "Shopee 热搜词榜单", "domain": "market", "expected": ["shopee_keyword_ranking"]},
-  {"query": "类目商品榜 飙升榜", "domain": "", "expected": ["shopee_item_ranking"]},
-  {"query": "这个站点类目均价是多少", "domain": "", "expected": ["shopee_market_overview"]},
-  {"query": "查一下类目树", "domain": "", "expected": ["shopee_category_list"]},
-  {"query": "亚马逊选品，搜 ASIN 看价格", "domain": "", "expected": ["amazon_product_search"]},
-  {"query": "选品：找可折叠收纳箱", "domain": "", "expected": ["product_search"]},
-  {"query": "当前可用工具列表", "domain": "", "expected": ["search_tools"]},
-  {"query": "调用工具 product_search", "domain": "", "expected": ["call_tool"]},
-  {"query": "分析竞品价格带", "domain": "", "expected": ["competitor_snapshot"]},
-  {"query": "评论情感和差评关键词", "domain": "", "expected": ["review_sample"]}
+  {
+    "query": "帮我找一款宠物饮水机，看看 Shopee 上有什么货",
+    "domain": "",
+    "expected": [
+      "product_search"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 product_search"
+  },
+  {
+    "query": "这款竞品现在卖多少钱，评分怎么样",
+    "domain": "",
+    "expected": [
+      "competitor_snapshot"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 competitor_snapshot"
+  },
+  {
+    "query": "把最近差评拉出来，我想做痛点归因",
+    "domain": "",
+    "expected": [
+      "review_sample"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 review_sample"
+  },
+  {
+    "query": "这个产品找工厂做，起订量和交期大概多少",
+    "domain": "",
+    "expected": [
+      "supplier_quote"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 supplier_quote"
+  },
+  {
+    "query": "亚马逊标题最多多少字符，有哪些禁用词",
+    "domain": "compliance",
+    "expected": [
+      "platform_rule_search"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 platform_rule_search"
+  },
+  {
+    "query": "检查一下我写的五点描述合不合规",
+    "domain": "compliance",
+    "expected": [
+      "listing_validate"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 listing_validate"
+  },
+  {
+    "query": "Shopee 宠物类目的一级类目 ID 是多少",
+    "domain": "",
+    "expected": [
+      "shopee_category_list"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 shopee_category_list"
+  },
+  {
+    "query": "这个类目一个月 GMV 和店铺数量",
+    "domain": "",
+    "expected": [
+      "shopee_market_overview"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 shopee_market_overview"
+  },
+  {
+    "query": "最近一周宠物用品哪些商品卖得最好",
+    "domain": "market",
+    "expected": [
+      "shopee_item_ranking"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 shopee_item_ranking"
+  },
+  {
+    "query": "这个词最近搜索量在涨吗",
+    "domain": "market",
+    "expected": [
+      "shopee_keyword_ranking"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 shopee_keyword_ranking"
+  },
+  {
+    "query": "帮我在亚马逊上按关键词找 ASIN",
+    "domain": "",
+    "expected": [
+      "amazon_product_search"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 amazon_product_search"
+  },
+  {
+    "query": "先查一下有哪些工具能做合规审核",
+    "domain": "platform",
+    "expected": [
+      "search_tools"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 search_tools"
+  },
+  {
+    "query": "按工具名调用已授权的接口",
+    "domain": "platform",
+    "expected": [
+      "call_tool"
+    ],
+    "scenario": "normal",
+    "goal": "应命中 call_tool"
+  },
+  {
+    "query": "search shopee listing by keyword",
+    "domain": "",
+    "expected": [
+      "product_search"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 product_search"
+  },
+  {
+    "query": "competitor pricing and review count",
+    "domain": "",
+    "expected": [
+      "competitor_snapshot"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 competitor_snapshot"
+  },
+  {
+    "query": "supplier quotation with MOQ and lead time",
+    "domain": "",
+    "expected": [
+      "supplier_quote"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 supplier_quote"
+  },
+  {
+    "query": "amazon asin lookup by keyword",
+    "domain": "",
+    "expected": [
+      "amazon_product_search"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 amazon_product_search"
+  },
+  {
+    "query": "shopee category id and market size",
+    "domain": "",
+    "expected": [
+      "shopee_category_list",
+      "shopee_market_overview"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 shopee_category_list、shopee_market_overview（多工具）"
+  },
+  {
+    "query": "weekly best selling items in category",
+    "domain": "",
+    "expected": [
+      "shopee_item_ranking"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 shopee_item_ranking"
+  },
+  {
+    "query": "keyword search volume and recommended price",
+    "domain": "",
+    "expected": [
+      "shopee_keyword_ranking"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 shopee_keyword_ranking"
+  },
+  {
+    "query": "listing lint for forbidden words",
+    "domain": "",
+    "expected": [
+      "listing_validate"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 listing_validate"
+  },
+  {
+    "query": "platform policy certification requirements",
+    "domain": "",
+    "expected": [
+      "platform_rule_search"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 platform_rule_search"
+  },
+  {
+    "query": "negative review samples for this product",
+    "domain": "",
+    "expected": [
+      "review_sample"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 review_sample"
+  },
+  {
+    "query": "invoke a tool by its name",
+    "domain": "",
+    "expected": [
+      "call_tool"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 call_tool"
+  },
+  {
+    "query": "discover tools for listing compliance",
+    "domain": "",
+    "expected": [
+      "search_tools"
+    ],
+    "scenario": "ambiguity",
+    "goal": "应命中 search_tools"
+  },
+  {
+    "query": "查竞品的卖点和评论数",
+    "domain": "",
+    "expected": [
+      "competitor_snapshot"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 competitor_snapshot"
+  },
+  {
+    "query": "把评论里的痛点按频次统计",
+    "domain": "",
+    "expected": [
+      "review_sample"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 review_sample"
+  },
+  {
+    "query": "找供应商要一份报价单",
+    "domain": "",
+    "expected": [
+      "supplier_quote"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 supplier_quote"
+  },
+  {
+    "query": "平台对儿童玩具有什么认证要求",
+    "domain": "",
+    "expected": [
+      "platform_rule_search"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 platform_rule_search"
+  },
+  {
+    "query": "标题和 Search Terms 有没有超长",
+    "domain": "",
+    "expected": [
+      "listing_validate"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 listing_validate"
+  },
+  {
+    "query": "Shopee 热搜词榜单",
+    "domain": "market",
+    "expected": [
+      "shopee_keyword_ranking"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 shopee_keyword_ranking"
+  },
+  {
+    "query": "类目商品榜 飙升榜",
+    "domain": "",
+    "expected": [
+      "shopee_item_ranking"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 shopee_item_ranking"
+  },
+  {
+    "query": "这个站点类目均价是多少",
+    "domain": "",
+    "expected": [
+      "shopee_market_overview"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 shopee_market_overview"
+  },
+  {
+    "query": "查一下类目树",
+    "domain": "",
+    "expected": [
+      "shopee_category_list"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 shopee_category_list"
+  },
+  {
+    "query": "亚马逊选品，搜 ASIN 看价格",
+    "domain": "",
+    "expected": [
+      "amazon_product_search"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 amazon_product_search"
+  },
+  {
+    "query": "选品：找可折叠收纳箱",
+    "domain": "",
+    "expected": [
+      "product_search"
+    ],
+    "scenario": "boundary",
+    "goal": "应命中 product_search"
+  },
+  {
+    "query": "当前可用工具列表",
+    "domain": "",
+    "expected": [
+      "search_tools"
+    ],
+    "scenario": "regression",
+    "goal": "应命中 search_tools"
+  },
+  {
+    "query": "调用工具 product_search",
+    "domain": "",
+    "expected": [
+      "call_tool"
+    ],
+    "scenario": "regression",
+    "goal": "应命中 call_tool"
+  },
+  {
+    "query": "分析竞品价格带",
+    "domain": "",
+    "expected": [
+      "competitor_snapshot"
+    ],
+    "scenario": "regression",
+    "goal": "应命中 competitor_snapshot"
+  },
+  {
+    "query": "评论情感和差评关键词",
+    "domain": "",
+    "expected": [
+      "review_sample"
+    ],
+    "scenario": "regression",
+    "goal": "应命中 review_sample"
+  },
+  {
+    "query": "调一下工具看看返回什么",
+    "domain": "",
+    "expected": [
+      "call_tool"
+    ],
+    "scenario": "regression",
+    "goal": "易与 search_tools 混淆，应命中 call_tool"
+  },
+  {
+    "query": "今天天气怎么样",
+    "domain": "",
+    "expected": [],
+    "scenario": "negative",
+    "goal": "无关请求不应召回任何工具"
+  },
+  {
+    "query": "帮我写一段 Python 排序代码",
+    "domain": "",
+    "expected": [],
+    "scenario": "negative",
+    "goal": "无关请求不应召回任何工具"
+  },
+  {
+    "query": "推荐一部科幻电影",
+    "domain": "",
+    "expected": [],
+    "scenario": "negative",
+    "goal": "无关请求不应召回任何工具"
+  },
+  {
+    "query": "美元兑人民币汇率是多少",
+    "domain": "",
+    "expected": [],
+    "scenario": "negative",
+    "goal": "无关请求不应召回任何工具"
+  },
+  {
+    "query": "公司年会在哪里办",
+    "domain": "",
+    "expected": [],
+    "scenario": "negative",
+    "goal": "无关请求不应召回任何工具"
+  }
 ]

@@ -35,6 +35,8 @@ export default function EvalPage() {
   const { message } = App.useApp();
   const [params] = useSearchParams();
   const [summary, setSummary] = useState<Record<string, any>>();
+  const [overview, setOverview] = useState<Record<string, any>>();
+  const [history, setHistory] = useState<any[]>([]);
   const [review, setReview] = useState<Record<string, any>>();
   const [ad, setAd] = useState<Record<string, any>>();
   const [tasks, setTasks] = useState<any[]>([]);
@@ -46,11 +48,15 @@ export default function EvalPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const [summaryData, taskRows] = await Promise.all([
+      const [summaryData, taskRows, overviewData, historyData] = await Promise.all([
         api.getEvalSummary(),
         api.listTasks(),
+        api.getEvalTasksOverview(20),
+        api.getEvalHistory(10),
       ]);
       setSummary(summaryData);
+      setOverview(overviewData);
+      setHistory(historyData.runs || []);
       setTasks(taskRows);
       setSelectedTask((current) =>
         current && taskRows.some((row) => row.id === current) ? current : taskRows[0]?.id,
@@ -299,6 +305,63 @@ export default function EvalPage() {
               title="数据规模（商品/竞品/评论）"
               value={`${summary?.data?.products || 0}/${summary?.data?.competitors || 0}/${summary?.data?.reviews || 0}`}
               prefix={<DatabaseOutlined />}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+        <Col xs={24} lg={12}>
+          <Card title="任务通过率与失败分布" extra={<Text type="secondary">近 {overview?.scope?.evaluated || 0} 个已完成任务</Text>}>
+            <Space size={24} wrap>
+              <Statistic title="通过率" value={((overview?.pass_rate || 0) * 100).toFixed(1)} suffix="%" />
+              <Statistic title="通过 / 失败" value={`${overview?.passed || 0} / ${overview?.failed || 0}`} />
+            </Space>
+            <div style={{ marginTop: 12 }}>
+              <Text type="secondary">失败类型：</Text>
+              {(overview?.failure_distribution || []).length ? (
+                (overview?.failure_distribution || []).map((item: any) => (
+                  <Tag color="red" key={item.type}>
+                    {item.type} · {item.count}
+                  </Tag>
+                ))
+              ) : (
+                <Tag color="green">无失败</Tag>
+              )}
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Text type="secondary">警告类型：</Text>
+              {(overview?.warning_distribution || []).length ? (
+                (overview?.warning_distribution || []).map((item: any) => (
+                  <Tag color="gold" key={item.type}>
+                    {item.type} · {item.count}
+                  </Tag>
+                ))
+              ) : (
+                <Tag>无警告</Tag>
+              )}
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card title="最近评测运行" extra={<Text type="secondary">eval_result 落库</Text>}>
+            <Table
+              size="small"
+              rowKey="run_id"
+              pagination={false}
+              dataSource={history || []}
+              locale={{ emptyText: '暂无落库记录，用 --persist 跑一次评测' }}
+              columns={[
+                { title: '数据集', dataIndex: 'dataset', ellipsis: true },
+                { title: '配置', dataIndex: 'variant', width: 130 },
+                { title: '样本', dataIndex: 'cases', width: 80 },
+                {
+                  title: '通过率',
+                  dataIndex: 'pass_rate',
+                  width: 100,
+                  render: (value: number) => `${(value * 100).toFixed(1)}%`,
+                },
+              ]}
             />
           </Card>
         </Col>

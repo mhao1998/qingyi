@@ -74,7 +74,12 @@ py -3.11 -m app.eval.retrieval_eval --extended --gate             # 与基线比
 py -3.11 -m app.eval.retrieval_eval --extended --export-mteb data/logs/mteb
 py -3.11 -m app.eval.tool_search_eval --top-k 5                  # 需 MCP 中台在跑，评 search_tools
 py -3.11 -m app.eval.ragas_eval                                  # 需 live 模型，Mock 模式自动 SKIP
+py -3.11 -m app.eval.retrieval_eval --labeled --persist          # 25 条场景样本（含负向），结果落库
 ```
+
+- 场景样本：25 条覆盖 normal / ambiguity / boundary / regression / negative 各 5 条，每条带 `goal`；负向样本按「命中分数都低于 0.1」判正确拒答。实测词法 68%、hashing 72% 通过，regression 从 0% 提到 40%，但 hashing 的 ambiguity 从 60% 掉到 40%，说明语义层有噪声代价。
+- 工具检索样本同样带场景：46 条（含 5 条负向），当前正负向整体通过率 0.8913；负向 0/5 暴露 `embedding-min-score=0.2` 过松，无关查询也会召回工具。
+- 结果落库：`--persist` 写入 `eval_case` / `eval_result`，`GET /api/eval/history` 看历史运行，`GET /api/eval/tasks-overview` 看任务通过率与失败类型分布。
 
 - 门槛规则：相对基线（`retrieval_baseline.json`）各指标允许下降 2%，且 Recall@5 不得低于 0.93；CI 里作为独立步骤跑。
 - 最近一次扫描（离线 hashing）：`top_k=5` 最佳 NDCG 0.8992（dense_weight 0.9），`top_k=10` 最佳 NDCG 0.9185、Recall@5 1.0；默认配置仍保留 `top_k=5`，避免把更多候选塞进上下文。
