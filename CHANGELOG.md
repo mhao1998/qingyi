@@ -7,6 +7,7 @@
 - 新增相对基线门槛：`retrieval_baseline.json` + `--gate`（各指标容差 0.02，Recall@5 红线 0.93），CI 独立步骤执行。
 - 管理台 README 补充 MCP 中台四屏与检索评测命令。
 - 评测页检索表展示五项指标（Recall / Precision / NDCG / MRR / HitRate）；MCP 中台补 favicon，消除控制台 404。
+- 新增工具检索评测：40 条 query 的 qrels + `app.eval.tool_search_eval`，通过 MCP JSON-RPC 调用真实 `search_tools`，复用五项指标并输出明细 JSON；当前配置 Recall@5 1.0、NDCG@5 0.9456。
 
 ## v0.1.0
 

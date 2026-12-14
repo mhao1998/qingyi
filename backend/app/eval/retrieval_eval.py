@@ -54,6 +54,28 @@ def _ndcg(hits: list[str], expected: set[str], top_k: int = TOP_K) -> float:
     return dcg / idcg if idcg else 0.0
 
 
+def score_ranking(ids: list[str], expected: set[str], top_k: int = TOP_K) -> dict[str, float]:
+    """对一条排名结果算五项指标，素材检索与工具检索共用同一套口径。"""
+
+    relevant = len(expected & set(ids))
+    recall = relevant / len(expected) if expected else 0.0
+    # 分母用实际返回条数：语料不足 K 条时不按 K 虚增惩罚
+    precision = relevant / len(ids) if ids else 0.0
+    hit_rate = 1.0 if relevant else 0.0
+    mrr = 0.0
+    for rank, item in enumerate(ids, start=1):
+        if item in expected:
+            mrr = 1 / rank
+            break
+    return {
+        f"recall@{top_k}": recall,
+        f"precision@{top_k}": precision,
+        f"ndcg@{top_k}": _ndcg(ids, expected, top_k),
+        "mrr": mrr,
+        f"hit_rate@{top_k}": hit_rate,
+    }
+
+
 def evaluate(
     fusion_mode: str,
     embedding_provider: EmbeddingProvider | None = None,
@@ -84,18 +106,12 @@ def evaluate(
         expected = set(case["expected_ids"])
         hits = backend.search(case["query"], top_k=top_k, product_id=case["product_id"])
         ids = [hit.material_id for hit in hits]
-        relevant = len(expected & set(ids))
-        recalls.append(relevant / len(expected))
-        # 分母用实际返回条数：语料不足 K 条时不按 K 虚增惩罚
-        precisions.append(relevant / len(ids) if ids else 0.0)
-        hit_rates.append(1.0 if relevant else 0.0)
-        ndcgs.append(_ndcg(ids, expected, top_k))
-        mrr = 0.0
-        for rank, material_id in enumerate(ids, start=1):
-            if material_id in expected:
-                mrr = 1 / rank
-                break
-        mrrs.append(mrr)
+        metrics = score_ranking(ids, expected, top_k)
+        recalls.append(metrics[f"recall@{top_k}"])
+        precisions.append(metrics[f"precision@{top_k}"])
+        ndcgs.append(metrics[f"ndcg@{top_k}"])
+        mrrs.append(metrics["mrr"])
+        hit_rates.append(metrics[f"hit_rate@{top_k}"])
 
     return {
         f"recall@{top_k}": round(sum(recalls) / len(recalls), 4),
