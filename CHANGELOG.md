@@ -15,6 +15,7 @@
 - 新增应急构建路径 `scripts/rebuild_mcp_image.ps1` + `mcp-platform/Dockerfile.prebuilt`：免 Maven 复用既有 jar 替换前端静态资源，重打包时校验 `static/index.html` 与嵌套 jar 全部 Stored。
 - 评测样本场景化：素材侧新增 25 条带 `scenario` / `goal` 的样本（normal / ambiguity / boundary / regression / negative 各 5 条，负向按阈值判拒答）；工具 qrels 扩到 46 条并补负向；两类评测均输出分场景通过率。
 - 评测结果落库：`--persist` 写入 `eval_case` / `eval_result`，新增 `/api/eval/history`；任务侧新增 `passed` 判定、失败/警告类型，`/api/eval/tasks-overview` 输出通过率与失败分布，评测页展示「任务通过率与失败分布」「最近评测运行」。
+- 新增 `docs/18_评测框架.md`：样本层、分层指标、判定方式、实测结果、门禁与边界一页说明，README 文档索引已挂。
 
 ## v0.1.0
 
