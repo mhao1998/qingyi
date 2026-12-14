@@ -857,9 +857,12 @@ def amazon_run_shopee_template(run_id: str) -> Response:
 
 
 @app.post("/api/amazon/runs/{run_id}/review")
-def amazon_run_review(run_id: str, payload: AmazonReviewPayload) -> dict:
+def amazon_run_review(run_id: str, payload: AmazonReviewPayload, request: Request) -> dict:
+    operator = payload.operator
+    if settings.auth_enabled:
+        operator = auth_service.require_user(request)["username"]
     try:
-        run = review_amazon_run(run_id, payload.decision, payload.operator, payload.note)
+        run = review_amazon_run(run_id, payload.decision, operator, payload.note)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if run is None:
@@ -1385,10 +1388,15 @@ def export_package(task_id: str, format: Literal["json", "markdown"] = "json") -
     """导出内容包：JSON 或 Markdown。"""
 
     try:
-        values = get_service().get_state(task_id)["state"]
-        return build_package(task_id, values, format)
+        with task_lock(task_id, "导出内容包"):
+            workflow = get_service().get_state(task_id)
+            if not workflow["can_export"]:
+                raise HTTPException(status_code=409, detail="当前 Listing 版本通过 G4 人工终审后才能导出内容包")
+            return build_package(task_id, workflow["state"], format)
     except KeyError:
         raise HTTPException(status_code=404, detail="task_not_found")
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"package_failed: {exc}")
 
@@ -1929,7 +1937,8 @@ def get_gate_advice(task_id: str) -> dict:
             for match in values.get("material_matches") or []
             if reviews.get(match.get("need_id")) != "APPROVED"
         ]
-    open_errors = graph_repo.count_open_error_issues(task_id) if gate == "G4" else 0
+    review_run_id = (values.get("compliance_report") or {}).get("review_run_id")
+    open_errors = graph_repo.count_open_error_issues(task_id, review_run_id) if gate == "G4" else 0
     cache_key = f"gate:{task_id}:{gate}:{len(pending)}:{open_errors}:{values.get('content_revision') or 0}"
     return gate_advice.advise(values, gate, pending, open_errors, cache_key=cache_key)
 
@@ -1951,8 +1960,11 @@ def update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
 
 
 def _update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
-    if graph_repo.get_task(task_id) is None:
+    task = graph_repo.get_task(task_id)
+    if task is None:
         raise HTTPException(status_code=404, detail="task_not_found")
+    if task["status"] in ("CANCELLED", "REJECTED"):
+        raise HTTPException(status_code=409, detail="已取消或拒绝的任务不能编辑内容")
     state = get_service().get_state(task_id)["state"]
     draft_raw = state.get("listing_draft")
     if not draft_raw:
@@ -2054,45 +2066,25 @@ def _update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
 
 @app.post("/api/tasks/{task_id}/re-review")
 def rereview_task(task_id: str) -> dict:
-    """对当前版本重新跑合规审核；内容编辑后任务停在 REVIEW_STALE，需此接口恢复。"""
+    """重新进入审核流程，等待当前版本所需的人工确认。"""
 
-    with task_lock(task_id, "重新审核"):
-        return _rereview_task(task_id)
-
-
-def _rereview_task(task_id: str) -> dict:
-    if graph_repo.get_task(task_id) is None:
+    try:
+        with task_lock(task_id, "重新审核"):
+            workflow = get_service().rereview(task_id)
+    except KeyError:
         raise HTTPException(status_code=404, detail="task_not_found")
-    values = get_service().get_state(task_id)["state"]
-    if not values.get("listing_draft"):
-        raise HTTPException(status_code=409, detail="listing_not_ready")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
-    from .graph import nodes as graph_nodes
-
-    result = graph_nodes.compliance_review(values)
-    report = result.get("compliance_report") or {}
-    failed = report.get("status") == "ERROR"
-    status = "FAILED" if failed else "COMPLETED"
-    node = "compliance_review" if failed else "FINALIZED"
-
-    result.update({"status": status, "current_node": node})
-    get_service().update_values(task_id, result)
-    graph_repo.update_task_revision(task_id, int(result.get("content_revision") or 0))
-    graph_repo.update_task(task_id, status, node)
-    graph_repo.record_event(
-        task_id,
-        "re_review",
-        "RE_REVIEWED",
-        "SUCCESS" if not failed else "FAILED",
-        output_summary=f"{report.get('status')} issues={len(result.get('review_issues') or [])}",
-    )
+    values = workflow["state"]
     return {
         "task_id": task_id,
-        "status": status,
-        "review_status": report.get("status"),
-        "report": report,
-        "issues": result.get("review_issues") or [],
-        "draft": result.get("listing_draft"),
+        "status": workflow["status"],
+        "gate": workflow["gate"],
+        "review_status": values.get("review_status"),
+        "report": values.get("compliance_report") or {},
+        "issues": values.get("review_issues") or [],
+        "draft": values.get("listing_draft"),
     }
 
 

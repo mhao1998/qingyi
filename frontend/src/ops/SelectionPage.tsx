@@ -21,7 +21,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useProduct } from '../product-context';
@@ -38,7 +38,7 @@ export default function SelectionPage() {
   const navigate = useNavigate();
   const [creatingId, setCreatingId] = useState<string>();
   const [cnProducts, setCnProducts] = useState<any[]>([]);
-  const pricezaProducts: any[] = window.YF_DATA.realProducts || [];
+  const [pricezaProducts, setPricezaProducts] = useState<any[]>(() => window.YF_DATA.realProducts || []);
   const combined = useMemo(() => {
     const seen = new Set<string>();
     return [...pricezaProducts, ...cnProducts].filter((item) => {
@@ -53,8 +53,8 @@ export default function SelectionPage() {
   const sites: any[] = Array.from(
     new Map(baseProducts.map((item: any) => [item.site, { code: item.site, label: siteName(item.site) }])).values(),
   );
-  const [extra, setExtra] = useState<any[]>([]);
   const [governance, setGovernance] = useState<any>(window.YF_DATA.realMeta || {});
+  const [refreshing, setRefreshing] = useState(false);
   const [site, setSite] = useState('ALL');
   const [category, setCategory] = useState('ALL');
   const [keyword, setKeyword] = useState('');
@@ -62,7 +62,7 @@ export default function SelectionPage() {
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [active, setActive] = useState<any>(null);
   const [collectOpen, setCollectOpen] = useState(false);
-  const [collectSite, setCollectSite] = useState(isReal ? 'TH' : 'SG');
+  const [collectSite, setCollectSite] = useState('TH');
   const [collectKeyword, setCollectKeyword] = useState(isReal ? 'กล่องเก็บของ' : 'storage box');
   const [collectSource, setCollectSource] = useState<'shopee' | 'priceza'>('shopee');
   const [collectCategory, setCollectCategory] = useState('家居收纳');
@@ -71,20 +71,35 @@ export default function SelectionPage() {
   const [collecting, setCollecting] = useState(false);
   const [queuedIds, setQueuedIds] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    api.getCnCandidates()
-      .then((data) => setCnProducts(data.products || []))
-      .catch(() => setCnProducts([]));
+  const loadPriceza = useCallback(async () => {
+    const data = await api.listCandidates({ site: 'TH', limit: 1000 });
+    setPricezaProducts(data.products || []);
+    if (data.meta) setGovernance(data.meta);
   }, []);
 
+  const loadCandidates = useCallback(() => Promise.all([
+    loadPriceza(),
+    api.getCnCandidates().then((data) => setCnProducts(data.products || [])),
+    api.listQualificationQueue().then((data) => {
+      setQueuedIds(new Set((data.queue || []).map((row) => row.candidate_id)));
+    }),
+  ]), [loadPriceza]);
+
   useEffect(() => {
-    if (!isReal) return;
-    api
-      .listQualificationQueue()
-      .then((data) => setQueuedIds(new Set((data.queue || []).map((row: any) => row.candidate_id))))
-      .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReal]);
+    void loadCandidates().catch(() => undefined);
+  }, [loadCandidates]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadCandidates();
+      message.success('已刷新候选池');
+    } catch (error: any) {
+      message.error(errorText(error, '刷新候选池失败'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!collectOpen || shopeeCategories.length) return;
@@ -97,7 +112,7 @@ export default function SelectionPage() {
       .catch(() => setShopeeCategories([]));
   }, [collectOpen, shopeeCategories.length]);
 
-  const products = useMemo(() => baseProducts.concat(extra), [baseProducts, extra]);
+  const products = baseProducts;
 
   const statusOf = (product: any) => {
     if (!isReal) {
@@ -349,6 +364,11 @@ export default function SelectionPage() {
   ];
 
   const collect = async () => {
+    const keyword = collectKeyword.trim();
+    if (collectSource === 'priceza' && !keyword) {
+      message.warning('请输入关键词');
+      return;
+    }
     setCollecting(true);
     try {
       let result: any;
@@ -372,20 +392,11 @@ export default function SelectionPage() {
         result = await api.collectCandidates({
           site: collectSite,
           mode: 'keyword',
-          keywords: [collectKeyword],
+          keywords: [keyword],
           category: collectCategory,
         });
       }
-      const data = await api.listCandidates({ site: 'TH', limit: 1000 });
-      const incoming = (data.products || []) as any[];
-      setGovernance(data.meta || governance);
-      setExtra((prev) => {
-        const seen = new Set([
-          ...baseProducts.map((item: any) => item.id),
-          ...prev.map((item: any) => item.id),
-        ]);
-        return prev.concat(incoming.filter((item) => !seen.has(item.id)));
-      });
+      await loadPriceza();
       setSite('TH');
       setCollectOpen(false);
       message.success(
@@ -416,7 +427,7 @@ export default function SelectionPage() {
         sub="统一管理多站点候选商品，支持按类目、关键词与销量筛选。"
         actions={
           <>
-            <Button icon={<ReloadOutlined />} onClick={() => message.success('已刷新候选池')}>刷新</Button>
+            <Button icon={<ReloadOutlined />} loading={refreshing} disabled={collecting} onClick={refresh}>刷新</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setCollectOpen(true)}>采集新商品</Button>
           </>
         }

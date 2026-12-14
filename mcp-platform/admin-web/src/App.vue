@@ -9,6 +9,7 @@ const page = ref(pageFromPath())
 const loggedIn = ref(Boolean(localStorage.getItem(ADMIN_TOKEN_KEY)))
 const loading = ref(false)
 const rows = ref([])
+const tableSearch = ref('')
 const dashboard = ref({})
 const roles = ref([])
 const roleTools = ref([])
@@ -562,6 +563,17 @@ const dataColumns = computed(() => columns.value.map(([dataIndex,title]) => ({
   ellipsis:true,
   customRender: ({ text, record }) => formatTableCell(dataIndex, text, record)
 })))
+const filteredTableRows = computed(() => {
+  const keyword = tableSearch.value.trim().toLowerCase()
+  if (!keyword) return rows.value
+  return rows.value.filter(row => {
+    const values = page.value === 'audits'
+      ? [row.capabilityName, row.toolName, row.capabilityType, capabilityTypeLabel(row.capabilityType), row.userName]
+      : columns.value.map(([key]) => row[key])
+    return values.some(value => String(value ?? '').toLowerCase().includes(keyword))
+  })
+})
+watch(page, () => { tableSearch.value = '' })
 
 function pageFromPath() {
   const path = window.location.pathname
@@ -4742,7 +4754,7 @@ function loginSuccess() {
         </div>
         <a-empty v-if="!loading && !rows.length" description="还没有 API，先新建一个外部 HTTP API" :image-style="{height:'56px'}" />
       </template>
-      <template v-else><div class="surface"><div class="table-toolbar"><div><b>{{ title }}列表</b><small>共 {{ rows.length }} 条记录<span v-if="page==='tools' || page==='resources'"> · 由创作空间发布</span></small></div><div class="table-tools"><a-input :placeholder="page==='audits' ? '搜索能力名称、类型或用户' : '搜索名称或编码'" class="table-search"><template #prefix><SearchOutlined /></template></a-input><a-button @click="load">刷新</a-button></div></div><a-table :loading="loading" :data-source="rows" :columns="[...dataColumns,{title:'操作',key:'action'}]" row-key="id"><template #bodyCell="{column,record}"><template v-if="column.key==='action'"><a-button v-if="page==='users'" type="link" @click="updateUserRoles(record)">分配角色</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleTools(record)">配置工具</a-button><a-button v-if="page==='roles'" type="link" @click="updateRolePrompts(record)">配置 Prompt</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleResources(record)">配置 Resource</a-button><a-button v-if="page==='tokens'" type="link" @click="updateSelections(record)">工具选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenPromptSelections(record)">Prompt 选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenResourceSelections(record)">Resource 选择</a-button><a-button v-if="page==='tools'" type="link" @click="showDynamicToolDetail(record)">查看详情</a-button><a-button v-if="page==='resources'" type="link" @click="openResourceEditor(record)">查看资源</a-button><a-button v-if="page==='resources'" type="link" :danger="Number(record.enabled) === 1" @click="toggleResourceEnabled(record)">{{ Number(record.enabled) === 1 ? '禁用' : '启用' }}</a-button><a-button v-if="page==='audits'" type="link" @click="showAuditDetail(record)">查看详情</a-button><a-button v-if="page==='upstreamApis'" type="link" @click="openUpstreamHistory(record)">历史</a-button><a-button v-if="!['tools','resources','audits'].includes(page)" type="link" @click="edit(record)">编辑</a-button><a-button v-if="page==='dataSources'" type="link" danger @click="removeRow(record)">删除</a-button></template></template></a-table></div></template>
+      <template v-else><div class="surface"><div class="table-toolbar"><div><b>{{ title }}列表</b><small>共 {{ filteredTableRows.length }} 条记录<span v-if="page==='tools' || page==='resources'"> · 由创作空间发布</span></small></div><div class="table-tools"><a-input v-model:value="tableSearch" allow-clear :placeholder="page==='audits' ? '搜索能力名称、类型或用户' : '搜索名称或编码'" class="table-search"><template #prefix><SearchOutlined /></template></a-input><a-button @click="load">刷新</a-button></div></div><a-table :loading="loading" :data-source="filteredTableRows" :columns="[...dataColumns,{title:'操作',key:'action'}]" row-key="id"><template #bodyCell="{column,record}"><template v-if="column.key==='action'"><a-button v-if="page==='users'" type="link" @click="updateUserRoles(record)">分配角色</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleTools(record)">配置工具</a-button><a-button v-if="page==='roles'" type="link" @click="updateRolePrompts(record)">配置 Prompt</a-button><a-button v-if="page==='roles'" type="link" @click="updateRoleResources(record)">配置 Resource</a-button><a-button v-if="page==='tokens'" type="link" @click="updateSelections(record)">工具选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenPromptSelections(record)">Prompt 选择</a-button><a-button v-if="page==='tokens'" type="link" @click="updateTokenResourceSelections(record)">Resource 选择</a-button><a-button v-if="page==='tools'" type="link" @click="showDynamicToolDetail(record)">查看详情</a-button><a-button v-if="page==='resources'" type="link" @click="openResourceEditor(record)">查看资源</a-button><a-button v-if="page==='resources'" type="link" :danger="Number(record.enabled) === 1" @click="toggleResourceEnabled(record)">{{ Number(record.enabled) === 1 ? '禁用' : '启用' }}</a-button><a-button v-if="page==='audits'" type="link" @click="showAuditDetail(record)">查看详情</a-button><a-button v-if="page==='upstreamApis'" type="link" @click="openUpstreamHistory(record)">历史</a-button><a-button v-if="!['tools','resources','audits'].includes(page)" type="link" @click="edit(record)">编辑</a-button><a-button v-if="page==='dataSources'" type="link" danger @click="removeRow(record)">删除</a-button></template></template></a-table></div></template>
     </a-layout-content>
   </a-layout>
   </template>

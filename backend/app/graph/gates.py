@@ -17,6 +17,16 @@ from .state import ListingTaskState
 GATE_SEQUENCE: tuple[str, ...] = ("G1", "G2", "G3", "G4")
 
 
+def current_review_run_id(state: ListingTaskState) -> str | None:
+    report = state.get("compliance_report") or {}
+    revision = state.get("content_revision")
+    if state.get("review_status") == "STALE" or report.get("stale"):
+        return None
+    if revision is None or report.get("content_revision") != revision:
+        return None
+    return report.get("review_run_id")
+
+
 def validate_gate_resume(
     gate_code: str,
     payload: GateResumePayload,
@@ -48,8 +58,14 @@ def validate_gate_resume(
         if pending:
             raise ValueError(f"存在未确认合格的素材 need，请先在素材库确认：{', '.join(pending)}")
 
-    if gate_code == "G4" and payload.action == "APPROVE":
-        if repo.count_open_error_issues(state["task_id"]) > 0:
+    if gate_code == "G4" and payload.action != "REJECT":
+        run_id = current_review_run_id(state)
+        if not run_id:
+            raise ValueError("当前 Listing 版本需要重新审核")
+        requested_revision = payload.payload.get("content_revision")
+        if requested_revision is not None and requested_revision != state.get("content_revision"):
+            raise ValueError("Listing 版本已更新，请刷新后重新确认")
+        if payload.action == "APPROVE" and repo.count_open_error_issues(state["task_id"], run_id) > 0:
             raise ValueError("存在未解决的 ERROR 审核问题，不能批准")
 
     if gate_code != "G4" and payload.action == "IGNORE":
@@ -68,11 +84,14 @@ def execute_gate(
 
     task_id = state["task_id"]
     node_name = f"gate_{gate_code.lower()}"
+    event_key = f"{task_id}:{gate_code}"
+    if gate_code == "G4":
+        event_key += f":r{state.get('content_revision')}"
 
     # 先落 WAITING；恢复时节点会重跑，upsert 保证不重复。
     repo.upsert_gate(task_id, gate_code, "WAITING")
     repo.record_event_once(
-        f"{task_id}:{gate_code}:WAITING",
+        f"{event_key}:WAITING",
         task_id,
         node_name,
         "GATE_WAITING",
@@ -94,15 +113,18 @@ def execute_gate(
     else:
         gate_status = "MODIFIED"
 
+    recorded_payload = payload.model_dump(mode="json")
+    if gate_code == "G4":
+        recorded_payload["content_revision"] = state.get("content_revision")
     repo.upsert_gate(
         task_id,
         gate_code,
         gate_status,
-        payload=payload.model_dump(mode="json"),
+        payload=recorded_payload,
         approved_by=payload.operator,
     )
     repo.record_event_once(
-        f"{task_id}:{gate_code}:RESUME:{gate_status}",
+        f"{event_key}:RESUME:{gate_status}",
         task_id,
         node_name,
         "GATE_RESUMED",

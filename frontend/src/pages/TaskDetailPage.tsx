@@ -131,6 +131,11 @@ export default function TaskDetailPage() {
   const issues: ReviewIssue[] = values.review_issues || [];
   const report = values.compliance_report || {};
   const gate = stateResponse?.gate?.code;
+  const canExport = stateResponse?.can_export === true;
+
+  useEffect(() => {
+    setPackageText('');
+  }, [taskId, draft?.content_revision, canExport]);
 
   const steps = useMemo(() => {
     const nodeIndex: Record<string, number> = {
@@ -254,9 +259,13 @@ export default function TaskDetailPage() {
     try {
       const res = await api.rereviewTask(taskId);
       if (res.status === 'COMPLETED') {
-        message.success('重新审核通过');
+        message.success('当前版本已通过人工终审');
+      } else if (res.gate?.code === 'G3') {
+        message.info('请先完成 G3 素材确认');
+      } else if (res.gate?.code === 'G4') {
+        message.info('重新审核完成，等待 G4 人工终审');
       } else {
-        message.warning('重新审核未通过，请查看审核问题');
+        message.info('已恢复审核流程');
       }
       await load();
     } catch (error: any) {
@@ -266,10 +275,14 @@ export default function TaskDetailPage() {
 
   const nextStep = (() => {
     if (!task) return null;
-    if (task.status === 'REVIEW_STALE' || values.review_status === 'STALE') {
+    if (
+      task.status === 'REVIEW_STALE' ||
+      values.review_status === 'STALE' ||
+      (task.status === 'COMPLETED' && !canExport)
+    ) {
       return {
         label: '重新审核内容',
-        hint: `内容已更新到 r${values.content_revision ?? task.content_revision}，旧合规报告不再覆盖，需重新审核后才能上架`,
+        hint: `当前版本 r${values.content_revision ?? task.content_revision} 需完成审核流程后才能交付`,
         action: rereview,
       };
     }
@@ -341,7 +354,7 @@ export default function TaskDetailPage() {
     } else if (gate === 'G3') {
       await resume('G3', 'APPROVE', { material_task_id: values.material_task_id });
     } else if (gate === 'G4') {
-      await resume('G4', 'APPROVE', {});
+      await resume('G4', 'APPROVE', { content_revision: values.content_revision });
     }
   };
 
@@ -586,7 +599,7 @@ export default function TaskDetailPage() {
       </div>
       <div className="page-toolbar">
         <div>
-          <Space align="center">
+          <Space align="center" wrap>
             <Title level={4} style={{ margin: 0 }}>
               {task?.product_name || taskId}
             </Title>
@@ -604,7 +617,7 @@ export default function TaskDetailPage() {
           </Space>
           <div className="app-subtitle">{taskId}</div>
         </div>
-        <Space>
+        <Space wrap>
           {nextStep ? (
             <Button type="primary" onClick={nextStep.action}>
               {nextStep.label}
@@ -622,10 +635,10 @@ export default function TaskDetailPage() {
             </Button>
           ) : null}
           <Button onClick={() => navigate(`/eval?task=${taskId}`)}>评测</Button>
-          <Button icon={<DownloadOutlined />} onClick={() => exportPackage('json')}>
+          <Button icon={<DownloadOutlined />} disabled={!canExport} onClick={() => exportPackage('json')}>
             JSON
           </Button>
-          <Button icon={<DownloadOutlined />} onClick={() => exportPackage('markdown')}>
+          <Button icon={<DownloadOutlined />} disabled={!canExport} onClick={() => exportPackage('markdown')}>
             Markdown
           </Button>
         </Space>
@@ -675,14 +688,14 @@ export default function TaskDetailPage() {
             {
               key: 'package',
               label: '内容包',
-              children: (
+              children: canExport ? (
                 <PackageTab
                   text={packageText}
                   format={packageFormat}
                   onLoad={exportPackage}
                   onDownload={downloadPackage}
                 />
-              ),
+              ) : <Alert type="info" message="当前 Listing 版本通过 G4 人工终审后才能导出内容包" />,
             },
           ]}
         />
@@ -697,7 +710,7 @@ export default function TaskDetailPage() {
             message.warning('请填写理由');
             return;
           }
-          await resume('G4', 'IGNORE', {}, ignoreReason);
+          await resume('G4', 'IGNORE', { content_revision: values.content_revision }, ignoreReason);
           setIgnoreOpen(false);
           setIgnoreReason('');
         }}

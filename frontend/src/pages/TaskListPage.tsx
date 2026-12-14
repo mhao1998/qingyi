@@ -40,6 +40,7 @@ export default function TaskListPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [form] = Form.useForm();
   const dataSource = Form.useWatch('data_source', form);
 
@@ -63,6 +64,7 @@ export default function TaskListPage() {
   }, [page]);
 
   const createTask = async () => {
+    setCreating(true);
     try {
       const values = await form.validateFields();
       const asins = String(values.competitor_asins || '')
@@ -70,13 +72,21 @@ export default function TaskListPage() {
         .map((item: string) => item.trim())
         .filter(Boolean);
       const task = await api.createTask({ ...values, competitor_asins: asins });
-      message.success('任务已创建');
       setOpen(false);
       form.resetFields();
-      navigate(`/tasks/${task.id}`);
+      try {
+        await api.runTask(task.id);
+        message.success('任务已创建并启动');
+      } catch (error: any) {
+        message.warning(`任务已创建，可在详情页重试启动。原因：${errorText(error, '启动失败')}`);
+      } finally {
+        navigate(`/tasks/${task.id}`);
+      }
     } catch (error: any) {
       if (error?.errorFields) return;
       message.error(errorText(error, '创建任务失败'));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -264,7 +274,7 @@ export default function TaskListPage() {
           <p className="page-sub">选品候选进入后，4 个 Agent 逐个产出；人工只在 G1-G4 确认，不填价格/文案</p>
         </div>
         <div className="page-actions">
-          <Space>
+          <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={load}>
               刷新
             </Button>
@@ -327,6 +337,7 @@ export default function TaskListPage() {
         onCancel={() => setOpen(false)}
         onOk={createTask}
         okText="创建并运行"
+        confirmLoading={creating}
       >
         <Alert
           type="info"
@@ -363,7 +374,7 @@ export default function TaskListPage() {
               ]}
             />
           </Form.Item>
-          <Space style={{ display: 'flex' }} align="start">
+          <Space style={{ display: 'flex' }} align="start" wrap>
             <Form.Item name="site" label="站点" rules={[{ required: true }]}>
               <Input style={{ width: 120 }} />
             </Form.Item>

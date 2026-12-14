@@ -29,6 +29,7 @@ export interface TaskStateResponse {
   current_node: string;
   gate: GateInfo | null;
   next: string[];
+  can_export: boolean;
   state: Record<string, any>;
 }
 

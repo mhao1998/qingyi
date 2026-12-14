@@ -69,9 +69,13 @@ const STORE = window.YF_STORE;
 /* 常量与纯函数已抽到 ./amazon/constants.ts 与 ./amazon/helpers.ts */
 
 export default function AmazonPage() {
-  const { message } = App.useApp();
   const [params] = useSearchParams();
   const taskId = params.get('task') || '';
+  return <AmazonWorkbench key={taskId} taskId={taskId} />;
+}
+
+function AmazonWorkbench({ taskId }: { taskId: string }) {
+  const { message } = App.useApp();
   const [form, setForm] = useState<FormState>(FALLBACK);
   // 候选下拉排序：合规判定通过的排最前，其次按最近入队顺序，最后按准入分
   const candidates = useMemo(() => {
@@ -93,6 +97,7 @@ export default function AmazonPage() {
   }, []);
   const [candidateId, setCandidateId] = useState<string | undefined>(() => candidates[0]?.id);
   const [importedFrom, setImportedFrom] = useState<string>();
+  const [taskPrefill, setTaskPrefill] = useState<'loading' | 'ready' | 'error'>('loading');
   const [sellingText, setSellingText] = useState(FALLBACK.selling_points.join('\n'));
   const [specsText, setSpecsText] = useState(specText(FALLBACK.specs));
   const [keywordsText, setKeywordsText] = useState(FALLBACK.keywords.join('\n'));
@@ -136,13 +141,18 @@ export default function AmazonPage() {
     if (!taskId) return;
     let cancelled = false;
     fetch(`/api/tasks/${taskId}/package?format=json`)
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('package'))))
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || '任务内容包加载失败');
+        return data;
+      })
       .then((pkg) => {
         if (cancelled) return;
         const brief = pkg.product_brief || {};
         const draft = pkg.listing_draft || {};
         const task = pkg.task || {};
         if (!brief.product_name && !draft.title) {
+          setTaskPrefill('error');
           message.warning('该任务还没有可用的 Listing 包');
           return;
         }
@@ -175,9 +185,14 @@ export default function AmazonPage() {
           `任务 ${taskId} · Listing r${draft.content_revision || 1} · 素材 ${(pkg.material_matches || []).length} 组`,
         );
         setLinkedRun(pkg.amazon_run || null);
+        setTaskPrefill('ready');
         message.success('已载入任务的 Listing 包');
       })
-      .catch(() => message.warning('任务内容包加载失败，可继续手工输入'));
+      .catch((error: Error) => {
+        if (cancelled) return;
+        setTaskPrefill('error');
+        message.warning(`任务内容包加载失败：${error.message}`);
+      });
     return () => {
       cancelled = true;
     };
@@ -262,7 +277,7 @@ export default function AmazonPage() {
       setAbResult(null);
       setApproved(false);
       loadRuns();
-      if (taskId && data?.run?.id) {
+      if (taskId && taskPrefill === 'ready' && data?.run?.id) {
         const linked = { run_id: data.run.id, title: payload.product_name };
         setLinkedRun(linked);
         api
@@ -451,7 +466,7 @@ export default function AmazonPage() {
       const response = await fetch(`/api/amazon/runs/${result.run.id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, operator: '苗', note: '' }),
+        body: JSON.stringify({ decision }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || '审核失败');
@@ -643,6 +658,7 @@ export default function AmazonPage() {
             <Button
               icon={<ExperimentOutlined />}
               loading={abLoading}
+              disabled={Boolean(taskId && taskPrefill === 'loading')}
               onClick={buildAB}
             >
               生成 A/B
@@ -651,6 +667,7 @@ export default function AmazonPage() {
               type="primary"
               icon={<ThunderboltOutlined />}
               loading={loading}
+              disabled={Boolean(taskId && taskPrefill === 'loading')}
               onClick={build}
             >
               生成上架包
@@ -661,12 +678,22 @@ export default function AmazonPage() {
 
       {taskId ? (
         <Alert
-          type="info"
+          type={taskPrefill === 'error' ? 'warning' : 'info'}
           showIcon
           style={{ marginBottom: 12 }}
-          message={`任务 ${taskId} · 已按任务 Listing 包预填`}
+          message={
+            taskPrefill === 'ready'
+              ? `任务 ${taskId} · 已按任务 Listing 包预填`
+              : taskPrefill === 'loading'
+                ? `任务 ${taskId} · 正在加载 Listing 包`
+                : `任务 ${taskId} · 未能预填 Listing 包`
+          }
           description={
-            linkedRun
+            taskPrefill === 'error'
+              ? '请确认任务已完成 G4 终审。使用当前表单生成的上架包将作为独立记录保存。'
+              : taskPrefill === 'loading'
+                ? undefined
+                : linkedRun
               ? `商品名 / 目标价 / 卖点 / Search Terms 来自任务；最近上架包 ${linkedRun.run_id} 已回写任务。`
               : '商品名 / 目标价 / 卖点 / Search Terms 来自任务；生成上架包时会重新做合规校验，图片需另行补充。'
           }

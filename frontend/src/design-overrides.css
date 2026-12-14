@@ -265,9 +265,10 @@
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .sidebar { display: none; }
   .workspace { margin-left: 0; }
   .content { padding: 18px 16px 40px; }
+  .page-toolbar > :first-child { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .page-toolbar > .ant-space { max-width: 100%; }
 }
 
 /* 大屏：全屏 / 2K / 4K 下放大字号与图片，避免“一切都变小” */
@@ -687,7 +688,10 @@ html::-webkit-scrollbar-thumb:hover {
   .pb-meta { display: none; }
 }
 @media (max-width: 720px) {
-  .product-bar-inner { padding: 0 16px; gap: 10px; }
+  .product-bar-inner { height: auto; padding: 8px 16px; gap: 10px; flex-wrap: wrap; }
+  .pb-identity { flex-basis: 130px; }
+  .pb-actions { flex-wrap: wrap; }
+  .pb-rail { order: 1; flex: 1 0 100%; overflow-x: auto; }
   .pb-eyebrow { display: none; }
   .pb-name { max-width: 150px; }
 }

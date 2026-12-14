@@ -20,7 +20,7 @@ from langgraph.types import Command
 from ..config import settings
 from ..domain.schemas import GateResumePayload
 from . import repository as repo
-from .gates import validate_gate_resume
+from .gates import current_review_run_id, validate_gate_resume
 from .parent_graph import build_parent_graph
 
 
@@ -117,6 +117,8 @@ class ListingWorkflowService:
             payload_key = json.dumps(payload.payload, ensure_ascii=False, sort_keys=True)
             digest = hashlib.sha1(payload_key.encode("utf-8")).hexdigest()[:12]
             idem_key = f"gate:{task_id}:{gate_code}:{payload.action}:{digest}"
+            if gate_code == "G4":
+                idem_key += f":r{values.get('content_revision')}"
             if not repo.reserve_idempotency(idem_key, task_id, "GATE_RESUME"):
                 # 已经恢复过：直接返回当前状态，不重复执行。
                 return self._build_state(task_id, self._graph.get_state(self._config(task_id)))
@@ -138,6 +140,56 @@ class ListingWorkflowService:
                 repo.release_idempotency(idem_key)
                 raise
 
+            return self._after_invoke(task_id, result)
+
+    def rereview(self, task_id: str) -> dict[str, Any]:
+        with self._lock:
+            workflow = self.get_state(task_id)
+            values = workflow["state"]
+            draft = values.get("listing_draft")
+            if not draft:
+                raise ValueError("listing_not_ready")
+            if workflow["status"] in ("CANCELLED", "REJECTED"):
+                raise ValueError("已取消或拒绝的任务不能重新审核")
+            waiting = (workflow["gate"] or {}).get("code")
+            if workflow["can_export"] or (waiting == "G4" and current_review_run_id(values)):
+                return workflow
+
+            config = self._config(task_id)
+            if waiting == "G3":
+                self._graph.update_state(
+                    config,
+                    {
+                        "status": "WAITING_GATE",
+                        "current_node": "gate_g3",
+                        "review_status": "PENDING",
+                        "compliance_report": None,
+                        "review_issues": [],
+                    },
+                )
+                repo.update_task(task_id, "WAITING_GATE", "gate_g3")
+                return self.get_state(task_id)
+
+            material_gate = repo.get_gate(task_id, "G3") or {}
+            materials_confirmed = material_gate.get("status") in ("APPROVED", "MODIFIED")
+            if not materials_confirmed and draft.get("status") == "LINT_FAILED":
+                raise ValueError("请先修正 Listing 校验错误，再继续素材确认")
+            # Resume from the last prerequisite, then let the graph reach the next human gate.
+            previous_node = "gate_g3" if materials_confirmed else "listing_creation"
+            resume_config = self._graph.update_state(
+                config,
+                {"status": "RUNNING", "error_summary": ""},
+                as_node=previous_node,
+            )
+            result = self._graph.invoke(None, config=resume_config)
+            if materials_confirmed:
+                repo.record_event(
+                    task_id,
+                    "re_review",
+                    "RE_REVIEWED",
+                    "SUCCESS",
+                    output_summary=f"r{result.get('content_revision')} {result.get('review_status')} · 等待 G4",
+                )
             return self._after_invoke(task_id, result)
 
     def get_state(self, task_id: str) -> dict[str, Any]:
@@ -184,13 +236,22 @@ class ListingWorkflowService:
         if task is None:
             raise KeyError("task_not_found")
         waiting = repo.get_waiting_gate(task_id)
+        values = dict(snapshot.values or {})
+        review_run_id = current_review_run_id(values)
+        can_export = (
+            task["status"] == "COMPLETED"
+            and waiting is None
+            and review_run_id is not None
+            and repo.has_current_final_approval(task_id, values["content_revision"], review_run_id)
+        )
         return {
             "task_id": task_id,
             "status": task["status"],
             "current_node": task["current_node"],
             "gate": {"code": waiting, "status": "WAITING"} if waiting else None,
             "next": list(snapshot.next or []),
-            "state": dict(snapshot.values or {}),
+            "can_export": can_export,
+            "state": values,
         }
 
 

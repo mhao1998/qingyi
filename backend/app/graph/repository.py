@@ -215,6 +215,29 @@ def get_gate(task_id: str, gate_code: str) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
+def has_current_final_approval(task_id: str, revision: int, review_run_id: str) -> bool:
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT g.resume_payload_json,
+                   julianday(g.approved_at) >= julianday(r.created_at) AS legacy_approval
+            FROM task_gate g
+            JOIN review_run r ON r.task_id = g.task_id
+            WHERE g.task_id = ? AND g.gate_code = 'G4'
+              AND g.status IN ('APPROVED', 'IGNORED', 'MODIFIED')
+              AND r.id = ? AND r.content_revision = ?
+            """,
+            (task_id, review_run_id, revision),
+        ).fetchone()
+    if row is None:
+        return False
+    approved_revision = json.loads(row["resume_payload_json"]).get("content_revision")
+    if approved_revision is None:
+        # Older decisions recorded an approval timestamp but no revision.
+        return bool(row["legacy_approval"])
+    return approved_revision == revision
+
+
 def get_products() -> list[dict[str, Any]]:
     with get_conn() as conn:
         rows = conn.execute("SELECT * FROM product ORDER BY id").fetchall()
@@ -704,12 +727,14 @@ def delete_material_review(task_id: str, need_id: str) -> None:
         )
 
 
-def count_open_error_issues(task_id: str) -> int:
+def count_open_error_issues(task_id: str, review_run_id: str | None = None) -> int:
+    query = "SELECT COUNT(*) AS c FROM review_issue WHERE task_id = ? AND level = 'ERROR' AND status = 'OPEN'"
+    params = (task_id,)
+    if review_run_id is not None:
+        query += " AND review_run_id = ?"
+        params = (task_id, review_run_id)
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS c FROM review_issue WHERE task_id = ? AND level = 'ERROR' AND status = 'OPEN'",
-            (task_id,),
-        ).fetchone()
+        row = conn.execute(query, params).fetchone()
     return int(row["c"]) if row else 0
 
 

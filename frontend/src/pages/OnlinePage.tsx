@@ -23,7 +23,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { errorText } from '../error-text';
 import { taskStatusLabel } from '../status';
@@ -57,20 +57,23 @@ export default function OnlinePage() {
   const [online, setOnline] = useState<Record<string, any>>();
   const [cases, setCases] = useState<BadCase[]>([]);
   const [loading, setLoading] = useState(false);
+  const latestRequest = useRef(0);
 
-  const load = async (window = days) => {
+  const load = async (windowDays = days) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
       const [onlineData, caseData] = await Promise.all([
-        api.getEvalOnline(window),
+        api.getEvalOnline(windowDays),
         api.getEvalBadCases(20),
       ]);
+      if (request !== latestRequest.current) return;
       setOnline(onlineData);
       setCases(caseData.items || []);
     } catch (error: any) {
-      message.error(errorText(error, '加载线上指标失败'));
+      if (request === latestRequest.current) message.error(errorText(error, '加载线上指标失败'));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
@@ -83,7 +86,10 @@ export default function OnlinePage() {
   const tasks = online?.tasks || {};
   const gates = online?.gates?.by_status || {};
   const review = online?.review || {};
-  const daily: Array<{ date: string; count: number }> = mcp.daily_calls || tasks.daily_created || [];
+  const loadedDays = online?.window_days ?? days;
+  const mcpAvailable = mcp.available === true;
+  const daily: Array<{ date: string; count: number }> =
+    (mcpAvailable ? mcp.daily_calls : tasks.daily_created) || [];
   const maxDaily = Math.max(1, ...daily.map((item) => item.count));
 
   const caseColumns: ColumnsType<BadCase> = [
@@ -107,7 +113,7 @@ export default function OnlinePage() {
   ];
 
   return (
-    <Spin spinning={loading}>
+    <>
       <div className="page-toolbar">
         <div>
           <Title level={4} style={{ margin: 0 }}>
@@ -127,16 +133,17 @@ export default function OnlinePage() {
         </Space>
       </div>
 
+      <Spin spinning={loading}>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
               title="MCP 调用量"
-              value={mcp.total_calls ?? 0}
+              value={mcpAvailable ? mcp.total_calls ?? 0 : '—'}
               prefix={<ThunderboltOutlined />}
             />
             <Text type="secondary">
-              {mcp.available === false ? '中台不可用，仅展示任务侧' : `近 ${days} 天累计`}
+              {mcpAvailable ? `近 ${loadedDays} 天累计` : '中台数据不可用'}
             </Text>
           </Card>
         </Col>
@@ -144,31 +151,31 @@ export default function OnlinePage() {
           <Card>
             <Statistic
               title="调用错误率"
-              value={((mcp.error_rate ?? 0) * 100).toFixed(2)}
-              suffix="%"
+              value={mcpAvailable ? ((mcp.error_rate ?? 0) * 100).toFixed(2) : '—'}
+              suffix={mcpAvailable ? '%' : undefined}
               prefix={<AlertOutlined />}
               valueStyle={{ color: (mcp.error_rate ?? 0) > 0.05 ? '#cf1322' : undefined }}
             />
-            <Text type="secondary">成功 {mcp.success_calls ?? 0} 次</Text>
+            {mcpAvailable && <Text type="secondary">成功 {mcp.success_calls ?? 0} 次</Text>}
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
               title="调用延迟 P95"
-              value={mcp.p95_ms ?? 0}
-              suffix="ms"
+              value={mcpAvailable ? mcp.p95_ms ?? 0 : '—'}
+              suffix={mcpAvailable ? 'ms' : undefined}
               prefix={<ClockCircleOutlined />}
             />
-            <Text type="secondary">
-              P50 {mcp.p50_ms ?? 0}ms · P99 {mcp.p99_ms ?? 0}ms
-            </Text>
+            {mcpAvailable && (
+              <Text type="secondary">P50 {mcp.p50_ms ?? 0}ms · P99 {mcp.p99_ms ?? 0}ms</Text>
+            )}
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="任务完成率"
+              title="全量任务完成率"
               value={((tasks.completion_rate ?? 0) * 100).toFixed(2)}
               suffix="%"
               prefix={<CheckCircleOutlined />}
@@ -182,7 +189,7 @@ export default function OnlinePage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Card title="每日调用量" extra={<Text type="secondary">{days} 天窗口</Text>}>
+          <Card title={mcpAvailable ? '每日调用量' : '每日新增任务'} extra={<Text type="secondary">{loadedDays} 天窗口</Text>}>
             {daily.length ? (
               <div style={{ display: 'grid', gap: 8 }}>
                 {daily.map((item) => (
@@ -202,7 +209,10 @@ export default function OnlinePage() {
                 ))}
               </div>
             ) : (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="窗口内暂无调用" />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={mcpAvailable ? '窗口内暂无调用' : '窗口内暂无新增任务'}
+              />
             )}
           </Card>
         </Col>
@@ -214,7 +224,7 @@ export default function OnlinePage() {
               rowKey="name"
               pagination={false}
               dataSource={mcp.top_tools || []}
-              locale={{ emptyText: '暂无调用记录' }}
+              locale={{ emptyText: mcpAvailable ? '暂无调用记录' : '中台数据不可用' }}
               columns={[
                 { title: '工具', dataIndex: 'name' },
                 { title: '调用次数', dataIndex: 'count', width: 110 },
@@ -224,7 +234,7 @@ export default function OnlinePage() {
         </Col>
 
         <Col xs={24} lg={12}>
-          <Card title="任务与 Gate">
+          <Card title="全量任务与 Gate">
             <Space direction="vertical" size={10} style={{ width: '100%' }}>
               <div>
                 <Text type="secondary">任务状态</Text>
@@ -289,6 +299,7 @@ export default function OnlinePage() {
           </Card>
         </Col>
       </Row>
-    </Spin>
+      </Spin>
+    </>
   );
 }

@@ -36,7 +36,7 @@ class Smoke:
     def close(self) -> None:
         self.client.close()
 
-    def request(self, name: str, method: str, path: str, **kwargs) -> httpx.Response:
+    def request(self, name: str, method: str, path: str, *, expected_status: int | None = None, **kwargs) -> httpx.Response:
         started = time.perf_counter()
         try:
             response = self.client.request(method, path, **kwargs)
@@ -60,7 +60,8 @@ class Smoke:
                 detail = ", ".join(parts)
         except Exception:  # noqa: BLE001
             detail = f"bytes={len(response.content)}"
-        status = "PASS" if response.status_code < 400 else "FAIL"
+        matches = response.status_code < 400 if expected_status is None else response.status_code == expected_status
+        status = "PASS" if matches else "FAIL"
         self.results.append(Result(name, status, response.status_code, elapsed, detail))
         return response
 
@@ -91,17 +92,22 @@ class Smoke:
             task_id = task["id"]
             for name, path in (
                 ("task.detail", f"/api/tasks/{task_id}"),
-                ("task.state", f"/api/tasks/{task_id}/state"),
                 ("task.events", f"/api/tasks/{task_id}/events"),
                 ("task.evidence", f"/api/tasks/{task_id}/evidence"),
                 ("task.materials", f"/api/tasks/{task_id}/materials"),
-                ("task.package", f"/api/tasks/{task_id}/package"),
                 ("task.brief.history", f"/api/tasks/{task_id}/brief/history"),
                 ("task.brief.advice", f"/api/tasks/{task_id}/brief/advice"),
                 ("task.gate.advice", f"/api/tasks/{task_id}/gate-advice"),
                 ("task.eval", f"/api/eval/task/{task_id}"),
             ):
                 self.request(name, "GET", path)
+            state = self.request("task.state", "GET", f"/api/tasks/{task_id}/state")
+            if state.status_code == 200:
+                ready = state.json().get("can_export")
+                self.request(
+                    "task.package", "GET", f"/api/tasks/{task_id}/package",
+                    expected_status=200 if ready else 409,
+                )
         else:
             for name in (
                 "task.detail", "task.state", "task.events", "task.evidence", "task.materials",

@@ -13,6 +13,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.amazon.store import save_run  # noqa: E402
 from app.locks import task_lock  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -35,6 +36,20 @@ class AuthApiTest(unittest.TestCase):
     def test_business_api_requires_login(self) -> None:
         self.assertEqual(self.client.get("/api/tasks").status_code, 401)
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+    def test_amazon_review_records_authenticated_user(self) -> None:
+        run = save_run("Audit test product", {})
+        endpoint = f"/api/amazon/runs/{run['id']}"
+        self.assertEqual(self.client.post(f"{endpoint}/review", json={"decision": "approved"}).status_code, 401)
+        login = self.client.post("/api/auth/login", json={"username": "admin", "password": "qingyi123"})
+        self.assertEqual(login.status_code, 200)
+        review = self.client.post(
+            f"{endpoint}/review", json={"decision": "approved", "operator": "old-ui-name"}
+        )
+        self.assertEqual(review.status_code, 200)
+        history = self.client.get(endpoint).json()["run"]
+        self.assertEqual(history["operator"], "admin")
+        self.assertEqual(history["status"], "approved")
 
     def test_login_wrong_password(self) -> None:
         response = self.client.post(
@@ -477,10 +492,60 @@ class TaskFlowApiTest(unittest.TestCase):
 
         rereviewed = self.client.post(f"/api/tasks/{task_id}/re-review")
         self.assertEqual(rereviewed.status_code, 200)
-        self.assertIn(rereviewed.json()["review_status"], {"PASSED", "WARNING", "ERROR"})
+        self.assertEqual(rereviewed.json()["review_status"], "PENDING")
+        self.assertEqual(rereviewed.json()["gate"]["code"], "G3")
 
-        task = self.client.get(f"/api/tasks/{task_id}").json()
-        self.assertIn(task["status"], {"COMPLETED", "FAILED", "REVIEW_STALE"})
+        workflow = self.client.get(f"/api/tasks/{task_id}/state").json()
+        self.assertEqual(workflow["status"], "WAITING_GATE")
+        self.assertEqual(workflow["next"], ["gate_g3"])
+        self.assertFalse(workflow["can_export"])
+        self.assertEqual(self.client.get(f"/api/tasks/{task_id}/package").status_code, 409)
+
+    def test_g4_requires_current_review_and_reopens_after_approved_content_changes(self) -> None:
+        task_id = self._create_and_run()
+        base = f"/api/tasks/{task_id}"
+
+        def approve(gate, payload):
+            return self.client.post(
+                f"{base}/gates/{gate}/resume",
+                json={"gate_code": gate, "action": "APPROVE", "operator": "tester", "payload": payload},
+            )
+
+        self._approve_g1(task_id)
+        values = self.client.get(f"{base}/state").json()["state"]
+        self.assertEqual(approve("G2", {"brief_id": values["product_brief"]["brief_id"]}).status_code, 200)
+        values = self.client.get(f"{base}/state").json()["state"]
+        for match in values["material_matches"]:
+            decision = self.client.post(
+                f"{base}/materials/{match['need_id']}/decision",
+                json={"status": "approved", "material_id": match["material_id"]},
+            )
+            self.assertEqual(decision.status_code, 200)
+        self.assertEqual(
+            approve("G3", {"material_task_id": values["material_task_id"]}).json()["gate"]["code"],
+            "G4",
+        )
+        self.assertEqual(self.client.get(f"{base}/package").status_code, 409)
+
+        for suffix in ("updated", "revised"):
+            draft = self.client.get(f"{base}/state").json()["state"]["listing_draft"]
+            updated = self.client.put(f"{base}/content", json={"title": f"{draft['title']} {suffix}"})
+            self.assertEqual(updated.status_code, 200)
+            revision = updated.json()["content_revision"]
+            self.assertEqual(approve("G4", {}).status_code, 409)
+            self.assertEqual(self.client.get(f"{base}/package").status_code, 409)
+            reviewed = self.client.post(f"{base}/re-review")
+            self.assertEqual(reviewed.status_code, 200)
+            self.assertEqual(reviewed.json()["gate"]["code"], "G4")
+            self.assertEqual(reviewed.json()["report"]["content_revision"], revision)
+            self.assertEqual(self.client.get(f"{base}/package").status_code, 409)
+            self.assertEqual(approve("G4", {"content_revision": revision - 1}).status_code, 409)
+            approval = approve("G4", {"content_revision": revision})
+            self.assertEqual(approval.status_code, 200, approval.text)
+            self.assertEqual(approval.json()["status"], "COMPLETED")
+            package = self.client.get(f"{base}/package")
+            self.assertEqual(package.status_code, 200)
+            self.assertEqual(package.json()["listing_draft"]["content_revision"], revision)
 
 
 class QualificationLinkageTest(unittest.TestCase):
