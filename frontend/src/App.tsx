@@ -7,6 +7,7 @@ import {
   EditOutlined,
   FileImageOutlined,
   GlobalOutlined,
+  MonitorOutlined,
   PictureOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
@@ -31,6 +32,7 @@ import RulesPage from './ops/RulesPage';
 import SelectionPage from './ops/SelectionPage';
 import EvalPage from './pages/EvalPage';
 import LoginPage from './pages/LoginPage';
+import OnlinePage from './pages/OnlinePage';
 import TaskDetailPage from './pages/TaskDetailPage';
 import TaskListPage from './pages/TaskListPage';
 
@@ -88,6 +90,12 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         hint: '工具目录与 Scope',
         icon: <ApiOutlined />,
       },
+      {
+        key: '/online',
+        label: '线上监控',
+        hint: '延迟 / 错误率 / bad case',
+        icon: <MonitorOutlined />,
+      },
     ],
   },
 ];
@@ -105,6 +113,7 @@ const PAGE_NAME: Record<string, string> = {
   '/rules': '规则库',
   '/agents': 'Agent 编排',
   '/eval': '评测与诊断',
+  '/online': '线上监控',
 };
 
 function NavList({ items, activeKey }: { items: NavItem[]; activeKey: string }) {
@@ -131,7 +140,7 @@ function Shell() {
   const { message } = AntdApp.useApp();
   const location = useLocation();
   const { user, checking, logout } = useAuth();
-  const activeKey = ['/tasks', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/rules', '/agents', '/content']
+  const activeKey = ['/tasks', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/online', '/rules', '/agents', '/content']
     .find((key) => location.pathname.startsWith(key)) || '/tasks';
   const pageName = location.pathname.startsWith('/tasks/')
     ? '任务详情'
@@ -243,6 +252,7 @@ function Shell() {
             <Route path="/materials" element={<MaterialsPage />} />
             <Route path="/materials/task" element={<MaterialsPage mode="task" />} />
             <Route path="/mcp" element={<McpPage />} />
+            <Route path="/online" element={<OnlinePage />} />
             <Route path="/cn-pet" element={<Navigate to="/selection" replace />} />
             <Route path="/qualification" element={<QualificationPage />} />
             <Route path="/rules" element={<RulesPage />} />

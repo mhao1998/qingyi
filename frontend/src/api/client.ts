@@ -78,6 +78,10 @@ export const api = {
   routeAgent: (payload: { intent: string; platform: string; inputs: string[] }) =>
     http.post<Record<string, any>>('/agents/route', payload).then((r) => r.data),
   getEvalSummary: () => http.get<Record<string, any>>('/eval/summary').then((r) => r.data),
+  getEvalOnline: (days: number) =>
+    http.get<Record<string, any>>('/eval/online', { params: { days } }).then((r) => r.data),
+  getEvalBadCases: (limit = 50) =>
+    http.get<Record<string, any>>('/eval/bad-cases', { params: { limit } }).then((r) => r.data),
   getCnCandidates: () => http.get<Record<string, any>>('/cn-candidates').then((r) => r.data),
   listCandidates: (params: Record<string, unknown>) =>
     http.get<Record<string, any>>('/candidates', { params }).then((r) => r.data),

@@ -84,6 +84,8 @@ py -3.11 -m app.eval.ragas_eval                                  # 需 live 模�
 
 ## 线上监控与 bad case 回流
 
+页面在运营工作台「系统 → 线上监控」（http://127.0.0.1:5173/online ），也可直接调接口：
+
 - `GET /api/eval/online?days=7`：任务侧（总量、完成率、失败率、窗口新增、Gate 分布、未处理审核问题）+ MCP 审计侧（调用量、错误率、P50/P95/P99、每日调用、Top 工具）；中台不可用时返回 `mcp.available=false`，不影响任务侧。
 - `GET /api/eval/bad-cases` 与 `/api/eval/bad-cases/export`：把人工改写、失败任务、未处理审核问题整理成候选评测样本，CSV 带 BOM，可直接用 Excel 打开。
 - 近 7 天实测：MCP 235 次调用、错误率 10.21%、P95 469ms；任务完成率 89.07%、失败率 0.55%、未处理审核问题 2 条。
