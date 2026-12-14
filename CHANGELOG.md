@@ -12,6 +12,7 @@
 - 新增线上监控：`/api/eval/online` 聚合任务统计与 MCP 审计指标（调用量、错误率、P50/P95/P99、每日调用、Top 工具），中台侧由内部接口 `/api/internal/audit-metrics` 提供。
 - 新增 bad case 回流：`/api/eval/bad-cases` 与 CSV 导出，覆盖人工改写、失败任务、未处理审核问题；近 7 天审计 235 次调用、错误率 10.21%、P95 469ms。
 - 工作台「系统」分组新增「线上监控」页（`/online`）：调用量 / 错误率 / P95 / 任务完成率四张指标卡，近 7–30 天每日调用趋势、Top 5 高频工具、任务与 Gate 分布、bad case 列表与 CSV 导出。
+- 新增应急构建路径 `scripts/rebuild_mcp_image.ps1` + `mcp-platform/Dockerfile.prebuilt`：免 Maven 复用既有 jar 替换前端静态资源，重打包时校验 `static/index.html` 与嵌套 jar 全部 Stored。
 
 ## v0.1.0
 

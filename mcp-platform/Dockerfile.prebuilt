@@ -1,0 +1,28 @@
+# 免构建镜像：Maven 依赖拉不动时的备用打包路径。
+# 直接复用既有的 bear-mcp-single.jar（Spring Boot 可执行包），不执行 mvn / npm。
+# 构建上下文只需一个文件：repacked 后的 bear-mcp-single.jar（前端 dist 已覆盖进 jar 的 BOOT-INF/classes/static）。
+# 生成方式见 scripts/rebuild_mcp_image.ps1。
+FROM m.daocloud.io/docker.io/eclipse-temurin:17-jre-alpine
+
+WORKDIR /app
+
+ENV TZ=Asia/Shanghai \
+    JAVA_OPTS=""
+
+RUN sed -i 's#https://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories \
+    && apk add --no-cache \
+        ripgrep \
+        sed \
+        coreutils \
+    && addgroup -S bear \
+    && adduser -S bear -G bear \
+    && mkdir -p /app/data \
+    && chown -R bear:bear /app/data
+
+COPY bear-mcp-single.jar /app/bear-mcp-single.jar
+
+USER bear
+
+EXPOSE 8190
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/bear-mcp-single.jar"]

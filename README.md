@@ -315,6 +315,8 @@ React 工作台已把 `prototype/selection-ops/` 的设计层搬过来，两个�
 
 ④ 只产出建议、不自动合并（语义相似不代表功能相同）。管理台「Tool 治理」页支持手动触发扫描，默认每天 03:00 跑一次，可用 `BEAR_GOVERNANCE_ENABLED` / `BEAR_GOVERNANCE_CRON` / `BEAR_GOVERNANCE_THRESHOLD` 调整；多实例下靠 `ClusterLock` 保证同一轮只有一个实例执行。
 
+镜像构建默认走 `mcp-platform/Dockerfile`（mvn 打包 + 前端 dist 一起进 jar）。Maven 依赖拉不动时可用 `scripts/rebuild_mcp_image.ps1` 应急：从现有镜像取出 jar，清掉旧静态资源换成新 dist 后重打包构建，需要宿主机 Node 18+ / npm 与 Docker，不需要 JDK / Maven，产物标签为 `qingyi-mcp-platform:prebuilt`。
+
 ## RAG 子图（LangGraph）
 
 素材匹配不是独立 RAG 平台，而是父图里的一个 LangGraph 子图：

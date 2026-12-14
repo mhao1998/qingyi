@@ -26,5 +26,7 @@ mcp-platform/admin-web/node_modules/
 mcp-platform/admin-web/dist/
 *.log
 *.pid
+# 应急构建产物：jar 体积大且可复现，禁止入库
+*.jar
 .idea/
 .vscode/
