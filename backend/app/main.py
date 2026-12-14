@@ -34,6 +34,7 @@ from .config import settings
 from .db import get_conn, init_db, table_count
 from .domain.schemas import GateResumePayload, ListingDraft, ProductBrief
 from .eval.summary import build_summary
+from .eval.online import bad_cases, bad_cases_csv, build_online_summary
 from .graph import repository as graph_repo
 from .graph.repository import list_events
 from .graph.service import get_service
@@ -2689,6 +2690,31 @@ def eval_task(task_id: str) -> dict:
         "gates": gates,
         "checks": checks,
     }
+
+
+@app.get("/api/eval/online")
+def eval_online(days: int = 7) -> dict:
+    """线上监控：任务侧统计 + MCP 审计指标（P95 / 错误率 / 调用量）。"""
+
+    return build_online_summary(days)
+
+
+@app.get("/api/eval/bad-cases")
+def eval_bad_cases(limit: int = 50) -> dict:
+    """人工改写、失败任务、未处理审核问题 → 候选评测样本。"""
+
+    rows = bad_cases(limit)
+    return {"count": len(rows), "items": rows}
+
+
+@app.get("/api/eval/bad-cases/export")
+def eval_bad_cases_export(limit: int = 200) -> Response:
+    rows = bad_cases(limit)
+    return Response(
+        content=bad_cases_csv(rows),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="qingyi_bad_cases.csv"'},
+    )
 
 
 @app.get("/api/ops/review-analysis")

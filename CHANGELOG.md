@@ -9,6 +9,8 @@
 - 评测页检索表展示五项指标（Recall / Precision / NDCG / MRR / HitRate）；MCP 中台补 favicon，消除控制台 404。
 - 新增工具检索评测：40 条 query 的 qrels + `app.eval.tool_search_eval`，通过 MCP JSON-RPC 调用真实 `search_tools`，复用五项指标并输出明细 JSON；当前配置 Recall@5 1.0、NDCG@5 0.9456。
 - 新增 RAGAS 口径生成评测：20 条 Listing 案例（user_input / reference / retrieved_contexts / response），`app.eval.ragas_eval` 计算 Faithfulness 与 AnswerCorrectness，无 live 模型时 SKIP；当前 0.8852 / 0.9215。
+- 新增线上监控：`/api/eval/online` 聚合任务统计与 MCP 审计指标（调用量、错误率、P50/P95/P99、每日调用、Top 工具），中台侧由内部接口 `/api/internal/audit-metrics` 提供。
+- 新增 bad case 回流：`/api/eval/bad-cases` 与 CSV 导出，覆盖人工改写、失败任务、未处理审核问题；近 7 天审计 235 次调用、错误率 10.21%、P95 469ms。
 
 ## v0.1.0
 

@@ -26,4 +26,9 @@ public interface McpAuditLogMapper {
      */
     int countBetween(@Param("startTime") Date startTime,
                      @Param("endTime") Date endTime);
+
+    /**
+     * 拉取指定时间之后的审计记录，供内部在线指标（P95 / 错误率 / 调用量）计算。
+     */
+    List<McpAuditLogEntity> findSince(@Param("startTime") Date startTime);
 }

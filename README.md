@@ -80,7 +80,13 @@ py -3.11 -m app.eval.ragas_eval                                  # 需 live 模�
 - 最近一次扫描（离线 hashing）：`top_k=5` 最佳 NDCG 0.8992（dense_weight 0.9），`top_k=10` 最佳 NDCG 0.9185、Recall@5 1.0；默认配置仍保留 `top_k=5`，避免把更多候选塞进上下文。
 - 工具检索 qrels：40 条 query / 13 个静态工具，当前配置（DashScope embedding + gte-rerank）Recall@5 1.0、NDCG@5 0.9456、MRR 0.9271；13 个工具下指标接近饱和，定位是回归基线而不是能力上限，可用 `--min-recall` 当门槛。
 - 生成侧 RAGAS：20 条 Listing 卖点案例（reference 人工写、response 由项目模型基于上下文生成），当前 Faithfulness 0.8852、AnswerCorrectness 0.9215；同一模型自评存在乐观偏差，指标用于版本对比而非绝对值。
-- 灰度发布、线上质量抽样与 bad case 回流到评测集仍未接入。
+- 灰度发布、线上质量抽样与自动回流仍未接入；bad case 已能导出候选清单，人工确认后再合并进评测集。
+
+## 线上监控与 bad case 回流
+
+- `GET /api/eval/online?days=7`：任务侧（总量、完成率、失败率、窗口新增、Gate 分布、未处理审核问题）+ MCP 审计侧（调用量、错误率、P50/P95/P99、每日调用、Top 工具）；中台不可用时返回 `mcp.available=false`，不影响任务侧。
+- `GET /api/eval/bad-cases` 与 `/api/eval/bad-cases/export`：把人工改写、失败任务、未处理审核问题整理成候选评测样本，CSV 带 BOM，可直接用 Excel 打开。
+- 近 7 天实测：MCP 235 次调用、错误率 10.21%、P95 469ms；任务完成率 89.07%、失败率 0.55%、未处理审核问题 2 条。
 
 ## 架构与业务链路
 

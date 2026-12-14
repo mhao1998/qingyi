@@ -25,4 +25,12 @@
         WHERE create_time &gt;= #{startTime}
           AND create_time &lt; #{endTime}
     </select>
+
+    <select id="findSince" resultType="com.bear.mcp.single.core.entity.McpAuditLogEntity">
+        SELECT id, create_time, tool_name, status, duration_ms
+        FROM mcp_audit_log
+        WHERE create_time &gt;= #{startTime}
+        ORDER BY id DESC
+        LIMIT 5000
+    </select>
 </mapper>
