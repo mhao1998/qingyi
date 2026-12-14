@@ -16,6 +16,8 @@ data/reports/
 data/exports/
 data/backend.pid
 data/raw/
+# 评测脚本在 backend 目录下运行时生成的扫描 CSV / MTEB 导出
+backend/data/
 references/
 frontend/node_modules/
 frontend/dist/

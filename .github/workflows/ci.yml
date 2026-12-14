@@ -24,6 +24,9 @@ jobs:
         run: pip install -r requirements.lock.txt
       - name: Run tests
         run: python -m unittest discover -s tests -t . -v
+      # 检索回归门槛：扩展集 216 素材 / 120 query，低于基线 2% 或红线 Recall@5 < 0.93 直接失败
+      - name: Retrieval gate (extended)
+        run: python -m app.eval.retrieval_eval --extended --gate
 
   frontend:
     name: Frontend typecheck & build

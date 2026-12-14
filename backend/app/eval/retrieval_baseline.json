@@ -1,0 +1,16 @@
+{
+  "dataset": "extended: 216 materials / 120 queries",
+  "config": "fusion=weighted, embedding=none(lexical), reranker=none, top_k=5",
+  "metrics": {
+    "recall@5": 0.95,
+    "precision@5": 0.19,
+    "ndcg@5": 0.8781,
+    "mrr": 0.8542,
+    "hit_rate@5": 0.95
+  },
+  "tolerance": 0.02,
+  "floor": {
+    "recall@5": 0.93
+  },
+  "generated_at": "2026-12-14T03:14:47+00:00"
+}

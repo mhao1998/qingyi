@@ -62,6 +62,22 @@ docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中�
 3. **MCP 工具中台四层治理**：业务域隔离（`/mcp/{domain}`）→ Token/角色/域 scope → `search_tools` 混合检索 + 渐进式披露 → 离线定时去重治理；带审计、结果截断与限流。
 4. **工程化交付**：Docker Compose 七服务；业务侧双实例 + nginx 网关轮询，MCP 侧粘滞网关支持多实例；GitHub Actions 跑后端单测与 API/UI 冒烟。
 
+## 检索评测（可复现）
+
+评测不只报一个分数，离线部分可以自己跑：五项指标（Recall@5 / Precision@5 / NDCG@5 / MRR / HitRate@5）、参数扫描、回归门槛、MTEB 三件套导出，全部不依赖 Key。
+
+```powershell
+cd backend
+py -3.11 -m app.eval.retrieval_eval --extended                    # 词法 / hashing 对比
+py -3.11 -m app.eval.retrieval_eval --extended --sweep            # top_k × dense_weight 参数扫描，输出 CSV
+py -3.11 -m app.eval.retrieval_eval --extended --gate             # 与基线比，超容差或低于红线退出码 1
+py -3.11 -m app.eval.retrieval_eval --extended --export-mteb data/logs/mteb
+```
+
+- 门槛规则：相对基线（`retrieval_baseline.json`）各指标允许下降 2%，且 Recall@5 不得低于 0.93；CI 里作为独立步骤跑。
+- 最近一次扫描（离线 hashing）：`top_k=5` 最佳 NDCG 0.8992（dense_weight 0.9），`top_k=10` 最佳 NDCG 0.9185、Recall@5 1.0；默认配置仍保留 `top_k=5`，避免把更多候选塞进上下文。
+- 生成侧 RAGAS、灰度与 bad case 回流尚未接入，属于未完成项。
+
 ## 架构与业务链路
 
 完整架构（分层、模块职责、关键链路、取舍、已知边界）见 [docs/13_系统架构说明.md](docs/13_系统架构说明.md)。

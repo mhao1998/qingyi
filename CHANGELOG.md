@@ -1,5 +1,12 @@
 # 更新记录
 
+## Unreleased
+
+- 检索评测补齐：扩展集新增 Precision@5、HitRate@5，`top_k` 可配；`--sweep` 扫 `top_k × dense_weight`（有 Key 时再扫精排候选数）并输出 CSV。
+- 新增 MTEB 三件套导出（`--export-mteb`），qrels 只标相关性、不存答案。
+- 新增相对基线门槛：`retrieval_baseline.json` + `--gate`（各指标容差 0.02，Recall@5 红线 0.93），CI 独立步骤执行。
+- 管理台 README 补充 MCP 中台四屏与检索评测命令。
+
 ## v0.1.0
 
 首个可交付版本。

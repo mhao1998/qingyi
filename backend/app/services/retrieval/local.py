@@ -80,10 +80,14 @@ class LocalHybridBackend:
         embedding_provider: EmbeddingProvider | None = None,
         reranker: Reranker | None = None,
         materials: list[dict] | None = None,
+        rerank_candidate_k: int | None = None,
     ) -> None:
         self.fusion_mode = fusion_mode or settings.fusion_mode
         self.dense_weight = settings.fusion_dense_weight if dense_weight is None else dense_weight
         self.rrf_k = settings.fusion_rrf_k if rrf_k is None else rrf_k
+        self.rerank_candidate_k = (
+            settings.rerank_candidate_k if rerank_candidate_k is None else rerank_candidate_k
+        )
         self.embedding_provider = (
             embedding_provider if embedding_provider is not None else get_embedding_provider()
         )
@@ -146,7 +150,7 @@ class LocalHybridBackend:
         reranker = self.reranker
         if reranker is None or not reranker.available() or not hits:
             return hits
-        candidate_k = max(1, min(settings.rerank_candidate_k, len(hits)))
+        candidate_k = max(1, min(self.rerank_candidate_k, len(hits)))
         candidates = hits[:candidate_k]
         documents = [doc_text.get(hit.material_id, "") for hit in candidates]
         try:

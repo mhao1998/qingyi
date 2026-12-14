@@ -16,7 +16,7 @@ from app.services.retrieval.embedding import (
 )
 from app.services.retrieval.local import LocalHybridBackend, _tokens
 from app.services.retrieval.rerank import DashScopeReranker, NoneReranker
-from app.eval.retrieval_eval import EXT_CASES_PATH, EXT_CORPUS_PATH, evaluate_extended
+from app.eval.retrieval_eval import EXT_CASES_PATH, EXT_CORPUS_PATH, evaluate, evaluate_extended
 
 MATERIALS = [
     {
@@ -110,8 +110,35 @@ class RetrievalUpgradeTest(unittest.TestCase):
     def test_extended_eval_runs_on_lexical_baseline(self) -> None:
         result = evaluate_extended("weighted")
 
-        self.assertEqual(set(result), {"recall@5", "ndcg@5", "mrr"})
+        self.assertEqual(
+            set(result),
+            {"recall@5", "precision@5", "ndcg@5", "mrr", "hit_rate@5"},
+        )
         self.assertGreaterEqual(result["recall@5"], 0.5)
+        self.assertGreaterEqual(result["hit_rate@5"], 0.9)
+        self.assertGreaterEqual(result["precision@5"], 0.0)
+
+    def test_precision_and_hit_rate_on_small_case(self) -> None:
+        cases = [
+            {
+                "query": "white background",
+                "product_id": "prod_box",
+                "expected_ids": ["mat_white"],
+            }
+        ]
+        result = evaluate("weighted", cases=cases, materials=MATERIALS)
+
+        self.assertEqual(result["recall@5"], 1.0)
+        self.assertEqual(result["precision@5"], 0.5, "返回 2 条命中 1 条，Precision@5 应为 0.5")
+        self.assertEqual(result["hit_rate@5"], 1.0)
+
+        result_top1 = evaluate("weighted", cases=cases, materials=MATERIALS, top_k=1)
+        self.assertEqual(
+            set(result_top1),
+            {"recall@1", "precision@1", "ndcg@1", "mrr", "hit_rate@1"},
+        )
+        self.assertEqual(result_top1["recall@1"], 1.0)
+        self.assertEqual(result_top1["precision@1"], 1.0)
 
     def test_hashing_is_deterministic_and_normalized(self) -> None:
         provider = HashingEmbeddingProvider(64)
