@@ -169,7 +169,7 @@
         <div class="topbar-right">
           <span class="status-pill"><span class="dot"></span>知虾 MCP 已连接</span>
           <button class="icon-btn" type="button" data-shell="bell" title="通知">${icon('bell', 17)}</button>
-          <span class="avatar" title="苗昊 · 运营负责人">苗</span>
+          <span class="avatar" title="运营负责人">Q</span>
         </div>`;
     }
 

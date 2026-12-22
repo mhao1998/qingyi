@@ -44,15 +44,15 @@ class AmazonStoreTest(unittest.TestCase):
 
     def test_review_run(self) -> None:
         run = save_run("Test Product", self.package)
-        reviewed = review_run(run["id"], "approved", "苗", "ok")
+        reviewed = review_run(run["id"], "approved", "运营", "ok")
         assert reviewed is not None
         self.assertEqual(reviewed["run"]["status"], "approved")
-        self.assertEqual(reviewed["run"]["operator"], "苗")
+        self.assertEqual(reviewed["run"]["operator"], "运营")
 
     def test_invalid_decision(self) -> None:
         run = save_run("Test Product", self.package)
         with self.assertRaises(ValueError):
-            review_run(run["id"], "maybe", "苗")
+            review_run(run["id"], "maybe", "运营")
 
 
 if __name__ == "__main__":
