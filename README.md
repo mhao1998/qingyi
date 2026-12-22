@@ -7,6 +7,14 @@
 
 技术栈：`FastAPI + LangGraph`（业务编排 / 4 个 Gate / 素材 RAG 子图）· `React + Ant Design`（运营工作台）· `Spring Boot + MySQL + Redis`（MCP 工具中台）· `Vue 3`（治理管理台）· Docker Compose 一键起全栈。
 
+## 演示视频
+
+3 分 12 秒实录（非幻灯片），按真实点击顺序走完：选品采集 → 任务素材 → Amazon 上架（A/B 生成 + 上架包导出）→ Agent 编排（Intent 路由 / Skill 绑定 / Tool Discovery）→ MCP 中台 Token 与工具授权。
+
+<video src="https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4" poster="https://mhao1998.github.io/qingyi/demo/poster.jpg" controls preload="none" width="960"></video>
+
+播放器没加载出来时，直接打开：[演示视频直链](https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4)
+
 ## 交付物对照
 
 | 交付要求 | 位置 |
@@ -14,7 +22,7 @@
 | 源代码：前后端、数据库初始化/迁移、必要配置 | `backend/`（FastAPI）、`frontend/`（React）、`mcp-platform/`（Spring Boot）、`mcp-platform/admin-web/`（Vue）；建表 `backend/app/schema.sql`、`mcp-platform/docs/mysql-init.sql`；配置示例 `backend/.env.example`、`.env.example`、`mcp-platform/deploy/.env.example` |
 | README：操作步骤 / 环境变量 / 选型取舍 / 已完成未完成 / Mock-Live | 见下方「3 分钟跑起来」「环境变量」「技术选型与取舍」「已完成 / 未完成」「Mock / Live 切换」 |
 | 架构说明（≤2 页，含 AI 参与与人工检查） | [docs/13_系统架构说明.md](docs/13_系统架构说明.md) |
-| Demo 视频（5–7 分钟，浏览器实际交互） | 分镜脚本与检查点：[docs/17_Demo视频脚本.md](docs/17_Demo视频脚本.md) |
+| Demo 视频（3 分 12 秒，浏览器实际交互） | 在线播放见上方「演示视频」；完整分镜脚本与检查点：[docs/17_Demo视频脚本.md](docs/17_Demo视频脚本.md) |
 
 ## 3 分钟跑起来
 
