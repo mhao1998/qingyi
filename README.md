@@ -11,9 +11,9 @@
 
 3 分 12 秒实录（非幻灯片），按真实点击顺序走完：选品采集 → 任务素材 → Amazon 上架（A/B 生成 + 上架包导出）→ Agent 编排（Intent 路由 / Skill 绑定 / Tool Discovery）→ MCP 中台 Token 与工具授权。
 
-<video src="https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4" poster="https://mhao1998.github.io/qingyi/demo/poster.jpg" controls preload="none" width="960"></video>
+<a href="https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4"><img src="https://mhao1998.github.io/qingyi/demo/poster.jpg" alt="qingyi 演示视频封面，点击播放" width="880"></a>
 
-播放器没加载出来时，直接打开：[演示视频直链](https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4)
+▶ **[在线观看完整演示（3 分 12 秒）](https://mhao1998.github.io/qingyi/demo/qingyi-demo.mp4)** · 支持拖动进度条，建议全屏观看
 
 ## 交付物对照
 
