@@ -20,12 +20,15 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useProduct } from '../product-context';
 import { PageHead, StatGrid, StatusTag } from './ui';
 import './ops.css';
+import './contentStudio.css';
+import { lines, measure, needsFacts } from './contentChecks';
+import { stageOfTask } from '../task-progress';
 import { errorText } from '../error-text';
 
 const DATA = window.YF_DATA;
@@ -347,6 +350,7 @@ function MockContentPage() {
 /* ---------- 任务模式：真实 listing_draft ---------- */
 
 const DRAFT_STATUS_LABEL: Record<string, string> = {
+  READY_FOR_REVIEW: '待审核',
   DRAFT: '草稿',
   APPROVED: '已确认',
   PUBLISHED: '已发布',
@@ -357,13 +361,14 @@ export default function ContentPage() {
   const taskId = params.get('task') || '';
   const { product } = useProduct();
   if (taskId) {
-    return <TaskContentPage taskId={taskId} />;
+    return <TaskContentPage key={taskId} taskId={taskId} />;
   }
   return <ContentLanding currentTaskId={product?.taskId} />;
 }
 
 function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
   const { message } = App.useApp();
+  const [query,setQuery] = useState('');
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -381,7 +386,7 @@ function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
       <PageHead
         eyebrow="TASK CONTENT"
         title="内容创作"
-        sub="选择任务进入 Listing 文案板；也可以在顶部「关联板块」里按当前商品直接打开"
+        sub="选择商品，编辑上架文案并核对卖点证据。"
         actions={
           <Space>
             {currentTaskId ? (
@@ -395,11 +400,11 @@ function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
           </Space>
         }
       />
-      <Card title="选择任务">
+      <Card title="选择任务" extra={<Input allowClear placeholder="搜索商品或任务编号" value={query} onChange={e=>setQuery(e.target.value)} />}>
         <Table
           rowKey="id"
           loading={loading}
-          dataSource={tasks}
+          dataSource={tasks.filter(t=>[t.product_name,t.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()))}
           pagination={{ pageSize: 8, showSizeChanger: false }}
           onRow={(record: any) => ({
             onClick: () => navigate(`/content?task=${record.id}`),
@@ -457,6 +462,7 @@ function ContentLanding({ currentTaskId }: { currentTaskId?: string }) {
 
 function TaskContentPage({ taskId }: { taskId: string }) {
   const { message } = App.useApp();
+  const { setProduct } = useProduct();
   const [task, setTask] = useState<any>(null);
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -490,7 +496,61 @@ function TaskContentPage({ taskId }: { taskId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId]);
 
+  useEffect(() => {
+    if (task?.id === taskId) setProduct({
+      taskId, name: task.product_name || task.id, category: task.category,
+      site: task.site, candidateId: task.candidate_id, stage: stageOfTask(task),
+    })
+  }, [task,taskId])
+
   const draft = state?.state?.listing_draft;
+  const [generating, setGenerating] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [origin, setOrigin] = useState('')
+  const generation = useRef(0)
+  const autoStarted = useRef(false)
+  const locked = ['CANCELLED','REJECTED'].includes(task?.status)
+
+  const fillEditor = (copy: any) => {
+    setForm({
+      title: copy.title || '',
+      bullets: (copy.bullet_points || []).join('\n'),
+      description: copy.description || '',
+      searchTerms: copy.search_terms || '',
+      aplus: (copy.a_plus_outline || []).join('\n'),
+    })
+    setTab('listing')
+    setEditing(true)
+  }
+  const generate = async () => {
+    if (!draft || editing || generating || locked || saving) return
+    const id = ++generation.current
+    setGenerating(true)
+    setNotice('')
+    try {
+      const result = await api.previewContent(taskId)
+      if (id !== generation.current) return
+      if (result.revision !== draft.content_revision) {
+        setNotice('已有新版本，请刷新后再生成。')
+        return
+      }
+      setOrigin(result.source)
+      fillEditor(result.copy)
+    } catch (error) {
+      if (id === generation.current) setNotice(errorText(error,'生成失败，原稿已保留，请重试或手动编辑。'))
+    } finally {
+      if (id === generation.current) setGenerating(false)
+    }
+  }
+  useEffect(() => {
+    if (!draft || loading || autoStarted.current || locked || editing) return
+    autoStarted.current = true
+    const incomplete = !draft.bullet_points?.length ||
+      draft.bullet_points.some((s:string)=>needsFacts(s)) || needsFacts(draft.description || '')
+    if (draft.content_revision === 1 && incomplete && task?.status !== 'COMPLETED' &&
+        !['APPROVED','PUBLISHED'].includes(draft.status)) void generate()
+  }, [draft,loading,locked,editing])
+
 
   if (!draft) {
     return (
@@ -498,7 +558,7 @@ function TaskContentPage({ taskId }: { taskId: string }) {
         <PageHead
           eyebrow="TASK CONTENT"
           title="内容创作"
-          sub={`任务 ${taskId} · 读取任务状态里的 listing_draft`}
+          sub={`${task?.product_name || taskId} · 商品文案`}
           actions={
             <>
               <Link className="btn" to={`/tasks/${taskId}`}>
@@ -518,14 +578,12 @@ function TaskContentPage({ taskId }: { taskId: string }) {
   }
 
   const startEdit = () => {
-    setForm({
-      title: draft.title || '',
-      bullets: (draft.bullet_points || []).join('\n'),
-      description: draft.description || '',
-      searchTerms: draft.search_terms || '',
-      aplus: (draft.a_plus_outline || []).join('\n'),
-    });
-    setEditing(true);
+    if (locked) return
+    generation.current++
+    setGenerating(false)
+    setNotice('')
+    setOrigin('')
+    fillEditor(draft)
   };
 
   const saveEdit = async () => {
@@ -533,9 +591,16 @@ function TaskContentPage({ taskId }: { taskId: string }) {
       message.warning('标题不能为空');
       return;
     }
+    if (lines(form.bullets).length !== 5 || !form.description.trim() ||
+        measure(form.title, '').characters > 200 || lines(form.aplus).length > 10 ||
+        form.description.trim().length > 8000 || form.searchTerms.trim().length > 1000) {
+      message.warning('请填写 5 条卖点和商品描述。标题最多 200 字符，描述 8000，搜索词 1000，A+ 最多 10 条。')
+      return
+    }
     setSaving(true);
     try {
       await api.updateContent(taskId, {
+        expected_revision: draft.content_revision,
         title: form.title.trim(),
         bullet_points: form.bullets
           .split('\n')
@@ -558,129 +623,70 @@ function TaskContentPage({ taskId }: { taskId: string }) {
     }
   };
 
-  const claims: any[] = draft.claims || [];  const lint: any[] = draft.lint_issues || [];
+  const claims: any[] = draft.claims || [];
+  const lint: any[] = draft.lint_issues || [];
   const bullets: string[] = draft.bullet_points || [];
   const aplus: string[] = draft.a_plus_outline || [];
   const unverified = claims.filter((claim) => claim.status === 'UNVERIFIED').length;
   const errors = lint.filter((item) => item.level === 'ERROR').length;
-  const searchBytes =
-    typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(draft.search_terms || '').length : (draft.search_terms || '').length;
-
   const filteredClaims = claims.filter(
     (claim) => claimFilter === 'ALL' || claim.status === claimFilter,
   );
 
-  const listingTab = (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      {task?.status === 'REVIEW_STALE' ? (
-        <Alert
-          type="warning"
-          showIcon
-          message={`当前内容 r${draft.content_revision} 尚未通过审核`}
-          description="保存后会标记审核过期；到任务详情点「重新审核」通过后才能上架。"
-          action={
-            <Link className="btn" to={`/tasks/${taskId}`}>
-              去任务重新审核
-            </Link>
-          }
-        />
-      ) : null}
-      {editing ? (
-        <Alert
-          type="info"
-          showIcon
-          message={`保存会生成新版本 r${(draft.content_revision || 1) + 1} 并重跑 Lint`}
-          description="保存后当前审核报告会标记为过期，需要回任务详情重新审核，不能直接上架。"
-        />
-      ) : null}
-      <Card
-        size="small"
-        title="标题"
-        extra={<span className="ops-mono">{(editing ? form.title : draft.title || '').length} / 200</span>}
-      >
-        {editing ? (
-          <Input
-            value={form.title}
-            maxLength={300}
-            showCount
-            onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-          />
-        ) : (
-          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.5 }}>{draft.title}</div>
-        )}
-      </Card>
-      <Card size="small" title={`五点描述（${editing ? form.bullets.split('\n').filter((item) => item.trim()).length : bullets.length}）`}>
-        {editing ? (
-          <>
-            <Input.TextArea
-              rows={6}
-              value={form.bullets}
-              placeholder="每行一条卖点"
-              onChange={(event) => setForm((prev) => ({ ...prev, bullets: event.target.value }))}
-            />
-            <div className="hint" style={{ marginTop: 6 }}>每行一条，建议保持 5 条</div>
-          </>
-        ) : (
-          <ol style={{ paddingLeft: 20, margin: 0, lineHeight: 1.8 }}>
-            {bullets.map((bullet, index) => (
-              <li key={index} style={{ marginBottom: 4 }}>{bullet}</li>
-            ))}
-          </ol>
-        )}
-      </Card>
-      <Card size="small" title="描述">
-        {editing ? (
-          <Input.TextArea
-            rows={5}
-            value={form.description}
-            onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-          />
-        ) : (
-          <p style={{ margin: 0, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>{draft.description}</p>
-        )}
-      </Card>
-      <Row gutter={12}>
-        <Col xs={24} lg={14}>
-          <Card size="small" title="Search Terms" extra={<span className="ops-mono">{searchBytes} / 250 bytes</span>}>
-            {editing ? (
-              <Input.TextArea
-                rows={3}
-                value={form.searchTerms}
-                onChange={(event) => setForm((prev) => ({ ...prev, searchTerms: event.target.value }))}
-              />
-            ) : (
-              <div style={{ fontFamily: 'Cascadia Code, Consolas, monospace', fontSize: 12 }}>
-                {draft.search_terms || '—'}
-              </div>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={10}>
-          <Card size="small" title={`A+ 大纲（${aplus.length}）`}>
-            {editing ? (
-              <>
-                <Input.TextArea
-                  rows={4}
-                  value={form.aplus}
-                  placeholder="每行一个模块"
-                  onChange={(event) => setForm((prev) => ({ ...prev, aplus: event.target.value }))}
-                />
-                <div className="hint" style={{ marginTop: 6 }}>每行一个模块</div>
-              </>
-            ) : aplus.length ? (
-              <ol style={{ paddingLeft: 18, margin: 0, lineHeight: 1.75 }}>
-                {aplus.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ol>
-            ) : (
-              <span className="ops-mono">未生成</span>
-            )}
-          </Card>
-        </Col>
-      </Row>
-    </Space>
-  );
+  const title = editing ? form.title : draft.title || ''
+  const description = editing ? form.description : draft.description || ''
+  const terms = editing ? form.searchTerms : draft.search_terms || ''
+  const outline = editing ? form.aplus : aplus.join('\n')
+  const points: string[] = editing ? form.bullets.split('\n') : [...bullets]
+  while (points.length < 5) points.push('')
+  const { characters, bytes } = measure(title, terms)
+  const amazon = draft.platform?.toLowerCase() === 'amazon'
+  const brief = state.state.product_brief
+  const rev = draft.content_revision || 1
+  const missing = points.filter(needsFacts).length
+  const checks: [string, string, string, boolean][] = [
+    ['title', '商品标题', characters + (amazon ? ' / 200 字符' : ' 字符'), needsFacts(title) || (amazon && characters > 200)],
+    ['bullets', '商品卖点', missing ? missing + ' 条待补' : points.length + ' 条', missing > 0],
+    ['description', '商品描述', needsFacts(description) ? '待补充' : '已填写', needsFacts(description)],
+    ['searchTerms', '搜索词', bytes + (amazon ? ' / 250 字节' : ' 字节'), !bytes || (amazon && bytes > 250)],
+    ['aplus', 'A+ 大纲', lines(outline).length + ' 个模块', needsFacts(outline)],
+  ]
+  const gaps = checks.filter(c => c[3])
+  const jump = (id: string) => {
+    setTab('listing')
+    requestAnimationFrame(() => {
+      const node = document.getElementById('copy-' + id)
+      node?.scrollIntoView({block: 'center', behavior: 'smooth'})
+      node?.querySelector('textarea')?.focus({preventScroll:true})
+    })
+  }
+  const field = (key: 'title'|'description'|'searchTerms'|'aplus', value: string, rows = 2) =>
+    editing ? <Input.TextArea aria-label={checks.find(c => c[0] === key)?.[1]} autoSize={{ minRows: rows }}
+      disabled={saving} value={value} onChange={e => setForm({...form, [key]: e.target.value})} /> :
+      <div className="copy-text">{value || '尚未填写'}</div>
+
+  const listingTab = <div className="copy-document">
+    {checks.map(([id,label,metric,warning],i) =>
+      <section id={'copy-'+id} key={id}>
+        <div className="copy-label"><b><em>0{i+1}</em>{label}</b><span className={warning?'copy-warn':''}>{metric}</span></div>
+        {id==='bullets' ? points.map((point,index) =>
+          <div key={index} className={'copy-point'+(needsFacts(point)?' incomplete':'')}>
+            <b>{index+1}</b>
+            {editing ? <Input.TextArea aria-label={'卖点 '+(index+1)} disabled={saving} autoSize={{minRows:1}}
+              placeholder="填写已核实的商品特性及使用价值" value={point}
+              onChange={e=>{
+                const next = [...points]
+                next[index]=e.target.value.replace(/[\r\n]+/g,' ')
+                setForm({...form,bullets:next.join('\n')})
+              }}/> : <span>{point || '待填写卖点'}</span>}
+            {needsFacts(point) && <small>待补</small>}
+          </div>) :
+          id==='title' ? field('title',title) :
+          id==='description' ? field('description',description,4) :
+          id==='searchTerms' ? field('searchTerms',terms) : field('aplus',outline,3)}
+      </section>)}
+  </div>
+
 
   const claimsTab = (
     <div>
@@ -750,96 +756,83 @@ function TaskContentPage({ taskId }: { taskId: string }) {
           ]}
         />
       ) : (
-        <Alert type="success" showIcon message="Lint 通过：没有 ERROR / WARNING" />
+        <Alert type="success" showIcon message="已保存版本没有记录校验问题" />
       )}
       <div className="hint" style={{ marginTop: 8 }}>
-        Lint 由任务链路生成；修改文案请回到任务详情重跑 AI 链路。
+        平台校验只检查已配置的规则。保存新版后会重新校验，仍需人工审核。
       </div>
     </div>
   );
 
   return (
-    <div className="ops-page">
-      <PageHead
-        eyebrow="TASK CONTENT"
-        title="内容创作"
-        sub={`${task?.product_name || taskId} · r${draft.content_revision || 1} · ${draft.platform || ''}/${draft.locale || ''} · 直接读取任务 listing_draft`}
-        actions={
-          <>
-            <Link className="btn" to={`/tasks/${taskId}`}>
-              返回任务详情
-            </Link>
-            <Link className="btn" to={`/materials?task=${taskId}`}>
-              素材库
-            </Link>
-            {editing ? (
-              <>
-                <Button onClick={() => setEditing(false)} disabled={saving}>
-                  取消
-                </Button>
-                <Button type="primary" loading={saving} onClick={saveEdit}>
-                  保存并重跑 Lint
-                </Button>
-              </>
-            ) : (
-              <Button onClick={startEdit}>编辑文案</Button>
-            )}
-            <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
-              刷新
-            </Button>
-          </>
-        }
-      />
-
-      <StatGrid
-        items={[
-          {
-            label: '标题长度',
-            value: (draft.title || '').length,
-            suffix: '/ 200',
-            meta: '超长会被平台截断',
-          },
-          { label: '五点描述', value: bullets.length, suffix: '条', meta: '来自 Listing 创作节点' },
-          {
-            label: 'Claims',
-            value: claims.length,
-            suffix: '条',
-            meta: unverified ? `${unverified} 条未证实` : '全部绑定证据',
-          },
-          {
-            label: 'Lint 问题',
-            value: lint.length,
-            suffix: '个',
-            meta: errors ? `${errors} 个 ERROR 会阻断` : '无阻断项',
-          },
-        ]}
-      />
-
-      <Card size="small" style={{ marginBottom: 14 }}>
+    <div className="ops-page copy-studio">
+      <div className="copy-top">
+        <div>
+          <div className="copy-meta">内容创作　/　{draft.platform || task?.platform} · {draft.locale}　/　版本 r{rev}</div>
+          <h1>{task?.product_name || taskId}</h1>
+        </div>
         <Space wrap>
-          <Tag color="blue">任务内容</Tag>
-          <Tag color={draft.status === 'DRAFT' ? 'gold' : 'green'}>
-            {DRAFT_STATUS_LABEL[draft.status] || draft.status || '草稿'}
-          </Tag>
-          <Tag>r{draft.content_revision || 1}</Tag>
-          <Tag>{draft.draft_id || '—'}</Tag>
-          <Typography.Text type="secondary">
-            内容来自任务 State；素材 need 在同任务的素材库里可人工确认
-          </Typography.Text>
+          {editing ? <>
+            <Button disabled={saving} onClick={()=>{setEditing(false);setOrigin('')}}>{origin?'放弃生成稿':'取消编辑'}</Button>
+            <Button type="primary" disabled={!title.trim()} loading={saving} onClick={saveEdit}>保存新版并校验</Button>
+          </> : <>
+            <Button icon={<ReloadOutlined />} aria-label="刷新文案" disabled={generating} loading={loading} onClick={load}/>
+            <Link to="/content">切换任务</Link>
+            <Link to={'/amazon?task='+taskId}>预览 Listing</Link>
+            <Button disabled={loading||locked} onClick={startEdit}>手动编辑</Button>
+            <Button type="primary" disabled={loading||locked} loading={generating} onClick={generate}>AI 生成文案</Button>
+          </>}
         </Space>
-      </Card>
-
-      <Card>
-        <Tabs
-          activeKey={tab}
-          onChange={setTab}
-          items={[
-            { key: 'listing', label: 'Listing 正文', children: listingTab },
-            { key: 'claims', label: `Claims 证据（${claims.length}）`, children: claimsTab },
-            { key: 'lint', label: `Lint（${lint.length}）`, children: lintTab },
-          ]}
-        />
-      </Card>
+      </div>
+      {generating && <Alert type="info" showIcon message="正在根据商品资料生成标题、五点卖点、描述、搜索词和 A+ 大纲。可切换到手动编辑，原稿保持不变。" />}
+      {notice && <Alert type="warning" showIcon message={notice}/>}
+      {editing && origin && <Alert type={origin==='model'?'success':'warning'} showIcon
+        message={origin==='model'?'AI 初稿已生成 · 可直接修改，尚未保存':'AI 暂不可用或输出不合要求 · 已使用商品模板，可直接修改，尚未保存'}
+        description="请核实商品事实和用法。证据与校验仍属于上一版，保存后需重新审核。"/>}
+      {editing && !origin && <Alert type="info" showIcon message={title.trim() ?
+        '编辑中 · 保存将生成 r'+(rev+1)+' 并重新校验，原审核将失效。离开前请保存。' : '请填写商品标题。'}/>}
+      {gaps.length > 0 && <div className="copy-shortcuts">
+        <strong>待处理</strong>
+        {gaps.map(([id, label, metric]) =>
+          <button key={id} disabled={locked || loading || saving} onClick={()=>{if(!editing)startEdit();jump(id)}}>
+            {label} · {metric} ›
+          </button>)}
+      </div>}
+      <div className="copy-layout">
+        <div className="copy-panel">
+          <Tabs activeKey={tab} onChange={setTab} items={[
+            {key:'listing',label:'商品文案',children:listingTab},
+            {key:'claims',label:'卖点证据 ('+claims.length+')',children:claimsTab},
+            {key:'lint',label:'平台校验 ('+lint.length+')',children:lintTab},
+          ]}/>
+        </div>
+        <div className="copy-side">
+          <div className="copy-panel">
+            <div className="copy-label"><b>文案自查</b><span className={gaps.length?'copy-warn':''}>{gaps.length ? gaps.length+' 项需处理':'已填写'}</span></div>
+            <div className="copy-meter">{checks.map(([id,,,bad])=><i key={id} className={bad?'gap':''}/>)}</div>
+            {checks.map(([id,label,metric,bad])=>
+              <button className="copy-check" key={id} onClick={()=>jump(id)}>
+                <span>{label}</span><span className={bad?'copy-warn':''}>{metric}　›</span>
+              </button>)}
+            <p>{gaps.length?'请核对空白、占位文字和长度提示。仅填写有依据的商品信息。':'自查仅覆盖空白、常见占位文字和长度，仍需核实事实。'}</p>
+            {gaps.length>0 && <Button block disabled={locked||saving||loading} onClick={()=>{if(!editing)startEdit();jump(gaps[0][0])}}>处理第一项</Button>}
+          </div>
+          <div className="copy-panel">
+            <div className="copy-label"><b>审核与校验</b><Tag>{task?.status==='REVIEW_STALE'?'需复审':DRAFT_STATUS_LABEL[draft.status]||'待审核'}</Tag></div>
+            <p>{editing?'以下为已保存版本，当前编辑尚未校验。':'校验仅反映已保存版本，不代表资料齐全。'}</p>
+            <button className="copy-check" onClick={()=>setTab('claims')}>卖点证据<span>{unverified} 条未证实　›</span></button>
+            <button className="copy-check" onClick={()=>setTab('lint')}>平台校验<span className={errors?'copy-warn':''}>{errors} 项错误 · {lint.length} 项记录　›</span></button>
+            {!editing && <div className="copy-links"><Link to={'/tasks/'+taskId}>前往任务审核 →</Link><Link to={'/materials?task='+taskId}>素材库</Link></div>}
+          </div>
+          {brief && <div className="copy-panel"><b>商品资料</b>
+            {['目标用户','核心卖点','使用场景','包装清单'].map((label,i)=>{
+              const raw=[brief.target_user,brief.core_selling_point,brief.usage_scenarios,brief.package_content][i]
+              const value=Array.isArray(raw)?raw.join(' · '):String(raw||'')
+              return <p key={label}>{label}<br/><strong>{needsFacts(value)?'待核实':value}</strong></p>
+            })}
+          </div>}
+        </div>
+      </div>
     </div>
-  );
+  )
 }

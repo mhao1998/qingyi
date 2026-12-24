@@ -27,6 +27,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from .services.creator_agents import router as creator_router
 from .auth import service as auth_service
 from .auth import store as auth_store
 from .auth.security import hash_password
@@ -153,6 +154,8 @@ app = FastAPI(
     description="跨境商品开发与 Listing 运营多 Agent 平台",
     lifespan=lifespan,
 )
+
+app.include_router(creator_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1226,16 +1229,19 @@ def create_task(payload: TaskCreate) -> TaskOut:
 
 
 @app.get("/api/tasks", response_model=list[TaskOut])
-def list_tasks(response: Response, limit: int = 50, offset: int = 0) -> list[TaskOut]:
+def list_tasks(response: Response, limit: int = 50, offset: int = 0, keyword: str = "") -> list[TaskOut]:
     """任务列表：limit/offset 分页，总量放在 X-Total-Count 头里。"""
 
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
     with get_conn() as conn:
-        total = int(conn.execute("SELECT COUNT(*) AS c FROM listing_task").fetchone()["c"])
+        term = keyword.strip()
+        where = " WHERE instr(lower(product_name), lower(?)) > 0" if term else ""
+        params = (term,) if term else ()
+        total = conn.execute("SELECT COUNT(*) FROM listing_task" + where, params).fetchone()[0]
         rows = conn.execute(
-            "SELECT * FROM listing_task ORDER BY created_at DESC LIMIT ? OFFSET ?",
-            (limit, offset),
+            "SELECT * FROM listing_task" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            (*params, limit, offset),
         ).fetchall()
     response.headers["X-Total-Count"] = str(total)
     response.headers["X-Limit"] = str(limit)
@@ -1944,7 +1950,27 @@ def get_gate_advice(task_id: str) -> dict:
     return gate_advice.advise(values, gate, pending, open_errors, cache_key=cache_key)
 
 
+@app.post("/api/tasks/{task_id}/content/preview")
+def preview_task_content(task_id: str) -> dict:
+    from .services.listing_preview import generate
+
+    task = graph_repo.get_task(task_id)
+    if not task:
+        raise HTTPException(404, "task_not_found")
+    if task["status"] in ("CANCELLED", "REJECTED"):
+        raise HTTPException(409, "已取消或拒绝的任务不能生成文案")
+    state = get_service().get_state(task_id)["state"]
+    draft = state.get("listing_draft")
+    if not draft:
+        raise HTTPException(409, "请先在任务中完成商品方案确认")
+    try:
+        return generate(state.get("product_brief") or {}, draft)
+    except ValueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 class ContentUpdatePayload(BaseModel):
+    expected_revision: int | None = None
     title: str | None = None
     bullet_points: list[str] | None = None
     description: str | None = None
@@ -1972,7 +1998,9 @@ def _update_task_content(task_id: str, payload: ContentUpdatePayload) -> dict:
         raise HTTPException(status_code=409, detail="listing_not_ready")
     draft = ListingDraft.model_validate(draft_raw)
 
-    updates = payload.model_dump(exclude_none=True)
+    if payload.expected_revision is not None and payload.expected_revision != draft.content_revision:
+        raise HTTPException(409, "文案已有新版本，请先复制修改内容，再刷新后对照编辑")
+    updates = payload.model_dump(exclude_none=True, exclude={"expected_revision"})
     if not updates:
         raise HTTPException(status_code=400, detail="empty_update")
 

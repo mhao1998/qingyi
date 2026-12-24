@@ -29,6 +29,7 @@ import McpPage from './ops/McpPage';
 import MarketPage from './ops/MarketPage';
 import QualificationPage from './ops/QualificationPage';
 import RulesPage from './ops/RulesPage';
+import CreatorPage from './ops/CreatorPage';
 import SelectionPage from './ops/SelectionPage';
 import EvalPage from './pages/EvalPage';
 import LoginPage from './pages/LoginPage';
@@ -55,6 +56,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: '选品',
     items: [
       { key: '/selection', label: '选品采集', hint: '多站点候选采集与管理', icon: <SearchOutlined /> },
+      { key: '/creators', label: '达人营销', hint: 'TikTok 智能匹配与建联', icon: <GlobalOutlined /> },
       { key: '/market', label: '市场洞察', hint: '市场规模与趋势洞察', icon: <GlobalOutlined /> },
       { key: '/qualification', label: '合格判定', hint: '准入与合规校验', icon: <SafetyCertificateOutlined /> },
     ],
@@ -103,6 +105,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 const PAGE_NAME: Record<string, string> = {
   '/amazon': 'Amazon 上架',
   '/tasks': '商品任务',
+  '/creators': '达人营销',
   '/selection': '选品采集',
   '/market': '市场洞察',
   '/content': '内容创作',
@@ -140,7 +143,7 @@ function Shell() {
   const { message } = AntdApp.useApp();
   const location = useLocation();
   const { user, checking, logout } = useAuth();
-  const activeKey = ['/tasks', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/online', '/rules', '/agents', '/content']
+  const activeKey = ['/tasks', '/creators', '/selection', '/market', '/qualification', '/amazon', '/eval', '/materials/task', '/materials', '/mcp', '/online', '/rules', '/agents', '/content']
     .find((key) => location.pathname.startsWith(key)) || '/tasks';
   const pageName = location.pathname.startsWith('/tasks/')
     ? '任务详情'
@@ -246,6 +249,7 @@ function Shell() {
             <Route path="/amazon" element={<AmazonPage />} />
             <Route path="/tasks" element={<TaskListPage />} />
             <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
+            <Route path="/creators" element={<CreatorPage />} />
             <Route path="/selection" element={<SelectionPage />} />
             <Route path="/market" element={<MarketPage />} />
             <Route path="/content" element={<ContentPage />} />

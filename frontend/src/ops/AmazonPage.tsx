@@ -1,3 +1,4 @@
+import ListingStudio from './amazon/ListingStudio';
 import {
   AmazonOutlined,
   CheckCircleOutlined,
@@ -71,7 +72,7 @@ const STORE = window.YF_STORE;
 export default function AmazonPage() {
   const [params] = useSearchParams();
   const taskId = params.get('task') || '';
-  return <AmazonWorkbench key={taskId} taskId={taskId} />;
+  return <ListingStudio key={taskId} taskId={taskId} workbench={<AmazonWorkbench taskId={taskId} />} />;
 }
 
 function AmazonWorkbench({ taskId }: { taskId: string }) {

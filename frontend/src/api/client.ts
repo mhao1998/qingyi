@@ -22,8 +22,8 @@ http.interceptors.response.use(
 export const api = {
   listTasks: () => http.get<Task[]>('/tasks').then((r) => r.data),
   // 任务列表用服务端分页：总量在 X-Total-Count 头里，翻页只取当前页
-  listTasksPage: (limit: number, offset: number) =>
-    http.get<Task[]>('/tasks', { params: { limit, offset } }).then((r) => ({
+  listTasksPage: (limit: number, offset: number, keyword?: string) =>
+    http.get<Task[]>('/tasks', { params: { limit, offset, keyword: keyword || undefined } }).then((r) => ({
       items: r.data,
       total: Number(r.headers['x-total-count'] ?? r.data.length),
     })),
@@ -58,6 +58,8 @@ export const api = {
     http.post<Record<string, any>>(`/tasks/${taskId}/materials/${needId}/decision`, payload).then((r) => r.data),
   revokeMaterialDecision: (taskId: string, needId: string) =>
     http.delete<Record<string, any>>(`/tasks/${taskId}/materials/${needId}/decision`).then((r) => r.data),
+  previewContent: (taskId: string) =>
+    http.post<Record<string, any>>(`/tasks/${taskId}/content/preview`).then((r) => r.data),
   updateContent: (taskId: string, payload: Record<string, unknown>) =>
     http.put<Record<string, any>>(`/tasks/${taskId}/content`, payload).then((r) => r.data),
   rereviewTask: (taskId: string) =>

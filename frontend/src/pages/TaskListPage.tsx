@@ -38,30 +38,37 @@ export default function TaskListPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState('');
+  const [revision, setRevision] = useState(0);
+  const reload = () => setRevision((value) => value + 1);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm();
   const dataSource = Form.useWatch('data_source', form);
 
-  const load = async () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
-    try {
-      const result = await api.listTasksPage(PAGE_SIZE, (page - 1) * PAGE_SIZE);
+    setFailed(false);
+    api.listTasksPage(PAGE_SIZE, (page - 1) * PAGE_SIZE, keyword).then((result) => {
+      if (!active) return;
       setTasks(result.items);
       setTotal(result.total);
       // 删掉最后一条后当前页会空，自动回退一页
       if (!result.items.length && page > 1) setPage(page - 1);
-    } catch (error: any) {
+    }).catch((error) => {
+      if (!active) return;
+      setTasks([]);
+      setFailed(true);
+      setTotal(0);
       message.error(errorText(error, '加载任务失败'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, [page]);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [page, keyword, revision]);
 
   const createTask = async () => {
     setCreating(true);
@@ -104,7 +111,7 @@ export default function TaskListPage() {
     try {
       await api.cancelTask(id);
       message.success('任务已取消');
-      load();
+      reload();
     } catch (error: any) {
       message.error(errorText(error, '取消失败'));
     }
@@ -114,7 +121,7 @@ export default function TaskListPage() {
     try {
       await api.deleteTask(id);
       message.success('任务已删除');
-      setTasks((current) => current.filter((task) => task.id !== id));
+      reload();
     } catch (error: any) {
       message.error(errorText(error, '删除失败'));
     }
@@ -275,7 +282,24 @@ export default function TaskListPage() {
         </div>
         <div className="page-actions">
           <Space wrap>
-            <Button icon={<ReloadOutlined />} onClick={load}>
+            <Input.Search
+              aria-label="搜索任务名称"
+              placeholder="搜索任务名称"
+              allowClear
+              style={{ width: 240 }}
+              onSearch={(value) => {
+                setKeyword(value.trim());
+                setPage(1);
+                reload();
+              }}
+              onChange={(event) => {
+                if (keyword && !event.target.value.trim()) {
+                  setKeyword('');
+                  setPage(1);
+                }
+              }}
+            />
+            <Button icon={<ReloadOutlined />} onClick={reload}>
               刷新
             </Button>
             <Button onClick={() => setOpen(true)}>
@@ -316,6 +340,7 @@ export default function TaskListPage() {
         loading={loading}
         columns={columns}
         dataSource={tasks}
+        locale={{ emptyText: failed ? '加载失败，请刷新重试' : keyword ? '未找到匹配的任务' : '暂无任务' }}
         scroll={{ x: 1380 }}
         pagination={{
           current: page,

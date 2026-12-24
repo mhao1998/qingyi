@@ -1,0 +1,54 @@
+.listing-studio{color:#1d3031;container:shop / inline-size;min-width:0}
+.shop-toolbar,.shop-crumb,.shop-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.shop-toolbar strong{font-size:21px;margin-right:10px}
+.shop-full{position:fixed;inset:0;background:#f5f5f1;overflow:auto;z-index:2000;padding:18px 3%}
+.shop-full .shop-toolbar{margin-bottom:14px}
+.shop-tools{justify-content:flex-end;margin-bottom:12px}
+.shop-sheet{background:#fff;border:1px solid #e2e5df;border-radius:16px;overflow:hidden;max-width:1560px;margin:auto;line-height:1.55;font-family:Arial,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere;container:sheet / inline-size;box-shadow:0 4px 18px #27413706}
+.shop-sheet.mobile{max-width:398px;border:6px solid #223231;border-radius:30px;box-shadow:0 10px 32px #18393222}
+.shop-crumb{background:#fbfcfa;font-size:12px;color:#65716a;padding:13px 2.4%;border-bottom:1px solid #edf0ea}
+.shop-crumb span{font-size:12px;color:#806025}
+.shop-main{display:grid;grid-template-columns:1.12fr 1fr minmax(180px,.55fr);gap:2.6%;padding:2.5%;align-items:start}
+.shop-main>*{min-width:0}
+.shop-image{display:grid;place-items:center;aspect-ratio:1.22;background:#faf9f6;border-radius:12px;overflow:hidden}
+.shop-image img,.shop-image video,.shop-thumbs img,.shop-feature img{width:100%;max-height:100%;object-fit:contain}
+.shop-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.shop-thumbs button{padding:2px;width:17%;min-width:44px;max-width:70px;aspect-ratio:1.15;background:white;border:1px solid #d8dbd8;border-radius:8px;overflow:hidden;display:grid;place-items:center;color:#255a51;font-size:12px;cursor:pointer}
+.shop-thumbs button[aria-pressed=true],.shop-thumbs button:hover{border-color:#167a6d;box-shadow:0 0 0 1px #167a6d}
+.shop-brand{font-size:14px;color:#0c7566;font-weight:600}
+.shop-copy h1{font:500 clamp(19px,2.1cqw,28px)/1.3 Arial,sans-serif;color:#182323;margin:6px 0 10px}
+.shop-price{font-size:26px;padding:10px 0;border-block:1px solid #eaebe8}
+.shop-copy h3{font-size:16px;margin:16px 0 8px}
+.shop-copy ul{padding-left:18px;list-style:disc;margin:0}
+.shop-copy li{margin-bottom:9px;color:#344440;font-size:14px}
+.shop-order{border:1px solid #dbe0db;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.shop-order strong{font-size:22px}
+.shop-order b{color:#077359}
+.shop-order p,.shop-report p{margin:0;font-size:13px;color:#607068}
+.shop-order label{display:flex;justify-content:space-between;background:#f2f5f3;padding:6px 12px;border-radius:8px}
+.shop-order select{border:0;background:transparent}
+.shop-order button{background:#ffdc63;color:#352909;border:0;border-radius:24px;padding:10px 2px;cursor:pointer;font-weight:600}
+.shop-order button+button{background:#ffae51}
+.shop-order button:hover{filter:brightness(.95)}
+.shop-order small{text-align:center;color:#56675f}
+.shop-detail{margin:0 2.5%;border-top:1px solid #e6ebe6;padding:14px 0 28px}
+.shop-detail h2{font-size:20px;margin:10px 0}
+.shop-detail p{font-size:15px}
+.shop-feature{display:flex;align-items:center;gap:6%;background:#213f3a;color:#fff;margin:24px 0;border-radius:14px;overflow:hidden}
+.shop-feature>*:first-child:not(div){width:42%;max-height:360px;object-fit:cover}
+.shop-feature>div{padding:24px}
+.shop-feature small{letter-spacing:2px;color:#d6c8a7}
+.shop-feature h2{color:white;font:normal clamp(26px,4cqw,54px)/1.15 Georgia,serif}
+.shop-feature p{margin:6px 0}
+.shop-detail dl{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.shop-detail dl div{display:grid;grid-template-columns:38% 1fr;border-bottom:1px solid #e8ebe8}
+.shop-detail dt,.shop-detail dd{margin:0;padding:10px}
+.shop-detail dt{background:#f5f7f4;font-weight:600}
+.shop-report>div{display:flex;align-items:center;gap:14px;background:white;padding:20px;border-bottom:1px solid #e8ebe8}
+.shop-report a{margin-left:auto;white-space:nowrap}
+@container sheet (max-width:920px){.shop-main{grid-template-columns:1fr 1fr;gap:20px}.shop-order{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}.shop-order small{grid-column:1/-1}}
+@container sheet (max-width:620px){.shop-main,.shop-detail dl{grid-template-columns:1fr}.shop-main{padding:16px;gap:10px}.shop-crumb{padding:12px}.shop-feature{display:block}.shop-feature>*:first-child:not(div){width:100%}.shop-detail{margin:0 16px}}
+@container shop (max-width:720px){.shop-report>div{flex-wrap:wrap}.shop-toolbar strong{font-size:18px}}
+
+
+.listing-studio .shop-expanded>.ant-tabs-nav{display:none}

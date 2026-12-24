@@ -115,6 +115,34 @@ class ConcurrencyAndPagingTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.client.__exit__(None, None, None)
 
+    def test_task_name_search(self) -> None:
+        tag = uuid.uuid4().hex
+        for suffix in ["收纳Box%_", "收纳Box", "Other"]:
+            created = self.client.post("/api/tasks", json={
+                "platform": "amazon", "site": "US", "locale": "en-US",
+                "category": "home", "product_name": tag + suffix,
+            })
+            self.assertTrue(created.is_success)
+
+        def search(keyword, offset=0):
+            response = self.client.get("/api/tasks", params={
+                "keyword": keyword, "limit": 1, "offset": offset,
+            })
+            self.assertEqual(response.status_code, 200)
+            return int(response.headers["X-Total-Count"]), response.json()
+
+        before = search("")
+        self.assertEqual(search("  "), before)
+        for keyword in [tag + "missing", "<script>" + tag]:
+            self.assertEqual(search(keyword), (0, []))
+        self.assertEqual(search(tag + "收纳box%_")[0], 1)
+        query = f" {tag}收纳bO "
+        total, first = search(query)
+        self.assertEqual(total, 2)
+        self.assertNotEqual(first[0]["id"], search(query, 1)[1][0]["id"])
+        self.assertEqual(search(query, 2), (2, []))
+        self.assertEqual(search(""), before)
+
     def test_pagination_headers(self) -> None:
         response = self.client.get("/api/tasks?limit=2&offset=0")
         self.assertEqual(response.status_code, 200)
@@ -474,7 +502,12 @@ class TaskFlowApiTest(unittest.TestCase):
         state = self.client.get(f"/api/tasks/{task_id}/state").json()["state"]
         self.assertTrue(state["listing_draft"], "G2 通过后应产出 Listing 草稿")
         draft = state["listing_draft"]
-
+        with mock.patch("app.services.listing_preview.generate", return_value={"source":"model","copy":draft}):
+            preview = self.client.post(f"/api/tasks/{task_id}/content/preview")
+            self.assertEqual(preview.status_code, 200)
+            self.assertEqual(self.client.get(f"/api/tasks/{task_id}/state").json()["state"]["listing_draft"], draft)
+        stale = self.client.put(f"/api/tasks/{task_id}/content", json={"title":"old","expected_revision":999})
+        self.assertEqual(stale.status_code, 409)
         updated = self.client.put(
             f"/api/tasks/{task_id}/content",
             json={

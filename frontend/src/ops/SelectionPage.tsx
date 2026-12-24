@@ -300,7 +300,7 @@ export default function SelectionPage() {
       ),
     },
     {
-      title: '准入分',
+      title: isReal ? '预评分' : '准入分',
       dataIndex: 'admission',
       width: 130,
       sorter: (a: any, b: any) => (a.admission ?? -1) - (b.admission ?? -1),
@@ -409,24 +409,45 @@ export default function SelectionPage() {
     }
   };
 
+  const [showRules, setShowRules] = useState(false);
+  const median = Number(governance.median_price);
+  const ratio = active?.price > 0 && median > 0 ? active.price / median : null;
   const rules = active
     ? [
         ['月销 ≥ 300', active.monthly_sales == null ? 'pending' : active.monthly_sales >= 300 ? 'pass' : 'fail', active.monthly_sales == null ? '未采集' : `${active.monthly_sales.toLocaleString()} 件`],
         ['评分 ≥ 4.5', active.rating == null ? 'pending' : active.rating >= 4.5 ? 'pass' : 'fail', active.rating == null ? '未采集' : active.rating.toFixed(1)],
-        ['准入分 ≥ 75', active.admission >= 75 ? 'pass' : 'fail', String(active.admission)],
-        ['价格带匹配', active.price_band === '合适' ? 'pass' : active.price_band === '中低' || active.price_band === '中高' ? 'pending' : 'fail', active.price_band],
-        ['IP 风险低', active.ip_risk ? 'fail' : 'pass', active.ip_risk ? `高风险：${active.brand_word_hit || ''}` : '低风险'],
+        isReal
+          ? ['同类中位价 0.4–2.5 倍', ratio != null && ratio >= 0.4 && ratio <= 2.5 ? 'pass' : 'pending', ratio == null ? '待核实' : ratio.toFixed(2) + ' 倍']
+          : ['准入分 ≥ 75', active.admission == null ? 'pending' : active.admission >= 75 ? 'pass' : 'fail', String(active.admission ?? '未采集')],
+        [isReal ? '价格带 450–800 THB' : '价格带匹配', !active.price_band ? 'pending' : active.price_band === '合适' ? 'pass' : isReal && (active.price_band === '中低' || active.price_band === '中高') ? 'pending' : 'fail', active.price_band || '未采集'],
+        ['IP 风险低', active.ip_risk == null ? 'pending' : active.ip_risk ? 'fail' : 'pass', active.ip_risk == null ? '未采集' : active.ip_risk ? `高风险：${active.brand_word_hit || ''}` : '低风险'],
       ]
     : [];
 
   return (
     <div className="ops-page">
+      <Modal open={showRules} title="我的选品规则" footer={null} onCancel={() => setShowRules(false)} width={720}>
+        <Alert type="info" showIcon message={isReal ? '当前为采集数据 · 泰国按 Priceza 判定，国内商品暂未接入三关' : '当前为模拟数据 · 仅供演示'} />
+        <Typography.Title level={5}>01　筛选候选商品</Typography.Title>
+        <Descriptions bordered size="small" column={1}>
+          <Descriptions.Item label="需求">月销 ≥ 300 件，评分 ≥ 4.5。缺少数据时待核实。</Descriptions.Item>
+          <Descriptions.Item label="模拟商品">准入分 ≥ 75，价格带为「合适」，IP 风险低。</Descriptions.Item>
+          <Descriptions.Item label="泰国 Priceza">目标价 450–800 THB，售价为候选池中位价的 0.4–2.5 倍，未命中品牌词。中低、中高价格带或倍数越界需复核。</Descriptions.Item>
+        </Descriptions>
+        <Typography.Title level={5}>02　泰国候选如何排序</Typography.Title>
+        <p>基础 50 分 · 价格带合适 +20，中低或中高 +10，偏低 +0，偏高 −10。</p>
+        <p>至少两家报价 +5 · 标题含 พับ 或 เก็บของ +10 · 有图 +5 · 命中品牌词 −25。</p>
+        <p>预评分限制在 5–95，仅用于初筛排序。实际准入以「合格判定」结果为准。</p>
+        <Typography.Title level={5}>03　选品准入 → 素材合格 → 上架合规</Typography.Title>
+        <p>点击候选商品的「查看」逐项对照实测值。模拟达人匹配不会放行任何关卡。</p>
+      </Modal>
       <PageHead
         eyebrow="SELECTION INTAKE"
         title="选品采集池"
         sub="统一管理多站点候选商品，支持按类目、关键词与销量筛选。"
         actions={
           <>
+            <Button onClick={() => setShowRules(true)}>我的选品规则</Button>
             <Button icon={<ReloadOutlined />} loading={refreshing} disabled={collecting} onClick={refresh}>刷新</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setCollectOpen(true)}>采集新商品</Button>
           </>
@@ -587,12 +608,18 @@ export default function SelectionPage() {
                 {active.url ? <> · <a href={active.url} target="_blank" rel="noreferrer">商品页</a></> : null}
               </Descriptions.Item>
             </Descriptions>
-            <Typography.Title level={5} style={{ marginTop: 18 }}>准入检查</Typography.Title>
-            {rules.map((rule: any) => (
+            <Typography.Title level={5} style={{ marginTop: 18 }}>选品规则对照</Typography.Title>
+            <Space wrap>
+              <Button onClick={() => setShowRules(true)}>我的选品规则</Button>
+              <Button type="primary" onClick={() => navigate('/creators')}>匹配达人（模拟）</Button>
+            </Space>
+            {active.site === 'CN' ? <p>国内商品尚未接入准入判定。</p> :
+              <p>{isReal ? '泰国初筛 · 预评分仅用于排序' : '模拟初筛'} · 通过 {rules.filter(r => r[1] === 'pass').length} / {rules.length}</p>}
+            {active.site !== 'CN' && rules.map((rule: any) => (
               <div key={rule[0]} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px dashed #eee9de', fontSize: 12 }}>
                 <span>
                   <Tag color={rule[1] === 'pass' ? 'green' : rule[1] === 'fail' ? 'red' : 'gold'}>
-                    {rule[1] === 'pass' ? '通过' : rule[1] === 'fail' ? '不通过' : '待采集'}
+                    {rule[1] === 'pass' ? '通过' : rule[1] === 'fail' ? '不通过' : '待核实'}
                   </Tag>
                   {rule[0]}
                 </span>
