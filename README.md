@@ -62,7 +62,7 @@ docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中�
 - **Token 与能力选择**：每个 Token 单独勾选可访问的 Tool / Prompt / Resource，并绑定域 scope（catalog / sourcing / compliance / market / platform）。
 - **Tool 治理**：定时扫描工具快照，向量相似度召回 + 规则判定；示例里 `product_search` 与 `product_search_v2` 相似度 0.9238 被判为疑似重复，合并与下线仍由人工确认。
 - **调用审计**：每次 Tool / Prompt / Resource 调用的入参、返回摘要、状态与耗时，可按名称、类型、用户检索。
-- **Agent 管理**：按「业务流程 / 公共能力 / 达人营销」列出项目内全部 Agent，逐个查看当前执行规则、技能与依赖、关联 API；可配置模型来源（原上游独立配置 / 中科云 `deepseek-v4.1-flash-1214`）、是否允许模型辅助、业务指令（≤1200 字），带配置版本号防并发覆盖。达人营销 Agent 还可查看商品特征规则、匹配权重与邀约模板。
+- **Agent 管理**：按「业务流程 / 公共能力 / 达人营销」列出项目内全部 Agent，逐个查看当前执行规则、技能与依赖、关联 API；可配置模型来源（跟随项目默认 / 该 Agent 独立上游配置）、是否允许模型辅助、业务指令（≤1200 字），带配置版本号防并发覆盖。达人营销 Agent 还可查看商品特征规则、匹配权重与邀约模板。
 
 ## 核心能力
 
@@ -145,7 +145,7 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 | 平台配置（推荐） | 管理台「上游 API → model」填 `base_url / api_key / model_name` 并启用 | 30 秒内生效，换 Key/模型不用重启 |
 | 本地覆盖 | `backend/.env` 或 `.env.local` 填 `YF_MODEL_MODE=live` + `YF_MODEL_*` | 平台不可用时回退到 env |
 | 检查当前状态 | `GET /api/amazon/llm/status`（可加 `?profile=advice|listing|material|compliance`），返回 `mode`、`source=platform/env`、模型名与 `available` | — |
-| 单 Agent 独立模型 | 管理台「Agent 管理」→ 选 Agent →「编辑原上游」，保存为 `model_<profile>` 独立配置；或选「中科云 · deepseek-v4.1-flash-1214」（需 `docker compose -f docker-compose.yml -f compose.zhongkey.yml up -d` 挂载密钥） | 约 30 秒同步，仅对当前 Agent 生效；切换服务地址必须重新填写密钥 |
+| 单 Agent 独立模型 | 管理台「Agent 管理」→ 选 Agent →「编辑原上游」，保存为 `model_<profile>` 独立配置；留空则跟随项目默认模型 | 约 30 秒同步，仅对当前 Agent 生效；切换服务地址必须重新填写密钥 |
 
 G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listing` / `model_material` / `model_compliance` 逐级回退：项目配置 → default 项目 → `backend/.env`。
 
