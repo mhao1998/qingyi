@@ -3,6 +3,7 @@ import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { ADMIN_TOKEN_KEY, UNAUTHORIZED_EVENT, api } from './api'
 import LoginView from './LoginView.vue'
+import AgentManager from './AgentManager.vue'
 import { AppstoreOutlined, ApiOutlined, AuditOutlined, KeyOutlined, RocketOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, PlusOutlined, SearchOutlined, BellOutlined, DatabaseOutlined, SafetyCertificateOutlined, HomeOutlined, LogoutOutlined } from '@ant-design/icons-vue'
 
 const page = ref(pageFromPath())
@@ -576,6 +577,7 @@ const filteredTableRows = computed(() => {
 watch(page, () => { tableSearch.value = '' })
 
 function pageFromPath() {
+  if(window.location.pathname==='/admin/upstream-apis') return 'upstreamApis'
   const path = window.location.pathname
   if (path === '/tool-governance') {
     return 'toolGovernance'
@@ -659,6 +661,7 @@ function pathForPage(key) {
     studioPromptEdit: '/share/studio/prompts/edit',
     studioResources: '/share/studio/resources',
     studioResourceEdit: '/share/studio/resources/edit',
+    upstreamApis:'/admin/upstream-apis',
     studioApis: '/share/studio/apis',
     studioApiEdit: '/share/studio/apis/edit',
     toolGovernance: '/tool-governance',
@@ -1346,6 +1349,9 @@ function emptyApiModel() {
 }
 function emptyDataSourceModel() {
   return { name:'', datasourceKey:'', dbType:'MYSQL', jdbcUrl:'jdbc:mysql://localhost:3306/demo?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai', username:'', password:'', extraJdbcProps:'{}', description:'', publishStatus:0 }
+}
+function configureAgent({row,key,name,project}) {
+  edit(row ? {...row,apiKey:''} : {...emptyUpstreamModel(),projectKey:project,providerKey:key,name,protocol:'OPENAI'})
 }
 function emptyUpstreamModel() {
   return { projectKey:'default', providerKey:'', name:'', protocol:'MCP_HTTP', baseUrl:'', modelName:'', apiKey:'', isEnabled:1, description:'' }
@@ -3283,7 +3289,7 @@ function loginSuccess() {
             <a :class="['hub-nav-tab', ['studioResources','studioResourceEdit'].includes(page) ? 'active' : '']" @click.prevent="changePage('studioResources')">Resources 创作</a>
             <a :class="['hub-nav-tab', ['studioApis','studioApiEdit'].includes(page) ? 'active' : '']" @click.prevent="changePage('studioApis')">API 创作</a>
           </div>
-          <div class="hub-nav-right">
+          <div class="hub-nav-right"><a class="hub-nav-link" @click.prevent="changePage('upstreamApis')">Agent 管理</a>
             <span class="hub-nav-user">demo-admin</span>
             <a v-if="isCommunityPage" class="hub-nav-link" @click.prevent="changePage('studioHome')"><RocketOutlined />创作空间</a>
             <a v-else class="hub-nav-link" @click.prevent="changePage('shareHome')"><HomeOutlined />返回社区</a>
@@ -4673,6 +4679,7 @@ function loginSuccess() {
     <a-layout-content class="layout-content">
       <header class="console-topbar"><div class="top-search"><SearchOutlined /><span>搜索页面、工具或配置</span><kbd>⌘ K</kbd></div><div class="top-actions"><a-button @click="changePage('shareHome')">社区</a-button><a-button @click="changePage('studioHome')">创作空间</a-button><a-button type="text" shape="circle" :icon="h(BellOutlined)" /><div class="user-chip"><span class="avatar">D</span><span><b>demo-admin</b><small>管理员</small></span></div></div></header>
       <div class="page-head"><div><div class="breadcrumb">MCP 管理后台 <span>/</span> {{ navSections[page] }}</div><h1 class="page-title">{{ title }}</h1><div class="page-desc">{{ desc }}</div></div><a-button v-if="['users','roles','tokens','requests','dataSources','upstreamApis'].includes(page)" type="primary" class="create-btn" :icon="h(PlusOutlined)" @click="openCreate">新建{{ title.replace('与工具权限','').replace('与工具选择','').replace('与能力权限','').replace('与能力选择','') }}</a-button></div>
+      <AgentManager v-if="page === 'upstreamApis'" :rows="rows" @configure="configureAgent" />
       <template v-if="page === 'dashboard'">
         <a-row :gutter="16" class="metric-grid"><a-col v-for="[label,key,icon,color,note] in [['用户', 'users', TeamOutlined, 'violet', '当前数据库统计'],['角色','roles',SafetyCertificateOutlined, 'cyan', '当前数据库统计'],['有效 Token','activeTokens',KeyOutlined, 'orange', '当前数据库统计'],['启用请求','enabledRequests',DatabaseOutlined, 'green', '当前数据库统计'],['动态工具','enabledDynamicTools',ThunderboltOutlined, 'pink', '当前数据库统计'],['今日调用','todayCalls',AuditOutlined, 'cyan', '今日审计统计']]" :key="key" :span="4"><a-card class="metric"><div class="metric-top"><span>{{ label }}</span><span :class="['metric-icon', color]"><component :is="icon" /></span></div><a-statistic :value="dashboard[key] || 0" /><div class="metric-note"><span class="trend">●</span> {{ note }}</div></a-card></a-col></a-row>
         <div class="surface dashboard-table"><div class="table-toolbar"><div><b>最近调用</b><small>最新 100 条 MCP 能力调用记录</small></div><a-button @click="load">刷新数据</a-button></div><a-table :data-source="rows" :columns="[{title:'时间',dataIndex:'createTime'},{title:'类型',dataIndex:'capabilityType',customRender:({text})=>capabilityTypeLabel(text)},{title:'名称/标识',dataIndex:'capabilityName',customRender:({text})=>compactText(text,42)},{title:'动作',dataIndex:'capabilityAction',customRender:({text})=>capabilityActionLabel(text)},{title:'用户',dataIndex:'userName'},{title:'状态',dataIndex:'status'},{title:'耗时(ms)',dataIndex:'durationMs'}]" row-key="id" :pagination="false" /></div>
@@ -5104,8 +5111,8 @@ function loginSuccess() {
     <a-form v-else-if="page === 'upstreamApis'" layout="vertical" class="entity-form request-form">
       <section class="form-section">
         <div class="form-section-head">
-          <b>上游接入</b>
-          <span>保存后业务服务会在 30 秒内自动换用新的地址、Key 与模型，无需重启</span>
+          <b>上游接入</b><a-button v-if="model.protocol==='OPENAI'" @click="model.baseUrl='https://api.deepseek.com/v1';model.modelName='';model.apiKey=''">填入 DeepSeek 地址</a-button>
+          <span>保存独立模型会发起真实测试请求，可能产生费用。切换服务地址请重新输入密钥。</span>
         </div>
 
         <a-row :gutter="12">
@@ -5139,7 +5146,7 @@ function loginSuccess() {
           </a-col>
           <a-col v-if="model.protocol === 'OPENAI'" :span="8">
             <a-form-item label="模型名">
-              <a-input v-model:value="model.modelName" size="large" placeholder="deepseek-chat / qwen-plus" />
+              <a-input v-model:value="model.modelName" size="large" placeholder="填写服务商提供的模型 ID" />
             </a-form-item>
           </a-col>
         </a-row>

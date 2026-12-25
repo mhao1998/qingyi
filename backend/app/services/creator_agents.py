@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from ..auth import service as auth
 from ..db import get_conn
+from .creator_config import current
 
 router = APIRouter(prefix="/api/creator-agents")
 VERSION = "creator-rules-v1"
@@ -66,11 +67,12 @@ class State(TypedDict, total=False):
     analysis: dict
     draft: str
     trace: list
+    config: dict
 
 
 def understand(s: State):
     q = s["query"]
-    hits = [(cn, en, fmt) for pattern, cn, en, fmt in FEATURES if re.search(pattern, q.product, re.I)]
+    hits = [(cn, en, fmt) for pattern, cn, en, fmt in s["config"]["features"] if any(word.lower() in q.product.lower() for word in pattern.split("|"))]
     size = re.search(r"\d+(?:\.\d+)?\s*(?:ml|kg|l|g|升|毫升)(?![a-z])", q.product, re.I)
     points = [h[0] for h in hits]
     if size:
@@ -83,16 +85,17 @@ def understand(s: State):
 def match(s: State):
     q = s["query"]
     ranking = []
+    w = s["config"]["weights"]
     for p in PEOPLE:
         category, market = p["c"] == q.category, p["m"] == q.market
         fit = p["t"] == s["profile"]["format"]
         feedback = q.feedback[p["i"]]
-        score = 25 + 32 * category + 15 * market + 3 * fit + p["e"] * 1.5 + p["v"] * 3 + feedback
+        score = w["base"] + w["category"] * category + w["market"] * market + w["format"] * fit + p["e"] * w["engagement"] + p["v"] * w["conversion"] + feedback
         reasons = ["品类一致" if category else "跨品类候选",
                    "市场一致" if market else "主市场不同",
                    f'{FORMATS[p["t"]]} · 转化 {p["v"]}%']
         if fit:
-            reasons.append(s["profile"]["points"][0] + "适合该形式 +3")
+            reasons.append(s["profile"]["points"][0] + f'适合该形式 +{w["format"]}')
         if feedback:
             reasons.append(f"合作反馈 {feedback:+d} 分")
         ranking.append({"id": p["i"], "score": min(100, int(score + .5)), "reason": " · ".join(reasons)})
@@ -125,14 +128,7 @@ def outreach(s: State):
         name = "our new product for " + PROFILES[q.category][2]
     focus = s["profile"]["focus"]
     angle = "highlighting the " + focus if focus else "showing how it fits into everyday life"
-    draft = (
-        f"Hi {p['n'].split()[0]},\n\n"
-        f"Your {STYLES[analysis['best']]} on {PROFILES[p['c']][2]} stood out to us. "
-        f"We’re introducing {name} in {EN[q.market]} and would love to collaborate.\n\n"
-        f"Would you be open to filming {PROFILES[q.category][3]}, {angle}? "
-        "We can send a sample for your honest review. Could you share your rates and availability?\n\n"
-        "Best,\nCreatorFlow Team"
-    )
+    draft = s["config"]["invite_template"].format(name=p["n"].split()[0],style=STYLES[analysis["best"]],topic=PROFILES[p["c"]][2],product=name,market=EN[q.market],scene=PROFILES[q.category][3],angle=angle)
     return {"draft": draft, "trace": s["trace"] + ["智能建联"]}
 
 
@@ -174,15 +170,27 @@ def ensure_table(conn):
 @router.post("/run")
 def run(q: Input, request: Request):
     user = owner(request)
-    result = workflow.invoke({"query": q})
+    config = current()
+    result = workflow.invoke({"query": q, "config":config})
+    from .agent_profiles import suggest
+    notes = {}
+    for key,field in zip(("understand","match","analyze","outreach"),("profile","ranking","analysis","draft")):
+        if field not in result: continue
+        facts = result[field]
+        note = suggest("creator_"+key,{"product":q.product,"market":MARKETS[q.market],"result":facts[:3] if field=="ranking" else facts})
+        if note:
+            if field=="draft": result[field]=note
+            else: notes[key]=note
+    result["model_notes"]=notes
     result.pop("query")
-    result.update(version=VERSION, run_id=uuid4().hex)
+    result.pop("config",None)
+    result.update(version=config["version"], run_id=uuid4().hex, dependencies={"agents":result["trace"],"rules_version":config["version"],"catalog":"creator_catalog.json","template":"invite_template" if q.stage=="invite" else None})
     if "draft" in result:
         with get_conn() as conn:
             ensure_table(conn)
             conn.execute("""INSERT INTO creator_reviews(id,owner,version,product,category,market,creator,draft)
                             VALUES(?,?,?,?,?,?,?,?)""",
-                         (result["run_id"], user, VERSION, q.product, q.category, q.market, q.creator, result["draft"]))
+                         (result["run_id"], user, config["version"], q.product, q.category, q.market, q.creator, result["draft"]))
         result["status"] = "pending"
     return result
 
@@ -197,13 +205,14 @@ class Decision(BaseModel):
 @router.post("/{run_id}/review")
 def review(run_id: str, decision: Decision, request: Request):
     user = owner(request)
+    version = current()["version"]
     status = "simulated" if decision.approve else "rejected"
     with get_conn() as conn:
         ensure_table(conn)
         updated = conn.execute("""UPDATE creator_reviews SET status=?, final_text=?, decided_at=CURRENT_TIMESTAMP
             WHERE id=? AND owner=? AND version=? AND status='pending'""",
-            (status, decision.text, run_id, user, VERSION))
-        if decision.version != VERSION or updated.rowcount != 1:
+            (status, decision.text, run_id, user, version))
+        if decision.version != version or updated.rowcount != 1:
             raise HTTPException(409, "草稿版本失效、已审或无权审核，请重新生成")
     return {"status": status}
 
@@ -215,6 +224,6 @@ def pending(request: Request):
         ensure_table(conn)
         rows = conn.execute("""SELECT id AS run_id, product, category, market, creator, draft, version
             FROM creator_reviews WHERE owner=? AND status='pending' AND version=?
-            ORDER BY rowid DESC LIMIT 20""", (user, VERSION))
+            ORDER BY rowid DESC LIMIT 20""", (user, current()["version"]))
         return [dict(row) for row in rows]
 

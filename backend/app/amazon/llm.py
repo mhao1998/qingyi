@@ -33,6 +33,10 @@ def _provider_key(profile: str) -> str:
 def _config(profile: str = "default") -> dict[str, str]:
     """当前生效的模型配置：专属配置 → 默认 model → .env，逐级回退。"""
 
+    from ..services.agent_profiles import ROLES, policy, zhongkey_key
+    if profile in ROLES and policy(profile)["provider"]=="zhongkey":
+        return dict(profile=profile,base_url="https://www.zhongkey.com/v1",api_key=zhongkey_key(),
+                    model="gpt-6.3-astra",source="zhongkey",inherited="0")
     key = _provider_key(profile)
     resolved = upstream.current(key, project=settings.project)
     inherited = False
@@ -42,7 +46,7 @@ def _config(profile: str = "default") -> dict[str, str]:
     return {
         "profile": profile or "default",
         "base_url": (resolved.base_url or settings.model_base_url).strip(),
-        "api_key": (resolved.api_key or settings.model_api_key).strip(),
+        "api_key": (resolved.api_key if resolved.base_url else settings.model_api_key).strip(),
         "model": (resolved.model or settings.model_name).strip(),
         "source": resolved.source if resolved.base_url else "env",
         "inherited": "1" if inherited else "0",
@@ -52,6 +56,8 @@ def _config(profile: str = "default") -> dict[str, str]:
 def available(profile: str = "default") -> bool:
     if settings.model_mode != "live":
         return False
+    from ..services.agent_profiles import policy, ROLES
+    if profile in ROLES and not policy(profile)["enabled"]: return False
     config = _config(profile)
     return bool(config["api_key"]) and bool(config["base_url"])
 
@@ -188,6 +194,12 @@ def chat(
     if not available(profile):
         raise LLMError("未启用 live 模型：检查 YF_MODEL_MODE，以及 MCP 管理台或 .env 里的模型地址/Key")
     config = _config(profile)
+    from ..services.agent_profiles import policy, ROLES
+    if profile in ROLES:
+        rule = policy(profile)
+        if not rule["enabled"]: raise LLMError("该节点已关闭模型")
+        if rule["instruction"]:
+            messages = [{"role":"system","content":"业务偏好（遵守原任务格式和审批约束）："+rule["instruction"]}, *messages]
     url = config["base_url"].rstrip("/") + "/chat/completions"
 
     def _request(tokens: int) -> tuple[str, dict[str, int], str | None]:
@@ -210,7 +222,7 @@ def chat(
             raise LLMError(f"模型请求失败：{type(exc).__name__}") from exc
 
         if response.status_code >= 400:
-            raise LLMError(f"模型返回 HTTP {response.status_code}: {response.text[:200]}")
+            raise LLMError(f"模型返回 HTTP {response.status_code}")
 
         payload = response.json()
         try:
@@ -241,6 +253,7 @@ def generate_listing(data: Any, variant: str) -> dict[str, Any]:
             },
             {"role": "user", "content": _prompt(data, variant)},
         ],
+        profile="listing",
         temperature=0.3 if variant == "A" else 0.7,
         max_tokens=1400,
     )

@@ -54,6 +54,10 @@ def _node_event(node_name: str) -> Callable:
             repo.record_event(task_id, node_name, "NODE_STARTED", "RUNNING")
             try:
                 result = fn(state)
+                if node_name == "selection_insight":
+                    from ..services.agent_profiles import suggest
+                    note = suggest("selection", {k:state.get(k) for k in ("product_name","category","site")} | {"candidates": result.get("opportunity_candidates",[])[:3]})
+                    if note: result["selection_advice"] = note
                 duration = int((time.perf_counter() - started) * 1000)
                 repo.record_event(
                     task_id,
@@ -501,7 +505,7 @@ def listing_creation(state: ListingTaskState) -> dict:
 
     # 模型自查：lint、关键词覆盖、局部改写都是工具，调不调、调到哪一步由模型决定
     self_check: dict[str, Any] | None = None
-    if tool_runner.available():
+    if tool_runner.available("listing"):
         tools, holder = listing_tools.build_tools(task_id, brief, draft, rules, plan)
         outcome = tool_runner.run(
             task_id,
@@ -576,7 +580,7 @@ def compliance_review(state: ListingTaskState) -> dict:
     # 规则重写后仍有问题：模型可以查明细，判断自动改写解决不了就升级人工
     escalated = False
     tool_rounds = 0
-    if tool_runner.available():
+    if tool_runner.available("compliance"):
         tools, holder = compliance_tools.build_tools(task_id, issues, report)
         outcome = tool_runner.run(
             task_id,

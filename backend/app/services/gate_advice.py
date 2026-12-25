@@ -330,7 +330,7 @@ def advise(
     else:
         rules = advise_g4(state, open_errors)
 
-    if not llm.available():
+    if not llm.available("advice"):
         result: dict[str, Any] = {"gate": gate, "source": "rule", "model": None, "items": rules}
     else:
         try:

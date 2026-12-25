@@ -63,6 +63,7 @@ services:
       BEAR_REDIS_PORT: "6379"
       # MCP 中台回调业务后端时也走业务网关，与前端同一条入口
       YF_AGENT_BASE_URL: http://business-gateway:8080
+      YF_INTERNAL_TOKEN: ${YF_INTERNAL_TOKEN:-yf_internal_dev}
       # 工具检索的稠密层：hashing（离线，默认）| openai（兼容 /embeddings）| none
       BEAR_TOOL_EMBEDDING_PROVIDER: ${BEAR_TOOL_EMBEDDING_PROVIDER:-hashing}
       BEAR_TOOL_EMBEDDING_BASE_URL: ${BEAR_TOOL_EMBEDDING_BASE_URL:-https://api.openai.com/v1}
@@ -111,6 +112,7 @@ services:
       YF_MCP_CONSOLE_URL: http://127.0.0.1:8190
       YF_MCP_CONSOLE_PROBE_URL: http://mcp-platform:8190
       YF_INTERNAL_TOKEN: ${YF_INTERNAL_TOKEN:-yf_internal_dev}
+      YF_MCP_ADMIN_INTERNAL_TOKEN: ${YF_INTERNAL_TOKEN:-yf_internal_dev}
       YF_LOCK_BACKEND: ${YF_LOCK_BACKEND:-redis}
       YF_REDIS_URL: redis://redis:6379/0
       # 检索升级：稠密向量 + 精排（默认关闭；填 Key 后改 provider 即可）

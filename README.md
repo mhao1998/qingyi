@@ -62,6 +62,7 @@ docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中�
 - **Token 与能力选择**：每个 Token 单独勾选可访问的 Tool / Prompt / Resource，并绑定域 scope（catalog / sourcing / compliance / market / platform）。
 - **Tool 治理**：定时扫描工具快照，向量相似度召回 + 规则判定；示例里 `product_search` 与 `product_search_v2` 相似度 0.9238 被判为疑似重复，合并与下线仍由人工确认。
 - **调用审计**：每次 Tool / Prompt / Resource 调用的入参、返回摘要、状态与耗时，可按名称、类型、用户检索。
+- **Agent 管理**：按「业务流程 / 公共能力 / 达人营销」列出项目内全部 Agent，逐个查看当前执行规则、技能与依赖、关联 API；可配置模型来源（原上游独立配置 / 中科云 `deepseek-v4.1-flash-1214`）、是否允许模型辅助、业务指令（≤1200 字），带配置版本号防并发覆盖。达人营销 Agent 还可查看商品特征规则、匹配权重与邀约模板。
 
 ## 核心能力
 
@@ -69,6 +70,22 @@ docker compose up -d --build     # 前端 + 业务网关 + 后端 ×2 + MCP 中�
 2. **素材匹配 RAG 子图**：BM25 + 稠密向量 + 精排三段可替换（`none` / `hashing` / OpenAI 兼容 embedding / DashScope rerank）；扩展评测集 216 素材 / 120 query 上 Recall@5 1.0、NDCG@5 0.9788。
 3. **MCP 工具中台四层治理**：业务域隔离（`/mcp/{domain}`）→ Token/角色/域 scope → `search_tools` 混合检索 + 渐进式披露 → 离线定时去重治理；带审计、结果截断与限流。
 4. **工程化交付**：Docker Compose 七服务；业务侧双实例 + nginx 网关轮询，MCP 侧粘滞网关支持多实例；GitHub Actions 跑后端单测与 API/UI 冒烟。
+5. **达人营销工作台**：`/creators`（CreatorFlow）串联商品理解 → 达人匹配 → 达人分析 → 智能建联 4 个达人 Agent，当前为模拟数据与确定性规则，邀约草稿人工批准后才记录为模拟发送。
+
+## 达人营销（CreatorFlow）
+
+入口：运营工作台侧栏「达人营销」（http://127.0.0.1:5173/creators），从选品页带入当前商品，也可直接填商品名称、品类与目标市场。
+
+| 环节 | Agent | 说明 |
+|---|---|---|
+| 商品理解 | 商品理解 Agent | 按配置的关键词规则从标题提取卖点特征，给出目标人群推测 |
+| 达人匹配 | 达人匹配 Agent | 基础分 + 品类 32 + 市场 15 + 视频形式 3 + 互动率 × 1.5 + 转化率 × 3 + 合作反馈，最高 100 分 |
+| 达人分析 | 达人分析 Agent | 基于模拟达人目录、内容形式与目标市场给出表现估算、拍摄角度与市场提示 |
+| 智能建联 | 智能建联 Agent | 用邀约模板生成英文草稿，绑定当前配置版本，人工审批通过后仅模拟发送 |
+
+- 数据源为 32 位模拟达人的 `creator_catalog.json`，页面与运行结果均标注「模拟数据」，不代表真实投放或实时达人平台数据。
+- 规则（权重、特征关键词、邀约模板）由 MCP 管理台「Agent 管理」版本化配置，修改后生成新版本，旧草稿的审批会被拒绝；配置接口 `GET|PUT /api/mcp/creator-config` 仅内网可调。
+- 各环节可单独开关模型辅助，模型建议只作为参考展示，评分、排序与审批仍由确定性规则和服务端控制。
 
 ## 检索评测（可复现）
 
@@ -128,6 +145,7 @@ FastAPI 提供任务/Gate/素材/审核 API；LangGraph 父图编排 4 个业务
 | 平台配置（推荐） | 管理台「上游 API → model」填 `base_url / api_key / model_name` 并启用 | 30 秒内生效，换 Key/模型不用重启 |
 | 本地覆盖 | `backend/.env` 或 `.env.local` 填 `YF_MODEL_MODE=live` + `YF_MODEL_*` | 平台不可用时回退到 env |
 | 检查当前状态 | `GET /api/amazon/llm/status`（可加 `?profile=advice|listing|material|compliance`），返回 `mode`、`source=platform/env`、模型名与 `available` | — |
+| 单 Agent 独立模型 | 管理台「Agent 管理」→ 选 Agent →「编辑原上游」，保存为 `model_<profile>` 独立配置；或选「中科云 · deepseek-v4.1-flash-1214」（需 `docker compose -f docker-compose.yml -f compose.zhongkey.yml up -d` 挂载密钥） | 约 30 秒同步，仅对当前 Agent 生效；切换服务地址必须重新填写密钥 |
 
 G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listing` / `model_material` / `model_compliance` 逐级回退：项目配置 → default 项目 → `backend/.env`。
 
@@ -144,7 +162,7 @@ G1/G3/G4 与 Listing/素材/合规的建议层按 `model_advice` / `model_listin
 
 ## 已完成 / 未完成
 
-**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包、React 工作台与 Vue 管理台、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、离线 Tool 治理（定时扫描 + 相似度召回 + 规则判断 + 人工审核）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
+**已完成**：4 Agent + 4 Gate 主线、素材 RAG 子图、证据链与内容包导出、Amazon 上架包与 Listing Studio（合规检查 / 商品交付清单）、达人营销工作台（CreatorFlow 4 个达人 Agent，模拟数据）、React 工作台与 Vue 管理台、MCP 管理台「Agent 管理」（版本化执行规则、模型来源切换、业务指令）、MCP 工具治理（Token/角色/域 scope、审计、结果截断、逻辑分区、混合检索、call_tool）、离线 Tool 治理（定时扫描 + 相似度召回 + 规则判断 + 人工审核）、配置历史与回滚、项目维度、演示记录随仓库、Redis 锁与共享限流、一键 bootstrap 与全栈 Compose、检索三段可替换（素材 RAG 与工具检索均支持 hashing / OpenAI 兼容 embedding 与 DashScope 精排）。
 
 **未完成 / 边界**：真实 Connector（供应商、Amazon SP-API、知虾全量字段）、真向量库（Milvus）、TOS 对象存储启用、MCP 协议会话跨实例（需粘滞路由）、其余治理 Job 场景（审计归档、配额巡检）、配置发布审批、配额与成本统计。
 
@@ -480,6 +498,7 @@ docker run --rm -p 8010:8000 -v "${PWD}/data:/data" qingyi-backend
 
 - 任务工作台：http://127.0.0.1:5173/tasks
 - 选品采集：http://127.0.0.1:5173/selection
+- 达人营销：http://127.0.0.1:5173/creators
 - 内容创作：http://127.0.0.1:5173/content
 - 合格判定：http://127.0.0.1:5173/qualification
 - 规则库：http://127.0.0.1:5173/rules

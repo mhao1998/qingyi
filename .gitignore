@@ -30,3 +30,6 @@ mcp-platform/admin-web/dist/
 *.jar
 .idea/
 .vscode/
+
+# Local third-party API credentials
+data/secrets/zhongkey_api_key

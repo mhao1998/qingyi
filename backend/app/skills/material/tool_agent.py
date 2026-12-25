@@ -18,7 +18,7 @@ MAX_QUERIES = 2
 
 
 def available() -> bool:
-    return llm.available()
+    return llm.available("material")
 
 
 def _prompt(need: MaterialNeed, observation: dict[str, Any]) -> str:

@@ -6,7 +6,7 @@
 aside{position:static;width:auto;padding:6px 15px}.brand,.foot,aside small{display:none}nav{display:flex;overflow:auto}nav button{white-space:nowrap;width:auto;padding:10px;font-size:14px}main{margin:0}header{height:48px}article{padding:18px 2%}td,th{padding:12px}td small{display:block}
 </style>
 <aside><div class="brand"><span class="logo">↗</span>CreatorFlow</div><small>　营销工作台</small><nav></nav><div class="foot person"><span class="avatar">林</span><div>林晓<br><small>营销负责人</small></div></div></aside>
-<main><header><b>♫　TikTok　<small>/　达人智能营销</small></b><span class="pill">●　面试演示 · 全部为模拟数据</span></header><article></article></main>
+<main><header><b>♫　TikTok　<small>/　达人智能营销</small></b><span class="pill">●　达人营销工作台 · 当前为模拟数据</span></header><article></article></main>
 <script>
 const $=s=>document.querySelector(s),out=$('article'),pages=['数据看板','达人库','AI 智能匹配','达人详情','AI 建联']
 const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0 M16 4q6 3 0 6 M17 14q5 1 4 7','M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3 M19 1v6 M16 4h6 M20 17v4 M18 19h4','M4 3h16v18H4z M15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M7 18q5-8 10 0','M2 5h20v14H2z M2 6l10 7 10-7','M2 8l10-5 10 5v10l-10 4-10-4z M2 8l10 5 10-5 M12 13v9','M3 21h18 M5 17v-5 M12 17V8 M19 17V3']
@@ -93,7 +93,7 @@ function journey(current){
  <small>${current===1?'修改商品后，点击「达人匹配 Agent」或「AI 智能匹配」。':'点击步骤可返回或重新执行。'} 回退保留审批记录，未提交的编辑不会保存。</small>`
 }
 function match(){
-out.innerHTML+=`<div id="entry" class="card" style="margin-bottom:14px">${journey(1)}</div><form class="card" onsubmit="event.preventDefault();runMatch()"><div class="row wrap"><label style="flex:1;min-width:210px">商品名称（建议英文）<br><input style="width:100%" id="name" required maxlength="500" value="${esc(product)}"></label><label>商品品类<br><select id="cat">${options(cats,cat)}</select></label><label>目标市场<br><select id="market">${options(markets,market)}</select></label><button class="primary" style="align-self:end">✧　AI 智能匹配</button></div><button type="button" class="link" onclick="product=&quot;HomeNest Foldable Storage Box 60L&quot;;cat=0;market=3;editing=false;returnToProduct()">填入面试样例 · 新加坡收纳箱</button><p class="muted">模拟规则 · 标题卖点与视频形式契合 +3 分，排名依据品类 32 分、市场 15 分、互动率 × 1.5、转化率 × 3、基础分 25 和同品类合作反馈，最高 100 分。</p></form><section id="matches"></section><div id="pending"></div>`
+out.innerHTML+=`<div id="entry" class="card" style="margin-bottom:14px">${journey(1)}</div><form class="card" onsubmit="event.preventDefault();runMatch()"><div class="row wrap"><label style="flex:1;min-width:210px">商品名称（建议英文）<br><input style="width:100%" id="name" required maxlength="500" value="${esc(product)}"></label><label>商品品类<br><select id="cat">${options(cats,cat)}</select></label><label>目标市场<br><select id="market">${options(markets,market)}</select></label><button class="primary" style="align-self:end">✧　AI 智能匹配</button></div><button type="button" class="link" onclick="product=&quot;HomeNest Foldable Storage Box 60L&quot;;cat=0;market=3;editing=false;returnToProduct()">使用示例商品 · 新加坡收纳箱</button><p class="muted">匹配由 MCP 平台当前版本配置驱动，使用基础分、品类、市场、视频形式、互动率、转化率与合作反馈，最高 100 分。</p></form><section id="matches"></section><div id="pending"></div>`
 $('form').oninput=()=>{
  clearRun()
  editing=true
@@ -124,7 +124,7 @@ async function execute(stage,id){
 function progress(){
  return '<section class="card" style="margin:16px 0">'+journey(flow.trace.length)+
  '<p><b>商品卖点　</b>'+esc(flow.profile.points.join(' · ')||'标题信息不足，请补充材质、功能或规格')+
- '　<b>目标人群推测　</b>'+esc(flow.profile.audience)+'</p><small>'+esc(flow.version)+' · '+esc(flow.run_id.slice(0,8))+'</small></section>'
+ '　<b>目标人群推测　</b>'+esc(flow.profile.audience)+'</p><small>'+esc(flow.version)+' · '+esc(flow.run_id.slice(0,8))+'</small>'+Object.entries(flow.model_notes||{}).map(([k,v])=>'<p>模型建议 · '+esc(k)+'　'+esc(v)+'</p>').join('')+'<details><summary>本次运行使用的内容</summary><p>规则与模板版本 '+esc(flow.version)+'</p><p>资源 creator_catalog.json · 商品特征规则 · 品类受众知识 · 匹配权重'+(flow.draft?' · 邀约模板':'')+'</p><p>编排节点 '+esc((flow.trace||[]).join(' → '))+'</p><a href="http://127.0.0.1:8190/admin/creator-agents" target="_blank" rel="noopener">在 MCP 平台查看和管理</a></details></section>'
 }
 async function queue(){
  const host=$('#pending')

@@ -11,6 +11,7 @@ from typing import TypedDict
 
 class ListingTaskState(TypedDict, total=False):
     # 任务输入
+    selection_advice: str
     task_id: str
     platform: str
     site: str

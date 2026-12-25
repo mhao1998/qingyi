@@ -20,8 +20,8 @@ FINISH = "finish"
 ToolBox = dict[str, dict[str, Any]]
 
 
-def available() -> bool:
-    return llm.available()
+def available(profile="default") -> bool:
+    return llm.available(profile)
 
 
 def _schemas(tools: ToolBox) -> list[dict[str, Any]]:

@@ -160,7 +160,7 @@ def advise(state: dict[str, Any], cache_key: str | None = None) -> dict[str, Any
         return _CACHE[cache_key]
 
     rules = rule_advice(state)
-    if not llm.available():
+    if not llm.available("advice"):
         result: dict[str, Any] = {"source": "rule", "model": None, "items": rules}
     else:
         try:

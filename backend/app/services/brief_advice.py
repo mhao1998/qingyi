@@ -185,7 +185,7 @@ def advise(
         return _CACHE[cache_key]
 
     rules = rule_advice(brief, comparison)
-    if not llm.available():
+    if not llm.available("advice"):
         result = {"source": "rule", "model": None, "items": rules}
     else:
         try:

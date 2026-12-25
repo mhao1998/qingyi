@@ -8,6 +8,7 @@ import { BoxArt } from './BoxArt'
 import { inspect, mediaFor, sample, type Materials } from './listingReview'
 import { download } from './helpers'
 import './storefront.css'
+import { CompliancePanel, PackagePanel } from './ListingPanels'
 
 type Bundle = { task: TaskStateResponse; media: Materials }
 const views = ['主图','场景','尺寸','细节']
@@ -170,9 +171,9 @@ export default function ListingStudio({taskId,workbench}:{taskId:string;workbenc
     </div>
     <Tabs className={full?'shop-expanded':''} activeKey={tab} onChange={setTab} items={[
       {key:'view',label:'商品详情预览',children:<>{!full&&<div className="shop-tools">{controls}</div>}{view}</>},
-      {key:'checks',label:'上架合规检查'+(bundle?' · '+checks.filter(c=>c[1]).length+'/6':''),children:report},
-      {key:'package',label:'上架数据包',children:demo?samplePackage:ready?workbench:
-        <Alert type="warning" showIcon message="当前版本尚未获得导出许可" description="请核对上架检查并完成 G4 人工终审，再刷新本页。预览与模拟操作不会改变审核状态。" action={<Link to={'/tasks/'+taskId}>查看任务</Link>}/>},
+      {key:'checks',label:'上架合规检查'+(bundle?' · '+checks.filter(c=>c[1]).length+'/6':''),children:<CompliancePanel demo={demo} checks={checks}>{report}</CompliancePanel>},
+      {key:'package',label:'上架数据包',children:<PackagePanel demo={demo} listing={draft} assets={bundle?mediaFor(bundle.media):[]} taskId={taskId} revision={draft?.content_revision} ready={ready}>{demo?samplePackage:ready?workbench:
+        <Alert type="warning" showIcon message="当前版本尚未获得导出许可" description="请核对上架检查并完成 G4 人工终审，再刷新本页。预览与模拟操作不会改变审核状态。" action={<Link to={'/tasks/'+taskId}>查看任务</Link>}/>}</PackagePanel>},
     ]}/>
   </div>
 }

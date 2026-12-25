@@ -156,6 +156,9 @@ app = FastAPI(
 )
 
 app.include_router(creator_router)
+from .services.creator_config import router as creator_config_router
+from .services import agent_profiles
+app.include_router(creator_config_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -2845,7 +2848,10 @@ def review_analysis_endpoint(product_id: str = "prod_box_001") -> dict:
 @app.get("/api/ops/ad-diagnosis")
 def ad_diagnosis_endpoint(product_id: str = "prod_box_001") -> dict:
     try:
-        return ad_diagnosis.analyze(product_id)
+        result = ad_diagnosis.analyze(product_id)
+        note = agent_profiles.suggest("ops",result)
+        if note and isinstance(result,dict): result["model_advice"]=note
+        return result
     except KeyError:
         raise HTTPException(status_code=404, detail="ad_snapshot_not_found")
 

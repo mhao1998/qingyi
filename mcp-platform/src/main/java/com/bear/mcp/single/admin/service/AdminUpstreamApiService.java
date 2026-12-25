@@ -93,6 +93,8 @@ public class AdminUpstreamApiService {
             throw new BusinessException(400, "项目标识创建后不能修改");
         }
         boolean inherit = OPENAI.equals(req.getProtocol()) && req.getBaseUrl().isBlank();
+        if (!inherit && !java.util.Objects.equals(req.getBaseUrl(),old.getBaseUrl()) && (req.getApiKey()==null || req.getApiKey().isBlank()) && old.getApiKeyEncrypted()!=null && !old.getApiKeyEncrypted().isBlank())
+            throw new BusinessException(400,"更改服务地址时请重新填写密钥");
         Map<String, Object> before = snapshotOf(old);
 
         String plainKey = old.getApiKeyEncrypted() == null || old.getApiKeyEncrypted().isBlank()

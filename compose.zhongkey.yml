@@ -1,0 +1,8 @@
+services:
+  backend:
+    secrets: [zhongkey_api_key]
+  backend-2:
+    secrets: [zhongkey_api_key]
+secrets:
+  zhongkey_api_key:
+    file: ./data/secrets/zhongkey_api_key
