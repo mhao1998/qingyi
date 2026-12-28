@@ -39,6 +39,7 @@ Tool Router   search_tools
 
 - **自研 Agent**：能控制运行时，Routing / Retrieval 放在 Agent 侧，先筛选再调 LLM。
 - **Cursor / Codex**：无法控制其内部 Tool Selection，只能由中台提供 `search_tools`，通过渐进式披露间接收敛暴露范围；拿到少量工具后再动态取 Schema 调用。
+- **限流边界**：共享限流目前用于「请求配置」通道（`RequestConfigService` + `RateLimitStore`），不在 `tools/call` 主路径；工具调用的治理靠鉴权、域隔离、结果截断与审计。
 
 ## 三、本项目落地对照
 
@@ -61,7 +62,7 @@ Tool Router   search_tools
 | 场景 | 结果 |
 |---|---|
 | 16 个工具（13 静态 + 3 动态）扫描 | 用 `embedding:openai`，阈值 0.82，命中 1 对候选 |
-| 预置的 `product_search` 与 `product_search_v2` | 相似度 0.9238，判定 `LIKELY_DUPLICATE`（工具名互为前缀） |
+| 本机 `embedding:openai` 扫描得到 `product_search` 与 `product_search_v2` | 相似度 0.9238，判定 `LIKELY_DUPLICATE`（工具名互为前缀）；不是预置 finding，默认 `hashing` 结果不同 |
 | 人工标记忽略后再扫 | 候选仍为 1 对，但 `inserted=0`，已忽略记录保留为 `IGNORED` |
 | 无 Key 环境 | 自动回退 `lexical`（分词 Jaccard），链路仍可跑通 |
 
